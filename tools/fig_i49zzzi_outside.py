@@ -53,7 +53,7 @@ def main():
         bx.barh(x, [v - 1.0 for v in y], height=w, left=1.0, color=cols[j])
         bx.plot([d["並べ替え"]["内面の先の誤差の比"][h][n] for n in inn], x, "k|", markersize=9)
         for xi, v in zip(x, y):
-            bx.text(max(v, 1.0) + 0.03, xi, f"{v:.2f}", va="center", ha="left", fontsize=8)
+            bx.text(max(v, 1.0) + 0.07, xi, f"{v:.2f}", va="center", ha="left", fontsize=8)
     bx.axvline(1.0, color="gray", lw=1)
     bx.set_yticks(range(len(inn)))
     bx.set_yticklabels(inn)
