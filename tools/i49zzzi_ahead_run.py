@@ -6,6 +6,7 @@
 python tools/i49zzzi_ahead_run.py --src <元の本文の置き場> --conllu <青空文庫の conllu> --content <content_boards.json> \
     --func <func_boards.json> --wave <波の板（.npz と .json の名前）> --out <数.json> [--input B] [--works 5] [--shuffle]
 
+--export <置き場>: 文の向きの並び（数だけ、本文は入らない）を作品ごとに置く。`tools/i49zzzi_outside_run.py` が読む。
 --shuffle: 決まりの無い世界（文の順を並べ替える）。どの読み方も見分けが .5 に落ちる事を確かめるための物。
 最後の 1 行に、数の全部を JSON で出す。
 """
@@ -41,6 +42,7 @@ def main():
     ap.add_argument("--works", type=int, default=5)
     ap.add_argument("--points", type=int, default=1000)
     ap.add_argument("--shuffle", action="store_true")
+    ap.add_argument("--export", default=None, help="文の向きの並び（数だけ）を作品ごとに .npy で置く場所。外の仕組みの試し用")
     a = ap.parse_args()
     import i49b_read_long as RL
     t0 = time.time()
@@ -57,6 +59,9 @@ def main():
         keep = [(x, m) for x, m in got if x is not None]
         X = np.stack([x for x, _ in keep]).astype(np.complex64)
         marks = np.asarray([m for _, m in keep])
+        if a.export:
+            os.makedirs(a.export, exist_ok=True)
+            np.save(os.path.join(a.export, f"work{i}.npy"), X)
         if a.shuffle:
             X, marks = A.shuffled(X), None
         r = A.measure(X, marks=marks, points=a.points, say=lambda s: print(" ", s, flush=True))

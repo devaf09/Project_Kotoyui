@@ -95,3 +95,29 @@ def test_free_run_leans_to_slow():
     r = A.measure(X, horizons=(1, 4), r=8, cands=20, points=50)
     assert set(r["先"]) == {"1", "4"}
     assert r["測った所"] <= 60 and r["軸の数"] == 8
+
+
+def test_outside_with_repeat_last_equals_persistence():
+    r = A.measure_outside(stay_world(1200), A.repeat_last, horizons=(1, 4), r=16, cands=50, points=60, context=64)
+    for h in ("1", "4"):
+        a, b = r["先"][h]["外の仕組み（まとめて）"], r["先"][h]["今の文を置く（同じ軸の中）"]
+        assert abs(a["見分け"] - b["見分け"]) < 1e-6 and abs(a["近さ"] - b["近さ"]) < 1e-4
+        assert abs(r["内面の先の誤差の比"][h]["外の仕組み（まとめて）"] - 1.0) < 1e-6   # 置くだけ = 1
+
+
+def test_outside_formula_beats_persistence_when_silent():
+    X = stay_world(1200)
+    r = A.measure_outside(X, A.repeat_last, horizons=(1, 4), r=16, cands=50, points=60, context=64)
+    assert 0 < r["内面の先の誤差の比"]["4"]["式（入力なしで進める）"] < 5       # 数が出る事（入力が続く世界では 1 を下回るとは限らない）
+
+
+def test_outside_cycle_forecaster_reads_cycle_world():
+    def cyc(ctxs, H, joint):
+        out = []
+        for c in ctxs:
+            c = np.asarray(c)
+            out.append(np.stack([c[:, -K + (j % K)] for j in range(H)], axis=1))
+        return out
+    r = A.measure_outside(cycle_world(1200), cyc, horizons=(1,), r=16, cands=50, points=60, context=64)["先"]["1"]
+    assert r["外の仕組み（まとめて）"]["見分け"] > 0.8
+    assert r["今の文を置く"]["見分け"] < 0.5

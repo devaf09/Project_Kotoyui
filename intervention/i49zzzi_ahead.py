@@ -204,3 +204,101 @@ def shuffled(X):
     i = np.arange(n, dtype=np.float64)
     order = np.argsort((i * i * PHI) % 1.0, kind="mergesort")      # 1 次の歩みだと「近い所を避ける」並びになるので 2 次にする
     return np.asarray(X)[order]
+
+
+OUT_NAMES = ("今の文を置く", "今の文を置く（同じ軸の中）", "文脈の平均（同じ軸の中）", "外の仕組み（まとめて）", "外の仕組み（1 本ずつ）")
+IN_NAMES = ("式（入力なしで進める）", "外の仕組み（まとめて）", "外の仕組み（1 本ずつ）")
+
+
+def measure_outside(X, forecast, horizons=HORIZONS, r=16, cands=CANDS, points=200, context=512, bands=20, longest=1024.0, say=None):
+    """外の予想の仕組み（グラフの先を読む物）を、同じ問いに当てる。
+
+    forecast(ctxs, H, joint) : ctxs は (本数 × 長さ) の実数の並びの list。返り値は (本数 × H) の list。
+      joint が真なら、1 つの並びの中の全部の本を一緒に読ませる。偽なら 1 本ずつ。
+    渡すのは 2 種類の並び（どちらも、前半で作った主な r 本の軸に写した実部と虚部、2r 本）:
+      文の向きの並び   → 先の h 文の向きを言い当てる（見分け。measure と同じ測り方）
+      内面の全体の並び → h 刻み先の内面を言い当てる（誤差の比。置くだけ = 1。小さいほど良い）
+    """
+    X = np.asarray(X, dtype=np.complex64)
+    T, D = X.shape
+    half, H = T // 2, max(horizons)
+    Y = {h: ahead(X, h) for h in horizons}
+    P = axes(X[:half], r)
+    rr = P.shape[1]
+    Z = X @ P.conj()
+    v = Vessel(D, bands=bands, longest=longest)
+    Wz = np.zeros((T, rr), dtype=np.complex64)             # 内面の全体を軸に写した物
+    last = T - H - 1
+    test = list(range(half, last + 1))
+    step = max(1, -(-len(test) // int(points)))
+    chosen = test[::step]
+    cs = set(chosen)
+    Bz = {}
+    for t in range(T):
+        v.hear(X[t])
+        Wz[t] = v.S.sum(0) @ P.conj()
+        if t in cs:
+            Bz[t] = v.S @ P.conj()                         # 波ごと（N × r）
+    keep = {h: (1.0 - v.a.astype(np.float64)) ** h for h in horizons}
+
+    def real(z):                                           # (長さ × r) → (2r × 長さ)
+        return np.concatenate([z.real.T, z.imag.T]).astype(np.float32)
+
+    def cplx(f):                                           # (2r × H) → (H × r)
+        f = np.asarray(f, dtype=np.float64)
+        return (f[:rr] + 1j * f[rr:]).T
+
+    cz = [real(Z[max(0, t - context + 1): t + 1]) for t in chosen]
+    cw = [real(Wz[max(0, t - context + 1): t + 1]) for t in chosen]
+    fz, fw = {}, {}
+    for joint in (True, False):
+        fz[joint] = forecast(cz, H, joint)
+        if say:
+            say(f"文の向き {'まとめて' if joint else '1 本ずつ'} 済み")
+        fw[joint] = forecast(cw, H, joint)
+        if say:
+            say(f"内面 {'まとめて' if joint else '1 本ずつ'} 済み")
+    res = {h: {n: dict(近さ=[], 見分け=[], 一位=[]) for n in OUT_NAMES} for h in horizons}
+    err = {h: {n: [] for n in IN_NAMES} for h in horizons}
+    tl = np.asarray(test)
+    for i, t in enumerate(chosen):
+        lo = max(0, t - context + 1)
+        for h in horizons:
+            p = {
+                "今の文を置く": X[t],
+                "今の文を置く（同じ軸の中）": Z[t] @ P.T,
+                "文脈の平均（同じ軸の中）": Z[lo: t + 1].sum(0) @ P.T,
+                "外の仕組み（まとめて）": cplx(fz[True][i])[:h].sum(0) @ P.T,
+                "外の仕組み（1 本ずつ）": cplx(fz[False][i])[:h].sum(0) @ P.T,
+            }
+            Pm = unit(np.stack([p[k] for k in OUT_NAMES]))
+            skip = set(range(t - half - h, t - half + h + 1))
+            idx = tl[golden(len(tl), cands - 1, skip)]
+            C = np.concatenate([Y[h][t][None], Y[h][idx]])
+            S = (Pm.conj() @ C.T).real
+            for j, k in enumerate(OUT_NAMES):
+                s = S[j]
+                res[h][k]["近さ"].append(float(s[0]))
+                res[h][k]["見分け"].append(float(((s[1:] < s[0]).sum() + 0.5 * (s[1:] == s[0]).sum()) / (len(s) - 1)))
+                res[h][k]["一位"].append(float(s[0] > s[1:].max()))
+            true = Wz[t + h]
+            base = float(np.linalg.norm(Wz[t] - true))
+            if base > 0:
+                q = {
+                    "式（入力なしで進める）": (keep[h][:, None] * Bz[t]).sum(0),
+                    "外の仕組み（まとめて）": cplx(fw[True][i])[h - 1],
+                    "外の仕組み（1 本ずつ）": cplx(fw[False][i])[h - 1],
+                }
+                for k in IN_NAMES:
+                    err[h][k].append(float(np.linalg.norm(q[k] - true)) / base)
+    out = dict(文の数=T, 幅=D, 前半=half, 測った所=len(chosen), 軸の数=rr, 文脈の長さ=int(context), 比べる数=cands,
+               当てずっぽうの一位=1.0 / cands, 先={}, 内面の先の誤差の比={})
+    for h in horizons:
+        out["先"][str(h)] = {k: {m: round(float(np.mean(x)), 4) for m, x in res[h][k].items()} for k in OUT_NAMES}
+        out["内面の先の誤差の比"][str(h)] = {k: round(float(np.median(err[h][k])), 4) for k in IN_NAMES}
+    return out
+
+
+def repeat_last(ctxs, H, joint):
+    """確かめ用の読み方: 最後の値をそのまま置く。"""
+    return [np.repeat(np.asarray(c)[:, -1:], H, axis=1) for c in ctxs]
