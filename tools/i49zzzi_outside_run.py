@@ -5,6 +5,7 @@
 測る物は `intervention/i49zzzi_ahead.py` の measure_outside の頭に書いた。
 
 python tools/i49zzzi_outside_run.py --x <.npy の置き場> --out <数.json> [--points 200] [--context 512] [--r 16] [--shuffle] [--threads 16]
+--repeat_last: 外の仕組みの代わりに「最後の値を置く」を使う（道具の確かめ用。chronos が無くても動く）。
 """
 from __future__ import annotations
 
