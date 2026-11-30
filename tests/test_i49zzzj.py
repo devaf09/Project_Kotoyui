@@ -71,8 +71,9 @@ def test_roundtrip(tmp_path):
     p = tmp_path / "items.tsv"
     S.write_items(p, qs)
     back = S.read_items(p)
-    assert len(back) == 8 and back[0]["正解"] == qs[0]["正解"] and back[3]["履歴"] == qs[3]["履歴"]
-    assert back[0]["候補"]["A"] == {k: v for k, v in qs[0]["候補"]["A"].items() if k != "切れ目"}
+    drop = lambda ln: {k: v for k, v in ln.items() if k != "文"}   # 読んだ行には「文」が付く（空）
+    assert len(back) == 8 and back[0]["正解"] == qs[0]["正解"] and [drop(x) for x in back[3]["履歴"]] == [drop(x) for x in qs[3]["履歴"]]
+    assert drop(back[0]["候補"]["A"]) == {k: v for k, v in qs[0]["候補"]["A"].items() if k not in ("切れ目", "文")}
 
 
 def test_read_rejects_incomplete(tmp_path):

@@ -51,6 +51,7 @@ def read_items(path):
         for row in csv.DictReader(f, delimiter="\t"):
             q = qs.setdefault(row["問"], dict(問=row["問"], 条件=row["条件"], 履歴=[], 候補={}, 正解=None))
             line = {r: (row.get(r) or NONE).strip() for r in ROLES}
+            line["文"] = (row.get("文") or "").strip()            # 読み方には使わない（文を読む道具 i49zzzk が使う）
             if row["役"] == "履歴":
                 line["切れ目"] = row.get("切れ目", NONE).strip() == "1"
                 q["履歴"].append((int(row["行"]), line))
@@ -74,10 +75,10 @@ def write_items(path, qs):
         w.writerow(COLS)
         for q in qs:
             for i, ln in enumerate(q["履歴"], 1):
-                w.writerow([q["問"], q["条件"], "履歴", i] + [ln.get(r, NONE) for r in ROLES] + [int(bool(ln.get("切れ目"))), NONE, ""])
+                w.writerow([q["問"], q["条件"], "履歴", i] + [ln.get(r, NONE) for r in ROLES] + [int(bool(ln.get("切れ目"))), NONE, ln.get("文", "")])
             for k in ("A", "B"):
                 c = q["候補"][k]
-                w.writerow([q["問"], q["条件"], "候補" + k, 0] + [c.get(r, NONE) for r in ROLES] + [NONE, int(q["正解"] == k), ""])
+                w.writerow([q["問"], q["条件"], "候補" + k, 0] + [c.get(r, NONE) for r in ROLES] + [NONE, int(q["正解"] == k), c.get("文", "")])
 
 
 def weights(n, half=HALF):
