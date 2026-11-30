@@ -20,6 +20,7 @@
 席は、候補 A と B の両方で分かっている物だけを使う（片方だけ情報が多い候補が、得も損もしないように）。
 
 切れ目: 履歴の 2 行目から後の各行で、その行を足す前の「合わなさ」（1 − 点）を出し、切れ目の行で大きいかを AUC で見る。
+  全部の行（1 行目は除く）での数と、検査の行（probe 行目、初めは 3）だけでの数を、分母と一緒に出す。
 
 手で置く物: 半減期 HALF（4 行。run77 に合わせた）、席の重みを等しくする事、組を 2 つの席までにする事。
 """
@@ -124,11 +125,12 @@ def auc(pos, neg):
     return float((rank[:len(pos)].sum() - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg)))
 
 
-def measure(qs, half=HALF):
+def measure(qs, half=HALF, probe=3):
     conds = sorted({q["条件"] for q in qs})
     hit = {n: {c: [] for c in conds} for n in NAMES}
     tie = {n: 0 for n in NAMES}
-    miss = {n: ([], []) for n in NAMES}                     # 切れ目の行、続きの行
+    miss = {n: ([], []) for n in NAMES}                     # 切れ目の行、続きの行（履歴の 2 行目から後の全部）
+    pmiss = {n: ([], []) for n in NAMES}                    # 同じ物を、検査の行（probe 行目）だけで
     for q in qs:
         A, B = q["候補"]["A"], q["候補"]["B"]
         roles = [r for r in ROLES if A[r] != NONE and B[r] != NONE]
@@ -146,13 +148,17 @@ def measure(qs, half=HALF):
             for n in NAMES:
                 if s[n] is not None:
                     miss[n][0 if H[t]["切れ目"] else 1].append(1.0 - s[n])
-    out = dict(問の数=len(qs), 当てずっぽう=0.5, 半減期=half, 条件ごとの問=[len(hit[NAMES[0]][c]) for c in conds], 条件=conds, 読み方={})
+                    if t + 1 == probe:
+                        pmiss[n][0 if H[t]["切れ目"] else 1].append(1.0 - s[n])
+    out = dict(問の数=len(qs), 当てずっぽう=0.5, 半減期=half, 検査の行=probe, 条件ごとの問=[len(hit[NAMES[0]][c]) for c in conds], 条件=conds, 読み方={})
     for n in NAMES:
         allq = [x for c in conds for x in hit[n][c]]
         a = auc(*miss[n])
+        b = auc(*pmiss[n])
         out["読み方"][n] = dict(当たり=round(float(np.mean(allq)), 4), 同点=tie[n],
                               条件ごと={c: round(float(np.mean(hit[n][c])), 4) for c in conds},
-                              切れ目の見分け=None if a is None else round(a, 4), 切れ目の行=len(miss[n][0]), 続きの行=len(miss[n][1]))
+                              切れ目の見分け=None if a is None else round(a, 4), 切れ目の行=len(miss[n][0]), 続きの行=len(miss[n][1]),
+                              検査の行の見分け=None if b is None else round(b, 4), 検査の行の切れ目=len(pmiss[n][0]), 検査の行の続き=len(pmiss[n][1]))
     n = len(qs)
     out["揺れ"] = round(float(0.5 / np.sqrt(n)), 4) if n else None    # 当てずっぽうの時の 1 シグマ
     return out

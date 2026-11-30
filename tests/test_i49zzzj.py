@@ -110,3 +110,25 @@ def test_unknown_roles_are_aligned_between_candidates():
     q = dict(問="1", 条件="x", 履歴=H, 候補={"A": line("母", "-", "-", "-"), "B": line("父", "台所", "鍋", "料理")}, 正解="A")
     r = S.measure([q])["読み方"]
     assert r["役割別の数え"]["当たり"] == 1.0               # 比べるのは、両方で分かっている人物の席だけ
+
+
+def test_swapping_candidates_keeps_hits():
+    qs = scene_world()
+    sw = [dict(q, 候補={"A": q["候補"]["B"], "B": q["候補"]["A"]}, 正解="B" if q["正解"] == "A" else "A") for q in qs]
+    a, b = S.measure(qs)["読み方"], S.measure(sw)["読み方"]
+    for n in S.NAMES:
+        assert a[n]["当たり"] == b[n]["当たり"] and a[n]["同点"] == b[n]["同点"], n
+
+
+def test_pair_control_with_equal_weights():
+    """薄めない（どの行も同じ重み）と、席ごとの数えは全部同点になり、組の数えだけが分けられる。"""
+    r = S.measure(pair_world(), half=1e12)["読み方"]
+    assert r["役割別の数え"]["同点"] == 32 and r["役割別の数え"]["当たり"] == 0.5
+    assert r["組の数え"]["当たり"] == 1.0 and r["組の数え"]["同点"] == 0
+
+
+def test_probe_line_counts_and_first_line_never_scored():
+    m = S.measure(scene_world(), probe=2)["読み方"]["役割別の数え"]
+    assert m["検査の行の切れ目"] == 32 and m["検査の行の続き"] == 0      # 作り物では 2 行目が必ず切れ目
+    assert m["切れ目の行"] == 32 and m["続きの行"] == 32 * 4               # 1 行目は数えない（6 行の履歴で 5 行）
+    assert m["検査の行の見分け"] is None                                  # 片方しか無い時は数を出さない
