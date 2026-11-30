@@ -55,3 +55,14 @@ def test_flat_search_finds_lines():
     assert c["全体"]["問い"] == 30 and c["全体"]["十位以内"] >= 0.9 and w["全体"]["十位以内"] >= 0.7
     assert c["保存量"]["数"] > 0 and w["保存量"]["数"] == len(rows) * 1024
     assert len(B.without_book(rows, "000000")) == len(rows) - sum(r[0] == "000000" for r in rows)
+
+
+def test_order_pairs_need_both_orders():
+    rows = [("a", 0, 0, "学校から図書館へ歩いた。"), ("a", 0, 1, "図書館から学校へ戻った。"), ("a", 0, 2, "学校の裏山に灯台が見える。"), ("a", 0, 3, "灯台と手紙と学校の話。")]
+    adj = B.order_pairs(rows)
+    assert adj == {("図書館", "学校"): ({1}, {0})}
+    anyw = B.order_pairs(rows, adjacent=False)
+    assert anyw[("学校", "灯台")] == ({2}, {3}) and ("図書館", "学校") in anyw
+    s = B.order_summary(rows)
+    assert s["隣り合った語"]["両方の順が有る組"] == 1 and s["同じ行の中の語"]["その順だけの行が両方に有る組"] == 2
+    assert s["隣り合った語"]["例"] == [dict(語=["図書館", "学校"], 先の順の行=1, 逆の順の行=1)]

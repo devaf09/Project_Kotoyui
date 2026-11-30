@@ -8,6 +8,7 @@
   make_queries(lines)   行を黄金比の歩みで選び、その行の語 1 つ・2 つの問いを作る。正解は、その語を全部含む行の集合（同じ表記の問い）。
                         語は、棚の中で出る行の数（1 行だけ・2〜10 行・11 行以上）で分けて集計する。
   flat_counts / flat_waves   平らな検索（比べ役）。全部の行と 1 つずつ比べる。文字 2 つ組の数えの近さ / 文字 2 つ組の波の和の位相（I49zzzs の text_key）の近さ。
+  order_pairs / order_summary   語の順が要る問いの材料（同じ 2 語が、両方の順で出る行）を数える。
   evaluate(...)         正解の集合の一番上の順位（1 位・10 位以内・順位の逆数の平均）、1 位が同じ本の別の章だった割合、別の本だった割合、1 問あたりの時間、保存量。
 手で置いた物: 章 5〜40、行 300〜4,000、章ごと 5 行以上、行は 4〜120 文字、問いの数、語の出る行の数の境（1・10）、次元。
 """
@@ -202,6 +203,37 @@ def evaluate(index, rows, queries):
     out = dict(検索=index.name, 全体=summ(recs), 一問あたりの秒=round(dt, 5), 保存量=index.storage())
     out["帯ごと"] = {nm: summ([r for r in recs if r["band"] == nm]) for nm, _, _ in BANDS}
     out["語の数ごと"] = {f"{k} 語": summ([r for r in recs if r["n"] == k]) for k in (1, 2)}
+    return out
+
+
+def order_pairs(rows, adjacent=True):
+    """語の順が要る問いの材料を数える。→ {(A, B): (A が先の行の番号の集合, B が先の行の番号の集合)}。両方の順が棚に有る組だけ（A < B の向きで 1 回）。
+    adjacent=True なら、行の中で隣り合った語（words_of の並びで続いた 2 つ）だけ。False なら、同じ行の中の全部の 2 語。"""
+    first = {}
+    for i, (_, _, _, ln) in enumerate(rows):
+        ws = words_of(ln)
+        pairs = zip(ws, ws[1:]) if adjacent else ((ws[a], ws[b]) for a in range(len(ws)) for b in range(a + 1, len(ws)))
+        for a, b in pairs:
+            if a != b:
+                first.setdefault((a, b), set()).add(i)
+    return {(a, b): (first[(a, b)], first[(b, a)]) for (a, b) in first if a < b and (b, a) in first}
+
+
+def order_summary(rows):
+    """order_pairs の数だけ（本文は出さない）: 組の数、片方の順にしか出ない行を持つ組の数、行の数の合計、例（黄金比の歩みで選んだ組の語と行の数）。"""
+    out = {}
+    for name, adj in (("隣り合った語", True), ("同じ行の中の語", False)):
+        op = order_pairs(rows, adj)
+        keys = sorted(op)
+        clean = [k for k in keys if op[k][0] - op[k][1] and op[k][1] - op[k][0]]       # どちらの順にも、その順だけの行が有る
+        picks, i = [], 1
+        while len(picks) < min(8, len(clean)):
+            j = int((i * PHI * len(clean)) % len(clean))
+            i += 1
+            if clean[j] not in picks:
+                picks.append(clean[j])
+        out[name] = dict(両方の順が有る組=len(keys), その順だけの行が両方に有る組=len(clean), 行の合計=len(set().union(*[op[k][0] | op[k][1] for k in keys])) if keys else 0,
+                         例=[dict(語=list(k), 先の順の行=len(op[k][0]), 逆の順の行=len(op[k][1])) for k in picks])
     return out
 
 

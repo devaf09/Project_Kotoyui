@@ -7,6 +7,7 @@
 
 python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> [--queries 300] [--dims 1024 4096] [--beams 1,1 1,2 2,4 2,8]
 python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> --blocks      章の代わりに、決まった数の行ごとの束を節にする（節に入れる数を次元の 4 分の 1 ほどまでに抑える）。節 = 数え・葉 = 波 の形も測る。
+python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> --order       語の順が要る問いを機械的に作れるか、材料の数だけ数える。
 """
 from __future__ import annotations
 
@@ -107,7 +108,13 @@ def main():
     ap.add_argument("--dims", type=int, nargs="+", default=[1024, 4096])
     ap.add_argument("--beams", nargs="+", default=["1,1", "1,2", "2,4", "2,8"])
     ap.add_argument("--blocks", action="store_true", help="章の代わりに、決まった数の行ごとの束を節にする試し")
+    ap.add_argument("--order", action="store_true", help="語の順が要る問いの材料（同じ 2 語が両方の順で出る行）を数えるだけ")
     a = ap.parse_args()
+    if a.order:
+        res = B.order_summary(read_lines(a.lines))
+        json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print(json.dumps(res, ensure_ascii=False))
+        return
     if a.blocks:
         res = run_blocks(read_lines(a.lines), a.queries, tuple(a.dims))
         json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
