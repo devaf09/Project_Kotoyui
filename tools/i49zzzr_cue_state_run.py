@@ -25,6 +25,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--cue_rows", type=int, nargs="+", help="問い掛けと見る行（後ろからの番号。例: -2）。付けないと最後の 2 行")
     ap.add_argument("--explain", action="store_true", help="読み取りの中身（問い掛けの文、近い学びの文、近さを作る文字の組）も書き出す")
+    ap.add_argument("--topic", action="store_true", help="題材の重なりで重みを付ける形（run113）も出す")
     a = ap.parse_args()
     st = [x for p in a.state_train for x in P.read_train(p)]
     cu = R.read_cue_train(a.cue_train)
@@ -35,6 +36,8 @@ def main():
         res["見方ごと_問い掛けの読み取り"] = R.cue_views(S.read_items(a.items), S.read_aux(a.aux), cu, tuple(a.cue_rows) if a.cue_rows else None)
         if a.explain:
             res["読み取りの中身"] = R.cue_explain(S.read_items(a.items), cu, tuple(a.cue_rows) if a.cue_rows else None)
+        if a.topic:
+            res["題材の重なりの重み"] = R.cue_topic(S.read_items(a.items), cu, tuple(a.cue_rows) if a.cue_rows else None)
         res["比べ2"] = R.measure(S.read_items(a.items), S.read_aux(a.aux), st, cu, tuple(a.cue_rows) if a.cue_rows else None)
     json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(json.dumps(res, ensure_ascii=False))

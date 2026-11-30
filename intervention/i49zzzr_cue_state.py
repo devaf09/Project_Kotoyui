@@ -297,3 +297,79 @@ def cue_explain(qs, cue_train, cue_rows=None, ns=(2,), top=6, near=3):
         out[q["問"]] = dict(問い掛けの文=text, 読み=order[0] if order else None, 状態ごとの近さ={c: round(cs[c], 4) for c in order},
                            近い学びの文=[dict(題材=cue_train[i][0], 文=cue_train[i][1], 指す状態=cue_train[i][2], 近さ=round(x, 4)) for x, i in nb], 近さを作る組=pull)
     return out
+
+
+# 題材の重なりで重みを付ける（run113。run112 で、1 つの題材の 1 文だけが持つ語に読みが引かれていたため）。
+# 同じ状態の例の内、いくつの題材にその文字の組が出るかだけで決める。辞書や決まりは足さない。
+WEIGHS = (("そのまま", None), ("題材の重なり・なだらか", "soft"), ("題材の重なり・2 つ以上", "hard"))
+
+
+def cents_topic(gs, ys, ds, mode):
+    """指す状態ごとの真ん中。mode が有れば、その状態の例で 1 つの題材にしか出ない組を消す（hard）か、出る題材の数に合わせて弱める（soft: (t-1)/(T-1)）。"""
+    cen, _ = P.centers(gs, ys)
+    if mode is None:
+        return cen
+    seen, tops = {}, {}
+    for g, y, d in zip(gs, ys, ds):
+        tops.setdefault(y, set()).add(d)
+        for k in g:
+            seen.setdefault((y, k), set()).add(d)
+    out = {}
+    for y, c in cen.items():
+        T = len(tops[y])
+        out[y] = {}
+        for k, v in c.items():
+            t = len(seen[(y, k)])
+            w = 1.0 if T < 2 else ((t - 1) / (T - 1) if mode == "soft" else float(t >= 2))
+            if w > 0:
+                out[y][k] = v * w
+    return out
+
+
+def _read(cen, g):
+    cs = {c: K.cos(g, v) for c, v in cen.items()}
+    order = sorted(cs, key=lambda c: (-cs[c], c))
+    return order, cs
+
+
+def cue_topic(qs, cue_train, cue_rows=None, ns=(2,)):
+    """重みの付け方ごとに、学びの中（題材を抜く）の当たりと、表の問い掛けの文の種類ごとの読みを出す。表の採点はしない（指す状態の欄が無いので、読みを返すだけ）。"""
+    ds = [d for d, _, _ in cue_train]
+    true = [y for _, _, y in cue_train]
+    gs = [grams_n(t, ns) for _, t, _ in cue_train]
+    topics = sorted(set(ds))
+    drawn = P.mixes(true, N_MIX)
+    kinds = {}
+    for q in qs:
+        if q["条件"] == O.CONTROL:
+            continue
+        lines = q["履歴"][-LAST:] if cue_rows is None else [q["履歴"][j] for j in cue_rows if -len(q["履歴"]) <= j < 0]
+        kinds.setdefault("".join((ln.get("文", "") or "") for ln in lines), []).append(q["問"])
+    out = {}
+    for name, mode in WEIGHS:
+        def loo(ys):
+            hit, by, emp = 0, {}, 0
+            for d in topics:
+                a = [i for i in range(len(ds)) if ds[i] != d]
+                cen = cents_topic([gs[i] for i in a], [ys[i] for i in a], [ds[i] for i in a], mode)
+                for i in range(len(ds)):
+                    if ds[i] != d:
+                        continue
+                    order, cs = _read(cen, gs[i])
+                    emp += not any(cs.values())
+                    ok = bool(order) and any(cs.values()) and order[0] == true[i]
+                    hit += ok
+                    e = by.setdefault(true[i], [0, 0])
+                    e[0] += ok
+                    e[1] += 1
+            return hit, {k: f"{a}/{b}" for k, (a, b) in sorted(by.items())}, emp
+
+        h, by, emp = loo(true)
+        cen = cents_topic(gs, true, ds, mode)
+        table = {}
+        for text, ids in kinds.items():
+            order, cs = _read(cen, grams_n(text, ns))
+            table[text] = dict(問=ids, 読み=order[0] if order and any(cs.values()) else None, 状態ごとの近さ={c: round(cs[c], 4) for c in order})
+        out[name] = dict(学びの中_題材を抜く=dict(当たり=h, 行=len(ds), 状態ごと=by, どの状態にも重ならない行=emp, 混ぜ方ごとの当たり=[loo(d[0])[0] for d in drawn]),
+                         残った組の数={y: len(c) for y, c in sorted(cen.items())}, 表の問い掛けの種類ごと=table)
+    return out
