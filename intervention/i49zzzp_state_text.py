@@ -174,6 +174,15 @@ def rotate(xs):
     return [xs[(i + step) % n] for i in range(n)]
 
 
+def mix(xs):
+    """印の並びを、黄金比で混ぜる（i × 黄金比 の小数の順に並べ替える。乱数は使わない）。
+    rotate は、印が決まった周期で並ぶ表（題材ごとに同じ順の 4 状態など）では、状態の名前の付け替えにしかならない。
+    名前の付け替えで変わらない読み方（I49zzzq のつないだ形）の確かめには、こちらを使う。"""
+    n = len(xs)
+    order = sorted(range(n), key=lambda i: ((i + 1) * PHI) % 1.0)
+    return [xs[j] for j in order]
+
+
 def predict(qs, aux, null=False, method=METHODS[0], feat=None):
     """対を 1 つずつ抜いて、履歴の行の状態を当てる。→ (pred, 数)。対に入らない問いは 1 問ずつ抜く。"""
     rows = rows_of(qs, aux, feat)
