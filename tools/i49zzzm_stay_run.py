@@ -54,7 +54,7 @@ def main():
         big = sorted(((M.rate(cnt, k[1], k[2]) , k[1], k[2], v[0]) for k, v in cnt.items() if k[0] == "組" and v[0] >= 200), reverse=True)
         meta["よく出る組の数"] = len(big)
         meta["残りやすい組"] = [[h, p, c, round(r, 4)] for r, h, p, c in big[:20]]
-        meta["残りにくい組"] = [[h, p, c, round(r, 4)] for r, h, p, c in big[-20:]]
+        meta["残りにくい組"] = [[h, p, c, round(r, 4)] for r, h, p, c in big[20:][-20:]]   # 残りやすい方と重ねない
         meta["助詞ごと"] = sorted(([k[1], v[0], round(v[1] / v[0], 4)] for k, v in cnt.items() if k[0] == "助" and v[0] >= 200), key=lambda x: -x[2])
         save_counts(a.counts, cnt, meta)
         print(json.dumps(meta, ensure_ascii=False), flush=True)
