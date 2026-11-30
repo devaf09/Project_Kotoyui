@@ -8,6 +8,7 @@
 python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> [--queries 300] [--dims 1024 4096] [--beams 1,1 1,2 2,4 2,8]
 python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> --blocks      章の代わりに、決まった数の行ごとの束を節にする（節に入れる数を次元の 4 分の 1 ほどまでに抑える）。節 = 数え・葉 = 波 の形も測る。
 python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> --order       語の順が要る問いを機械的に作れるか、材料の数だけ数える。
+python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> --order_run   その問いで、順を区別する結び方 (b)（`intervention/i49zzzt_order.py`）を比べる。
 """
 from __future__ import annotations
 
@@ -100,6 +101,25 @@ def run_blocks(rows, n_queries=300, dims=(1024, 4096), targets=(150, 300, 600), 
     return res
 
 
+def run_order(rows, dims=(1024, 4096)):
+    """語の順が要る問い（同じ 2 語が両方の順で出る行）で、行の持ち方 3 つを比べる。例は、黄金比の歩みで選んだ問いの語と、問いごとの勝ち負け。"""
+    import i49zzzt_order as O
+    res = {}
+    for name, adj in (("隣り合った語の問い", True), ("同じ行の中の語の問い", False)):
+        qs = O.order_queries(rows, adj)
+        one = dict(問いの数=len(qs), 結果=[], 例=[])
+        per = {}
+        for d in dims:
+            for kind in O.KINDS:
+                ix = O.OrderIndex(rows, d, kind)
+                one["結果"].append(O.order_eval(ix, qs))
+                per[ix.name] = O.order_eval(ix, qs, detail=True)
+        for j in golden(len(qs), 8):
+            one["例"].append(dict(問い=list(qs[j]["問い"]), 正解の行=len(qs[j]["正解"]), 罠の行=len(qs[j]["罠"]), 正解が罠より上の割合={k: v[j] for k, v in per.items()}))
+        res[name] = one
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lines", required=True)
@@ -109,7 +129,13 @@ def main():
     ap.add_argument("--beams", nargs="+", default=["1,1", "1,2", "2,4", "2,8"])
     ap.add_argument("--blocks", action="store_true", help="章の代わりに、決まった数の行ごとの束を節にする試し")
     ap.add_argument("--order", action="store_true", help="語の順が要る問いの材料（同じ 2 語が両方の順で出る行）を数えるだけ")
+    ap.add_argument("--order_run", action="store_true", help="語の順が要る問いで、順を区別する結び方 (b) を比べる")
     a = ap.parse_args()
+    if a.order_run:
+        res = run_order(read_lines(a.lines), tuple(a.dims))
+        json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print(json.dumps(res, ensure_ascii=False))
+        return
     if a.order:
         res = B.order_summary(read_lines(a.lines))
         json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
