@@ -122,7 +122,7 @@ def test_swapping_candidates_keeps_hits():
 
 def test_pair_control_with_equal_weights():
     """薄めない（どの行も同じ重み）と、席ごとの数えは全部同点になり、組の数えだけが分けられる。"""
-    r = S.measure(pair_world(), half=1e12)["読み方"]
+    r = S.measure(pair_world(), half=float("inf"))["読み方"]
     assert r["役割別の数え"]["同点"] == 32 and r["役割別の数え"]["当たり"] == 0.5
     assert r["組の数え"]["当たり"] == 1.0 and r["組の数え"]["同点"] == 0
 
