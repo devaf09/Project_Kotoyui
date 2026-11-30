@@ -21,6 +21,12 @@ run97（I49zzzo）で、人が付けた観測（作業の状態、移動の状�
   働きの語だけ   内容語（名詞、固有名詞、動詞、形容詞、副詞、数）を除いた見出し語。「済んだ・止めた」が助動詞や助詞の側に出るなら、ここで当たるはず
   内容語だけ     内容語の見出し語だけ。題材の語（作業や場所の名前）が入る
 
+別の題材で学ぶ形（run102。研究担当の学び用の 24 文: 題材 / 対象 / 文 / 状態。状態は 完了・中断・到着・言及のみ）:
+  学びは 24 文だけ。評価は、表の履歴の行の内、人の印が 完了・中断（作業の状態）、到着・予定や提案（移動の状態。「言及のみ」に当てる）の行。
+  「何も無い」「進行中」は学びの例に無いので、この形では当てない（状態の有る行を 4 つに分けられるかだけを見る）。
+  学びの中だけの確かめ: 題材を 1 つ抜いて、残りの 5 題材で数え、抜いた題材の 4 文を当てる。
+  確かめの世界: 学びの印を黄金比の歩みで入れ替える。4 つに 1 つ（.25）辺りまで落ちるはず。
+
 手で置いた物: 文字 2 つ組、ならしの 1、状態の点と到着の点（I49zzzo のまま）、対を 1 つずつ抜く事。
 """
 from __future__ import annotations
@@ -247,4 +253,78 @@ def measure(qs, aux, feat=None):
                     by[cnd] = dict(問の数=len(hs), 当たり=int(sum(h == 1.0 for h in hs)), 同点=int(sum(h == 0.5 for h in hs)), 外れ=int(sum(h == 0.0 for h in hs)), 対の数=pc["対の数"], 両方当たり=pc["両方当たり"])
                 res[name][TEXT]["条件ごと"] = by
             out[method][world] = res
+    return out
+
+
+TRAIN_STATES = ("完了", "中断", "到着", "言及のみ")
+MENTION = ("予定・提案",)
+
+
+def read_train(path):
+    """学び用の例（タブ区切り。題材 / 対象 / 文 / 状態）→ [(題材, 文, 状態)]。"""
+    import csv
+    with open(path, encoding="utf-8", newline="") as f:
+        return [((r.get("題材") or "").strip(), (r.get("文") or "").strip(), (r.get("状態") or "").strip()) for r in csv.DictReader(f, delimiter="\t")]
+
+
+def targets(qs, aux):
+    """表の履歴の行の内、状態の有る行 → [(文, 印)]。同じ文と印の組は 1 度だけ数える（対の 2 問は履歴が重なるので）。"""
+    out, seen = [], set()
+    for q in qs:
+        for i, ln in enumerate(q["履歴"], 1):
+            row = aux.get((q["問"], "履歴", i))
+            if row is None:
+                continue
+            labs = []
+            if row.get("作業の状態") in ("完了", "中断"):
+                labs.append(row["作業の状態"])
+            mv = row.get("移動の状態", "")
+            if mv == ARRIVE:
+                labs.append(ARRIVE)
+            elif mv in MENTION:
+                labs.append("言及のみ")
+            text = ln.get("文", "") or ""
+            for y in labs:
+                if (text, y) not in seen:
+                    seen.add((text, y))
+                    out.append((text, y))
+    return out
+
+
+def _score(tr_g, tr_y, te, method):
+    """→ dict(行, 当たり, 状態ごと, 答えた状態の数)。"""
+    m, cn = fit(tr_g, tr_y), centers(tr_g, tr_y)
+    st = dict(行=0, 当たり=0, 状態ごと={}, 答えた状態の数={})
+    for g, lab in te:
+        y = guess(m, g) if method == METHODS[0] else guess_near(tr_g, tr_y, g) if method == METHODS[1] else guess_center(cn, g)
+        st["行"] += 1
+        st["当たり"] += y == lab
+        e = st["状態ごと"].setdefault(lab, dict(行=0, 当たり=0))
+        e["行"] += 1
+        e["当たり"] += y == lab
+        st["答えた状態の数"][str(y)] = st["答えた状態の数"].get(str(y), 0) + 1
+    st["当たりの割合"] = round(st["当たり"] / st["行"], 4) if st["行"] else None
+    return st
+
+
+def transfer(train, qs, aux):
+    """別の題材の例で学んで、表の状態の有る行を当てる。→ 当て方ごとに、学びの中（題材を 1 つ抜く）、表への当てはめ、確かめの世界。"""
+    tr_g = [K.grams(t) for _, t, _ in train]
+    tr_y = [y for _, _, y in train]
+    te = [(K.grams(t), y) for t, y in targets(qs, aux)]
+    topics = sorted({d for d, _, _ in train})
+    out = dict(学びの文=len(train), 学びの状態ごと=dict(Counter(tr_y)), 題材=len(topics), 表の状態の有る行=len(te), 表の状態ごと=dict(Counter(y for _, y in te)), 当て方={})
+    for method in METHODS[1:]:
+        res = {}
+        for world, ys in (("本番", tr_y), ("確かめの世界", rotate(tr_y))):
+            inner = dict(行=0, 当たり=0)
+            for d in topics:
+                a = [(g, y) for (dd, _, _), g, y in zip(train, tr_g, ys) if dd != d]
+                b = [(g, y0) for (dd, _, _), g, y0 in zip(train, tr_g, tr_y) if dd == d]
+                r = _score([g for g, _ in a], [y for _, y in a], b, method)
+                inner["行"] += r["行"]
+                inner["当たり"] += r["当たり"]
+            inner["当たりの割合"] = round(inner["当たり"] / inner["行"], 4) if inner["行"] else None
+            res[world] = dict(学びの中_題材を抜く=inner, 表へ=_score(tr_g, ys, te, method))
+        out["当て方"][method] = res
     return out
