@@ -6,7 +6,11 @@ run97（I49zzzo）で、人が付けた観測（作業の状態、移動の状�
   替えない物   どの作業の行か（作業ID）、場所の名前（移動先・現在地・言及場所）、候補の側の欄。人が付けた物のまま。
 なので、これが当たっても「文から席が読めた」とは言えない。言えるのは「状態の言い方は、文字の並びから拾える」まで。
 
-当て方: 文の文字 2 つ組を数えて、状態ごとの出やすさの比（足し 1 のならし）を足す。印の無い数え（教える印は補助表の欄）。
+当て方（3 つ。どれも文の文字 2 つ組の数えだけ。教える印は補助表の欄）:
+  出やすさの比   状態ごとの出やすさの比（足し 1 のならし）を足す。run98 で、行の少ない状態を答え過ぎる片寄りが出た
+                 （行の少ない状態ほど、見た事の無い 2 つ組の出やすさが高くなる作り。確かめの世界でも「到着」を 16/16 当てた）。
+  一番近い行     学びの行の内、文字の重なり（cos）が一番大きい行の印をそのまま答える。同点は先に出た行。
+  群の真ん中     状態ごとに 2 つ組を足して行の数で割った物と、文の重なり（cos）が一番大きい状態を答える。
 学びと評価の分け方: 対を 1 つ抜いて、残りの対の履歴の行で数え、抜いた対の行を当てる（対の 2 問は同じ組で抜く）。
   同じ文が学びの側にも有る行は、文を覚えているだけで当たるので、数を別に出す（「学びに同じ文が有る行」）。
 確かめの世界: 学びの側の印を、黄金比の歩みで他の行の印と入れ替える。当たりは、一番多い状態を答えるだけの線まで落ちるはず。
@@ -77,6 +81,40 @@ def guess(model, text):
     return best[1]
 
 
+def guess_near(tr_texts, ys, text):
+    """一番近い行の印。学びが空なら None。"""
+    g = K.grams(text)
+    best = None
+    for t, y in zip(tr_texts, ys):
+        c = K.cos(g, t)
+        if best is None or c > best[0]:
+            best = (c, y)
+    return best[1] if best else None
+
+
+def centers(tr_grams, ys):
+    by, n = {}, Counter()
+    for g, y in zip(tr_grams, ys):
+        by.setdefault(y, Counter()).update(g)
+        n[y] += 1
+    return {y: {k: v / n[y] for k, v in c.items()} for y, c in by.items()}, n
+
+
+def guess_center(cn, text):
+    """群の真ん中に一番近い状態。同点は、行の数の多い方、次に名前の順。"""
+    cen, n = cn
+    g = K.grams(text)
+    best = None
+    for y in sorted(n, key=lambda k: (-n[k], k)):
+        c = K.cos(g, cen[y])
+        if best is None or c > best[0]:
+            best = (c, y)
+    return best[1] if best else None
+
+
+METHODS = ("出やすさの比", "一番近い行", "群の真ん中")
+
+
 def rotate(xs):
     """印の並びを、黄金比の歩みで入れ替える（確かめの世界。乱数は使わない）。"""
     n = len(xs)
@@ -88,7 +126,7 @@ def rotate(xs):
     return [xs[(i + step) % n] for i in range(n)]
 
 
-def predict(qs, aux, null=False):
+def predict(qs, aux, null=False, method=METHODS[0]):
     """対を 1 つずつ抜いて、履歴の行の状態を当てる。→ (pred, 数)。対に入らない問いは 1 問ずつ抜く。"""
     rows = rows_of(qs, aux)
     group = {}
@@ -97,7 +135,7 @@ def predict(qs, aux, null=False):
             group[q] = p
     gid = lambda q: group.get(q, "問:" + q)
     pred = {}
-    st = {c: dict(行=0, 当たり=0, 一番多い状態を答える線=0, 学びに同じ文が有る行=0, 同じ文が無い行=0, 同じ文が無い行の当たり=0, 状態ごと={}) for c in COLS}
+    st = {c: dict(行=0, 当たり=0, 一番多い状態を答える線=0, 学びに同じ文が有る行=0, 同じ文が無い行=0, 同じ文が無い行の当たり=0, 状態ごと={}, 答えた状態の数={}) for c in COLS}
     for g in sorted({gid(r[0]) for r in rows}):
         tr = [r for r in rows if gid(r[0]) != g]
         te = [r for r in rows if gid(r[0]) == g]
@@ -108,8 +146,11 @@ def predict(qs, aux, null=False):
                 ys = rotate(ys)
             m = fit([r[2] for r in tr], ys)
             major = sorted(m["n"], key=lambda k: (-m["n"][k], k))[0] if m["n"] else None
+            tg = [K.grams(r[2]) for r in tr]
+            cn = centers(tg, ys)
             for q, i, text, lab in te:
-                y = guess(m, text)
+                y = guess(m, text) if method == METHODS[0] else guess_near(tg, ys, text) if method == METHODS[1] else guess_center(cn, text)
+                st[c]["答えた状態の数"][str(y)] = st[c]["答えた状態の数"].get(str(y), 0) + 1
                 pred.setdefault((q, i), {})[c] = (y if y != OTHER else "") if y is not None else ""
                 x = st[c]
                 x["行"] += 1
@@ -132,25 +173,27 @@ def predict(qs, aux, null=False):
 
 
 def measure(qs, aux):
-    """→ 採点用の対と対照の対で、人の印の表、文から当てた状態の表、確かめの世界の表の数。"""
+    """→ 当て方ごと、本番と確かめの世界ごとに、状態の当たりと、対の数（人の印の表は比べ役）。"""
+    pairs = S.pairs_of(aux)
     out = {}
-    for world, null in (("本番", False), ("確かめの世界", True)):
-        pred, st = predict(qs, aux, null=null)
-        res = dict(状態の当たり=st)
-        pairs = S.pairs_of(aux)
-        for name, sel in (("採点用", [q for q in qs if q["条件"] != O.CONTROL]), ("対照", [q for q in qs if q["条件"] == O.CONTROL])):
-            if not sel:
-                continue
-            detail = {O.TABLE: {}, TEXT: {}}
-            tie = {O.TABLE: 0, TEXT: 0}
-            for q in sel:
-                for n, pr in ((O.TABLE, None), (TEXT, pred)):
-                    a = O.table_score(aux, q["問"], len(q["履歴"]), "候補A", q["候補"]["A"]["場所"], pred=pr)
-                    b = O.table_score(aux, q["問"], len(q["履歴"]), "候補B", q["候補"]["B"]["場所"], pred=pr)
-                    detail[n][q["問"]] = 0.5 if a == b else float(("A" if a > b else "B") == q["正解"])
-                    tie[n] += a == b
-            ids = {q["問"] for q in sel}
-            ps = S.pair_score(detail, {p: v for p, v in pairs.items() if set(v) <= ids})
-            res[name] = {n: dict(問の数=len(sel), 当たり=round(sum(detail[n].values()) / len(sel), 4), 同点=int(tie[n]), **ps[n]) for n in detail}
-        out[world] = res
+    for method in METHODS:
+        out[method] = {}
+        for world, null in (("本番", False), ("確かめの世界", True)):
+            pred, st = predict(qs, aux, null=null, method=method)
+            res = dict(状態の当たり=st)
+            for name, sel in (("採点用", [q for q in qs if q["条件"] != O.CONTROL]), ("対照", [q for q in qs if q["条件"] == O.CONTROL])):
+                if not sel:
+                    continue
+                detail = {O.TABLE: {}, TEXT: {}}
+                tie = {O.TABLE: 0, TEXT: 0}
+                for q in sel:
+                    for n, pr in ((O.TABLE, None), (TEXT, pred)):
+                        a = O.table_score(aux, q["問"], len(q["履歴"]), "候補A", q["候補"]["A"]["場所"], pred=pr)
+                        b = O.table_score(aux, q["問"], len(q["履歴"]), "候補B", q["候補"]["B"]["場所"], pred=pr)
+                        detail[n][q["問"]] = 0.5 if a == b else float(("A" if a > b else "B") == q["正解"])
+                        tie[n] += a == b
+                ids = {q["問"] for q in sel}
+                ps = S.pair_score(detail, {p: v for p, v in pairs.items() if set(v) <= ids})
+                res[name] = {n: dict(問の数=len(sel), 当たり=round(sum(detail[n].values()) / len(sel), 4), 同点=int(tie[n]), **ps[n]) for n in detail}
+            out[method][world] = res
     return out

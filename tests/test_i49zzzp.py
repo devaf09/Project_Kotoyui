@@ -22,7 +22,11 @@ def test_rotate_is_a_permutation_and_moves():
 
 def test_text_state_solves_made_pairs_and_null_falls():
     qs, aux = _world()
-    r = P.measure(qs, aux)
+    for m in P.METHODS:
+        _check(P.measure(qs, aux)[m])
+
+
+def _check(r):
     real, null = r["本番"], r["確かめの世界"]
     assert real["採点用"]["状態の表"]["両方当たり"] == 6
     assert real["採点用"][P.TEXT]["両方当たり"] == 6          # 状態の言い方が対をまたいで同じなので、当たる
@@ -36,3 +40,12 @@ def test_pred_only_replaces_state_columns():
     qs, aux = _world(2)
     pred, _ = P.predict(qs, aux)
     assert all(set(v) == set(P.COLS) for v in pred.values())
+
+
+def test_near_and_center_have_no_small_class_pull():
+    """見た事の無い文で、行の少ない状態へ寄らない（出やすさの比は寄る）。"""
+    texts = ["あいうえお"] * 9 + ["かきくけこ"]
+    ys = ["多い"] * 9 + ["少ない"]
+    tg = [P.K.grams(x) for x in texts]
+    assert P.guess_near(tg, ys, "さしすせそ") == "多い"
+    assert P.guess_center(P.centers(tg, ys), "さしすせそ") == "多い"
