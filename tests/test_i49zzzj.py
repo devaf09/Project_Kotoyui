@@ -230,3 +230,21 @@ def test_bundle_by_cue():
     hist2 = [L("甲", "室1", "物1", "目1"), L("甲", "室1", "-", "目2")]   # 合う行が無い席は使わない（前の物を残さない）
     c = S.scores(hist2, L("甲", "室1", "物9", "目2"), roles)
     assert c["手掛かりで束を引く"] == 1.0
+
+
+def test_aux_and_pair_score(tmp_path):
+    p = tmp_path / "aux.tsv"
+    p.write_text("問\t役\t行\t対ID\t現在地\n1\t履歴\t1\tP1\t室\n2\t履歴\t1\tP1\t庭\n3\t履歴\t1\tP2\t室\n4\t履歴\t1\tP2\t庭\n5\t履歴\t1\t-\t室\n", encoding="utf-8")
+    aux = S.read_aux(str(p))
+    assert aux[("1", "履歴", 1)]["現在地"] == "室"
+    pairs = S.pairs_of(aux)
+    assert pairs == {"P1": ["1", "2"], "P2": ["3", "4"]}
+    r = S.pair_score({"読み": {"1": 1.0, "2": 1.0, "3": 1.0, "4": 0.5, "5": 1.0}}, pairs)["読み"]
+    assert r["対の数"] == 2 and r["両方当たり"] == 1 and r["片方だけ"] == 1 and r["両方当たりの割合"] == 0.5
+
+
+def test_measure_detail():
+    qs = scene_world(6)
+    d = {}
+    S.measure(qs, detail=d)
+    assert set(d) == set(S.NAMES) and len(d["前の行だけ"]) == 6

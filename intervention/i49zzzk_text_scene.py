@@ -68,7 +68,7 @@ def scores(hist, cand, half=HALF):
     return s
 
 
-def measure(qs, half=HALF):
+def measure(qs, half=HALF, detail=None):
     """qs: i49zzzj_scene.read_items の問い（行に「文」が有る物）。→ 条件ごとの当たり。"""
     conds = sorted({q["条件"] for q in qs})
     hit = {n: {c: [] for c in conds} for n in NAMES}
@@ -81,8 +81,12 @@ def measure(qs, half=HALF):
             if a is None or b is None or a == b:
                 tie[n] += 1
                 hit[n][q["条件"]].append(0.5)
+                if detail is not None:
+                    detail.setdefault(n, {})[q["問"]] = 0.5
             else:
                 hit[n][q["条件"]].append(float(("A" if a > b else "B") == q["正解"]))
+                if detail is not None:                      # 問ごとの当たり（対の採点に使う）
+                    detail.setdefault(n, {})[q["問"]] = hit[n][q["条件"]][-1]
     n_ = len(qs)
     out = dict(問の数=n_, 当てずっぽう=0.5, 半減期=half, 条件=conds, 条件ごとの問=[len(hit[NAMES[0]][c]) for c in conds],
                揺れ=round(float(0.5 / np.sqrt(n_)), 4) if n_ else None, 読み方={})
