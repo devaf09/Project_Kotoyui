@@ -11,6 +11,7 @@
 
 読み方（履歴から、候補 A と B のどちらが続きかを選ぶ。点が同じなら「同点」と数え、半分の当たりにする）:
   前の行だけ        直前の行と同じ値の席の割合
+  席ごとの最新の値  席ごとに、分かっている一番新しい値と同じ席の割合（数えない。半減期に依らない）
   人物だけ          人物の席の、薄めた数えの割合
   役割別の数え      4 つの席それぞれの、薄めた数えの割合の平均
   〜を除く          役割別の数えから、席を 1 つ除いた物（4 通り）
@@ -36,7 +37,7 @@ PAIRS = tuple(combinations(ROLES, 2))
 HALF = 4.0
 NONE = "-"
 COLS = ("問", "条件", "役", "行", "人物", "場所", "物", "目標", "切れ目", "正解", "文")
-NAMES = ("前の行だけ", "人物だけ", "役割別の数え") + tuple(r + "を除く" for r in ROLES) + ("組の数え", "役割別と組")
+NAMES = ("前の行だけ", "席ごとの最新の値", "人物だけ", "役割別の数え") + tuple(r + "を除く" for r in ROLES) + ("組の数え", "役割別と組")
 
 
 def read_items(path):
@@ -103,8 +104,10 @@ def scores(hist, cand, roles, half=HALF):
     by = {r: share(hist, r, cand[r], half) for r in use}
     pair = mean([share(hist, p, (cand[p[0]], cand[p[1]]), half) for p in prs])
     role = mean(by.values())
+    newest = {r: next((ln[r] for ln in reversed(hist) if ln[r] != NONE), None) for r in use}
     s = {
         "前の行だけ": mean([float(last[r] == cand[r]) for r in use if last[r] != NONE]),
+        "席ごとの最新の値": mean([float(newest[r] == cand[r]) for r in use if newest[r] is not None]),
         "人物だけ": by.get("人物"),
         "役割別の数え": role,
         "組の数え": pair,

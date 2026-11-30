@@ -132,3 +132,23 @@ def test_probe_line_counts_and_first_line_never_scored():
     assert m["検査の行の切れ目"] == 32 and m["検査の行の続き"] == 0      # 作り物では 2 行目が必ず切れ目
     assert m["切れ目の行"] == 32 and m["続きの行"] == 32 * 4               # 1 行目は数えない（6 行の履歴で 5 行）
     assert m["検査の行の見分け"] is None                                  # 片方しか無い時は数を出さない
+
+
+def change_world(n=32):
+    """場面が 3 行目で替わり、4 行目はその席が分からない。続きは新しい場面。古い方が履歴に多い。"""
+    qs = []
+    for i in range(n):
+        a, b = PLACES[i % 8], PLACES[(i + 3) % 8]
+        H = [line("母", a, "鍋", "料理"), line("母", a, "鍋", "料理"), line("母", b, "鍋", "料理", cut=True), line("母", "-", "鍋", "料理")]
+        ans = "A" if i % 2 == 0 else "B"
+        qs.append(dict(問=str(i + 1), 条件="場所が替わる", 履歴=H, 正解=ans,
+                       候補={ans: line("母", b, "鍋", "料理"), ("B" if ans == "A" else "A"): line("母", a, "鍋", "料理")}))
+    return qs
+
+
+def test_change_world_newest_value_follows_and_long_counts_do_not():
+    r4 = S.measure(change_world(), half=4)["読み方"]
+    assert r4["席ごとの最新の値"]["当たり"] == 1.0
+    assert r4["役割別の数え"]["当たり"] == 0.0              # 長く持つと、古い場面の方が多い
+    assert r4["前の行だけ"]["同点"] == 32                   # 直前の行は、その席が分からない
+    assert S.measure(change_world(), half=0.5)["読み方"]["役割別の数え"]["当たり"] == 1.0   # 短く持てば追える
