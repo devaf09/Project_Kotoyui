@@ -15,6 +15,12 @@ run97（I49zzzo）で、人が付けた観測（作業の状態、移動の状�
   同じ文が学びの側にも有る行は、文を覚えているだけで当たるので、数を別に出す（「学びに同じ文が有る行」）。
 確かめの世界: 学びの側の印を、黄金比の歩みで他の行の印と入れ替える。当たりは、一番多い状態を答えるだけの線まで落ちるはず。
 
+文の見方（run101 で足した。GiNZA で語に切った conllu が要る。辞書や決まりの書き足しは無い）:
+  文字 2 つ組    文の文字の並び（run98〜100 はこれ）
+  語の全部       見出し語の全部（助詞、助動詞も入れる）
+  働きの語だけ   内容語（名詞、固有名詞、動詞、形容詞、副詞、数）を除いた見出し語。「済んだ・止めた」が助動詞や助詞の側に出るなら、ここで当たるはず
+  内容語だけ     内容語の見出し語だけ。題材の語（作業や場所の名前）が入る
+
 手で置いた物: 文字 2 つ組、ならしの 1、状態の点と到着の点（I49zzzo のまま）、対を 1 つずつ抜く事。
 """
 from __future__ import annotations
@@ -41,23 +47,59 @@ def label(row, col):
     return ARRIVE if v == ARRIVE else OTHER
 
 
-def rows_of(qs, aux):
-    """問いの履歴の行 → [(問, 行, 文, {欄: 印})]。補助表に無い行は除く。"""
+CONTENT = ("NOUN", "PROPN", "VERB", "ADJ", "ADV", "NUM")
+VIEWS = ("文字 2 つ組", "語の全部", "働きの語だけ", "内容語だけ")
+
+
+def read_conllu(path):
+    """conllu → {sent_id: [(見出し語, UPOS)]}（全部の語。記号は除く）。sent_id は「問|役|行」。"""
+    out, sid, toks = {}, None, []
+    with open(path, encoding="utf-8") as f:
+        for raw in list(f) + [""]:
+            ln = raw.rstrip("\n")
+            if ln.startswith("# sent_id = "):
+                sid, toks = ln[len("# sent_id = "):].strip(), []
+            elif ln and not ln.startswith("#"):
+                c = ln.split("\t")
+                if len(c) >= 4 and c[0].isdigit() and c[3] not in ("PUNCT", "SYM"):
+                    toks.append((c[2], c[3]))
+            elif not ln and sid is not None:
+                out[sid] = toks
+                sid = None
+    return out
+
+
+def view(name, sents=None):
+    """文の見方 → (問, 行, 文) から数えを返す関数。"""
+    if name == VIEWS[0]:
+        return lambda q, i, text: K.grams(text)
+    keep = {VIEWS[1]: lambda u: True, VIEWS[2]: lambda u: u not in CONTENT, VIEWS[3]: lambda u: u in CONTENT}[name]
+    return lambda q, i, text: Counter(l for l, u in sents.get(f"{q}|履歴|{i}", []) if keep(u))
+
+
+def rows_of(qs, aux, feat=None):
+    """問いの履歴の行 → [(問, 行, 文, {欄: 印}, 数え)]。補助表に無い行は除く。"""
+    feat = feat or view(VIEWS[0])
     out = []
     for q in qs:
         for i, ln in enumerate(q["履歴"], 1):
             row = aux.get((q["問"], "履歴", i))
             if row is None:
                 continue
-            out.append((q["問"], i, ln.get("文", "") or "", {c: label(row, c) for c in COLS}))
+            text = ln.get("文", "") or ""
+            out.append((q["問"], i, text, {c: label(row, c) for c in COLS}, feat(q["問"], i, text)))
     return out
 
 
+def as_cnt(x):
+    return K.grams(x) if isinstance(x, str) else x
+
+
 def fit(texts, labels):
-    """文と印 → 数えた物（状態ごとの 2 つ組の数、行の数）。"""
+    """文（または数え）と印 → 数えた物（状態ごとの数、行の数）。"""
     by, n = {}, Counter()
     for t, y in zip(texts, labels):
-        by.setdefault(y, Counter()).update(K.grams(t))
+        by.setdefault(y, Counter()).update(as_cnt(t))
         n[y] += 1
     vocab = set()
     for c in by.values():
@@ -69,7 +111,7 @@ def guess(model, text):
     """文 → 一番出やすい状態。学びが空なら None。同点は、行の数の多い方、次に名前の順。"""
     if not model["n"]:
         return None
-    g = K.grams(text)
+    g = as_cnt(text)
     tot = sum(model["n"].values())
     best = None
     for y in sorted(model["n"], key=lambda k: (-model["n"][k], k)):
@@ -83,7 +125,7 @@ def guess(model, text):
 
 def guess_near(tr_texts, ys, text):
     """一番近い行の印。学びが空なら None。"""
-    g = K.grams(text)
+    g = as_cnt(text)
     best = None
     for t, y in zip(tr_texts, ys):
         c = K.cos(g, t)
@@ -103,7 +145,7 @@ def centers(tr_grams, ys):
 def guess_center(cn, text):
     """群の真ん中に一番近い状態。同点は、行の数の多い方、次に名前の順。"""
     cen, n = cn
-    g = K.grams(text)
+    g = as_cnt(text)
     best = None
     for y in sorted(n, key=lambda k: (-n[k], k)):
         c = K.cos(g, cen[y])
@@ -126,9 +168,9 @@ def rotate(xs):
     return [xs[(i + step) % n] for i in range(n)]
 
 
-def predict(qs, aux, null=False, method=METHODS[0]):
+def predict(qs, aux, null=False, method=METHODS[0], feat=None):
     """対を 1 つずつ抜いて、履歴の行の状態を当てる。→ (pred, 数)。対に入らない問いは 1 問ずつ抜く。"""
-    rows = rows_of(qs, aux)
+    rows = rows_of(qs, aux, feat)
     group = {}
     for p, members in S.pairs_of(aux).items():
         for q in members:
@@ -144,12 +186,12 @@ def predict(qs, aux, null=False, method=METHODS[0]):
             ys = [r[3][c] for r in tr]
             if null:
                 ys = rotate(ys)
-            m = fit([r[2] for r in tr], ys)
+            m = fit([r[4] for r in tr], ys)
             major = sorted(m["n"], key=lambda k: (-m["n"][k], k))[0] if m["n"] else None
-            tg = [K.grams(r[2]) for r in tr]
+            tg = [r[4] for r in tr]
             cn = centers(tg, ys)
-            for q, i, text, lab in te:
-                y = guess(m, text) if method == METHODS[0] else guess_near(tg, ys, text) if method == METHODS[1] else guess_center(cn, text)
+            for q, i, text, lab, g in te:
+                y = guess(m, g) if method == METHODS[0] else guess_near(tg, ys, g) if method == METHODS[1] else guess_center(cn, g)
                 st[c]["答えた状態の数"][str(y)] = st[c]["答えた状態の数"].get(str(y), 0) + 1
                 k = f"{lab[c]}→{y}"
                 st[c].setdefault("取り違え", {})[k] = st[c].setdefault("取り違え", {}).get(k, 0) + 1
@@ -174,14 +216,14 @@ def predict(qs, aux, null=False, method=METHODS[0]):
     return pred, st
 
 
-def measure(qs, aux):
+def measure(qs, aux, feat=None):
     """→ 当て方ごと、本番と確かめの世界ごとに、状態の当たりと、対の数（人の印の表は比べ役）。"""
     pairs = S.pairs_of(aux)
     out = {}
     for method in METHODS:
         out[method] = {}
         for world, null in (("本番", False), ("確かめの世界", True)):
-            pred, st = predict(qs, aux, null=null, method=method)
+            pred, st = predict(qs, aux, null=null, method=method, feat=feat)
             res = dict(状態の当たり=st)
             for name, sel in (("採点用", [q for q in qs if q["条件"] != O.CONTROL]), ("対照", [q for q in qs if q["条件"] == O.CONTROL])):
                 if not sel:

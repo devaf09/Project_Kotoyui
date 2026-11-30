@@ -184,7 +184,7 @@
 | `i49zzzm_stay_run.py` | I49zzzm: 名詞の使われ方から「後にも残るか」を数えから学び、場面の 2 択の鍵の重みに使う。読み方は `intervention/i49zzzm_stay.py` の頭に書いた。 |
 | `i49zzzn_real_detour_run.py` | I49zzzn: 人が話した話し合い（話題の印付き）で、寄り道から戻る所の続きを文だけで選ぶ。読み方は `intervention/i49zzzn_real_detour.py` の頭に書いた。 |
 | `i49zzzo_pairs_run.py` | I49zzzo: 履歴だけが違う対の表（v3）で、読み方を比べる。読み方は `intervention/i49zzzo_pairs.py` の頭に書いた。 |
-| `i49zzzp_state_text_run.py` | I49zzzp: 文から状態を読んで、状態の表に入れる。読み方は `intervention/i49zzzp_state_text.py` の頭に書いた。 |
+| `i49zzzp_state_text_run.py` | （説明なし） |
 
 ### そのほか
 
