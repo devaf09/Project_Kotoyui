@@ -28,7 +28,7 @@ def main():
     if a.conllu:
         sents = P.read_conllu(a.conllu)
         need = [f"{q['問']}|履歴|{i}" for q in qs for i in range(1, len(q["履歴"]) + 1)]
-        res = dict(表=os.path.basename(a.items), 履歴の行=len(need), conllu に無い行=sum(k not in sents for k in need),
+        res = dict(表=os.path.basename(a.items), 履歴の行=len(need), conlluに無い行=sum(k not in sents for k in need),
                    語の数=dict(全部=sum(len(sents.get(k, [])) for k in need), 内容語=sum(u in P.CONTENT for k in need for _, u in sents.get(k, []))),
                    見方ごと={v: P.measure(qs, aux, P.view(v, sents)) for v in P.VIEWS})
     else:
