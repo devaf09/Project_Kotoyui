@@ -153,7 +153,7 @@ def auc(pos, neg):
     return float((rank[:len(pos)].sum() - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg)))
 
 
-def measure(qs, half=HALF, probe=3):
+def measure(qs, half=HALF, probe=3, detail=None):
     conds = sorted({q["条件"] for q in qs})
     hit = {n: {c: [] for c in conds} for n in NAMES}
     tie = {n: 0 for n in NAMES}
@@ -168,8 +168,12 @@ def measure(qs, half=HALF, probe=3):
             if a is None or b is None or a == b:
                 tie[n] += 1
                 hit[n][q["条件"]].append(0.5)
+                if detail is not None:
+                    detail.setdefault(n, {})[q["問"]] = 0.5
             else:
                 hit[n][q["条件"]].append(float(("A" if a > b else "B") == q["正解"]))
+                if detail is not None:                      # 問ごとの当たり（対の採点に使う）
+                    detail.setdefault(n, {})[q["問"]] = hit[n][q["条件"]][-1]
         H = q["履歴"]
         for t in range(1, len(H)):
             s = scores(H[:t], H[t], list(ROLES), half)
@@ -189,4 +193,43 @@ def measure(qs, half=HALF, probe=3):
                               検査の行の見分け=None if b is None else round(b, 4), 検査の行の切れ目=len(pmiss[n][0]), 検査の行の続き=len(pmiss[n][1]))
     n = len(qs)
     out["揺れ"] = round(float(0.5 / np.sqrt(n)), 4) if n else None    # 当てずっぽうの時の 1 シグマ
+    return out
+
+
+def read_aux(path):
+    """補助表（タブ区切り、UTF-8。キーは 問・役・行）→ {(問, 役, 行): 行の dict}。
+    研究担当の案（掲示板の話題 2 の #19）の欄: 言及場所 / 現在地 / 移動の状態 / 移動先 / 作業ID / 作業の状態 / 対ID。
+    欄は有る物だけ読む。読み方には渡さない（採点と、比べ役の入力にだけ使う）。"""
+    out = {}
+    with open(path, encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            out[(row["問"].strip(), row["役"].strip(), int(row.get("行") or 0))] = {k: (v or "").strip() for k, v in row.items()}
+    return out
+
+
+def pairs_of(aux):
+    """補助表 → {対ID: [問…]}（対ID が空や「-」の行は除く）。"""
+    out = {}
+    for (q, _, _), row in aux.items():
+        p = row.get("対ID", "")
+        if p and p != NONE and q not in out.setdefault(p, []):
+            out[p].append(q)
+    return out
+
+
+def pair_score(detail, pairs):
+    """detail: measure(…, detail={}) が埋めた {読み方: {問: 当たり}}。pairs: {対ID: [問…]}。
+    → 読み方ごとに、対の全部の問いに当たった対の数、1 つだけ当たった対の数、全部外した対の数（同点 .5 は当たりに数えない）。"""
+    out = {}
+    for n, by in detail.items():
+        both = one = none = 0
+        for qs in pairs.values():
+            got = [by.get(q) == 1.0 for q in qs if q in by]
+            if len(got) < 2:
+                continue
+            both += all(got)
+            none += not any(got)
+            one += any(got) and not all(got)
+        tot = both + one + none
+        out[n] = dict(対の数=tot, 両方当たり=both, 片方だけ=one, 両方外れ=none, 両方当たりの割合=round(both / tot, 4) if tot else None)
     return out
