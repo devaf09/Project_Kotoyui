@@ -6,6 +6,7 @@
   例   黄金比の歩みで選んだ問いの、語・帯・本と章の順位（選り好み無し）。
 
 python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> [--queries 300] [--dims 1024 4096] [--beams 1,1 1,2 2,4 2,8]
+python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> --blocks      章の代わりに、決まった数の行ごとの束を節にする（節に入れる数を次元の 4 分の 1 ほどまでに抑える）。節 = 数え・葉 = 波 の形も測る。
 """
 from __future__ import annotations
 
@@ -66,6 +67,32 @@ def run(rows, n_queries=300, dims=(1024, 4096), beams=((1, 1), (1, 2), (2, 4), (
     return res
 
 
+def run_blocks(rows, n_queries=300, dims=(1024, 4096), targets=(150, 300, 600), shift=7):
+    """章の代わりに、決まった数の行ごとの束を節にする（束の大きさは block_size）。本の段では絞らない。
+    targets: 降りた先で比べる行の数の目安。残す束の数 = 目安 ÷ 束の行の数（1 以上）。問いは章の木と同じ物。"""
+    qs = B.make_queries(rows, n_queries)
+    res = dict(行の合計=len(rows), 問いの数=len(qs), 束=[], 節は数えで葉は波=[])
+    for d in dims:
+        blk = T.block_size(rows, d)
+        br = T.block_rows(rows, blk)
+        for kind in ("数え",) + T.KINDS[:2]:
+            t = T.Tree(br, kind, d)
+            one = dict(節=t.name, 次元=d, 束の行の数=blk, 束の数=len(t.chaps), 節の保存量=t.node_storage(), 道案内=T.route(t, br, qs)["全体"], 道案内_ずらし=T.route(t, br, qs, shift)["全体"],
+                       道案内_一行だけ=T.route(t, br, qs)["帯ごと"]["1 行だけ"], 降りて引く=[])
+            for tg in targets:
+                k = max(round(tg / blk), 1)
+                e = B.evaluate(T.Descent(t, len(t.books), k), br, qs)
+                one["降りて引く"].append(dict(残す束=k, 全体=e["全体"], 一行だけ=e["帯ごと"]["1 行だけ"], 一問あたりの比べた数=e["保存量"]["一問あたりの比べた数"]))
+            res["束"].append(one)
+        m = T.Tree(rows, "数え", d, wave_leaf=True)
+        one = dict(節=m.name, 次元=d, 章の数=len(m.chaps), 節の保存量=m.node_storage(), 平ら=B.evaluate(m.leaf, rows, qs)["全体"], 降りて引く=[])
+        for bc in (2, 4, 8):
+            e = B.evaluate(T.Descent(m, len(m.books), bc), rows, qs)
+            one["降りて引く"].append(dict(残す章=bc, 全体=e["全体"], 一行だけ=e["帯ごと"]["1 行だけ"], 一問あたりの比べた数=e["保存量"]["一問あたりの比べた数"]))
+        res["節は数えで葉は波"].append(one)
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lines", required=True)
@@ -73,7 +100,13 @@ def main():
     ap.add_argument("--queries", type=int, default=300)
     ap.add_argument("--dims", type=int, nargs="+", default=[1024, 4096])
     ap.add_argument("--beams", nargs="+", default=["1,1", "1,2", "2,4", "2,8"])
+    ap.add_argument("--blocks", action="store_true", help="章の代わりに、決まった数の行ごとの束を節にする試し")
     a = ap.parse_args()
+    if a.blocks:
+        res = run_blocks(read_lines(a.lines), a.queries, tuple(a.dims))
+        json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print(json.dumps(res, ensure_ascii=False))
+        return
     res = run(read_lines(a.lines), a.queries, tuple(a.dims), tuple(tuple(int(x) for x in b.split(",")) for b in a.beams))
     json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(json.dumps(res, ensure_ascii=False))

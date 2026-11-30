@@ -8,8 +8,9 @@
 ここに有る物:
   Tree(rows, kind, dims)   木を作る。node_scores(問い) → (本ごとの点, 章ごとの点)。
   route(tree, rows, queries, shift)   道案内だけの数: 正解の行を持つ本・章が、上から何番目に来るか。shift で問いと正解をずらすと、当てずっぽうの時の数に成る（確かめ用）。
+  block_rows / block_size   章の代わりに、決まった数の行ごとの束を節にする（節 1 つに入れる数を、次元の 4 分の 1 ほどまでに抑える）。
   Descent(tree, beam_books, beam_chapters)   降りて引く検索（evaluate にそのまま渡せる）。見なかった行は点 -2。比べた節と行の数も数える。
-手で置いた物: 節の持ち方 3 つ、近さを cos にした事、降りる幅（beam）、次元。
+手で置いた物: 節の持ち方 3 つ、近さを cos にした事、降りる幅（beam）、次元、束の大きさの決め方（次元の 4 分の 1。段 1 の数から）。
 """
 from __future__ import annotations
 
@@ -45,17 +46,30 @@ def layout(rows):
     return books, chaps, np.asarray(row_chap), np.asarray([k[0] for k in chaps])
 
 
+def block_rows(rows, block):
+    """章の代わりに、本の中で続いた block 行ごとの束を「章」として持つ行の並びを返す（本文と行の番号はそのまま）。"""
+    return [(b, k // block, k, ln) for b, _, k, ln in rows]
+
+
+def block_size(rows, dims, share=0.25):
+    """束 1 つの行の数 = 次元 × share ÷ 行 1 つの文字 2 つ組の数の平均（段 1 で見た「次元の 4 分の 1 ほどまで」を当てる。1 以上）。"""
+    per = float(np.mean([max(len("".join(r[3].split())) - 1, 1) for r in rows]))
+    return max(int(dims * share / per), 1)
+
+
 class Tree:
-    def __init__(self, rows, kind, dims=1024):
+    def __init__(self, rows, kind, dims=1024, wave_leaf=False):
+        """wave_leaf: 節が「数え」の時に、葉（行）だけを波で持つ（節 = 数え・葉 = 波 の形）。"""
         assert kind in KINDS
         self.kind, self.dims = kind, dims
         self.books, self.chaps, self.row_chap, self.chap_book = layout(rows)
         nc, nb = len(self.chaps), len(self.books)
         if kind == "数え":
-            self.name = "木・数え"
-            self.leaf = B.FlatCounts(rows)
+            self.name = "木・数え" + ("（葉は波）" if wave_leaf else "")
+            flat = B.FlatCounts(rows)
+            self.leaf = B.FlatWaves(rows, dims) if wave_leaf else flat
             self.c = [Counter() for _ in range(nc)]
-            for g, ci in zip(self.leaf.g, self.row_chap):
+            for g, ci in zip(flat.g, self.row_chap):
                 self.c[ci].update(g)
             self.b = [Counter() for _ in range(nb)]
             for cc, bi in zip(self.c, self.chap_book):

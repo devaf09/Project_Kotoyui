@@ -72,3 +72,25 @@ def test_run_tool_shapes():
     flat = [r for r in res["降りて引く"] if r["幅"].startswith("平ら")]
     assert [r["全体"] for r in full] == [r["全体"] for r in flat]
     assert len({e["問いの番号"] for e in res["例"]}) == 4 and all(len(e["順位"]) == 3 for e in res["例"])
+
+
+def test_blocks_and_wave_leaf():
+    rows = _rows(2, 4, 6)
+    br = T.block_rows(rows, 4)
+    assert [r[1] for r in br[:9]] == [0, 0, 0, 0, 1, 1, 1, 1, 2] and [r[2:] for r in br] == [r[2:] for r in rows]
+    t = T.Tree(br, "2 つ組の波の和", 512)
+    assert len(t.chaps) == 12 and np.bincount(t.row_chap).max() == 4
+    assert T.block_size(rows, 1024) == int(256 / np.mean([len(r[3]) - 1 for r in rows])) and T.block_size(rows, 4) == 1
+    m = T.Tree(rows, "数え", 512, wave_leaf=True)
+    qs = B.make_queries(rows, 20)
+    assert isinstance(m.leaf, B.FlatWaves) and T.route(m, rows, qs)["全体"] == T.route(T.Tree(rows, "数え"), rows, qs)["全体"]
+    assert B.evaluate(T.Descent(m, 2, 8), rows, qs)["全体"] == B.evaluate(m.leaf, rows, qs)["全体"]
+
+
+def test_run_blocks_shapes():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+    import i49zzzt_tree_run as R
+    res = R.run_blocks(_rows(), 30, (256,), (12, 24))
+    assert len(res["束"]) == 3 and all(len(x["降りて引く"]) == 2 and x["束の行の数"] >= 1 for x in res["束"])
+    assert res["束"][0]["道案内"]["章が四位以内"] >= 0.9
+    assert len(res["節は数えで葉は波"]) == 1 and len(res["節は数えで葉は波"][0]["降りて引く"]) == 3
