@@ -22,6 +22,33 @@ SHORT = {"木・数え": "数え", "木・行の鍵の和・1024 次元": "行�
          "木・行の鍵の和・4096 次元": "行の鍵の和\n4096", "木・2 つ組の波の和・4096 次元": "2 つ組の波の和\n4096"}
 
 
+def blocks(d, d0, out):
+    """run120: 章の代わりに、決まった数の行ごとの束を節にした時の、行の当たりと比べた数。灰色の × は run119 の章の節（波、本の段で絞らない）。"""
+    fig, ax = plt.subplots(figsize=(7.6, 4.8))
+    style = {("木・数え", 1024): ("#3a3a3a", "--", "数えの節・8 行ごとの束"), ("木・数え", 4096): ("#3a3a3a", "-", "数えの節・32 行ごとの束"),
+             ("木・2 つ組の波の和", 1024): ("#4878a8", "-", "波の節 1024 次元・8 行ごとの束"), ("木・2 つ組の波の和", 4096): ("#5b4a8a", "-", "波の節 4096 次元・32 行ごとの束")}
+    for x in d["束"]:
+        st = style.get((x["節"], x["次元"]))
+        if st:
+            ax.plot([r["一問あたりの比べた数"] for r in x["降りて引く"]], [r["全体"]["一位"] for r in x["降りて引く"]], marker="o", color=st[0], ls=st[1], label=st[2])
+    for r in d0["降りて引く"]:
+        if r["幅"].startswith(f"本 {d0['本の数']}・") and "2 つ組の波の和" in r["節"]:
+            ax.scatter([r["一問あたりの比べた数"]], [r["全体"]["一位"]], marker="x", s=70, color="gray", zorder=3)
+            ax.annotate("章を丸ごと 1 本の波に\n（" + r["節"].split("・")[-1] + "）", (r["一問あたりの比べた数"], r["全体"]["一位"]), textcoords="offset points", xytext=(10, -4), fontsize=8, color="gray")
+    flat = next(r for r in d0["降りて引く"] if r["節"] == "木・数え" and r["幅"].startswith("平ら"))
+    ax.axhline(flat["全体"]["一位"], color="gray", ls=":", lw=1)
+    ax.text(205, flat["全体"]["一位"] + 0.006, f"平らな検索（全部の {d['行の合計']:,} 行と比べる）", fontsize=8, color="gray")
+    ax.set_xlim(200, 1000)
+    ax.set_ylim(0.58, 0.88)
+    ax.set_xlabel("1 問あたりの比べた数（節と行）")
+    ax.set_ylabel("行の当たり（1 位）")
+    ax.set_title("波 1 本に入れる数を抑えて束ねた時（次元の 4 分の 1 ほどまで）", fontsize=10.5)
+    ax.legend(fontsize=8.5, frameon=False, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(out, dpi=170)
+    print(out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--numbers", default=os.path.join(ROOT, "docs", "numbers", "i49zzzt.json"))
@@ -32,7 +59,10 @@ def main():
         font_manager.fontManager.addfont(f)
         plt.rcParams["font.family"] = font_manager.FontProperties(fname=f).get_name()
     plt.rcParams["axes.unicode_minus"] = False
-    d = json.load(open(a.numbers, encoding="utf-8"))[KEY]
+    allnum = json.load(open(a.numbers, encoding="utf-8"))
+    d = allnum[KEY]
+    if "run120_束の節" in allnum:
+        blocks(allnum["run120_束の節"], d, a.out.replace(".png", "_blocks.png"))
     fig, (ax, bx) = plt.subplots(1, 2, figsize=(12.4, 4.8), gridspec_kw=dict(width_ratios=[1.15, 1]))
     real = {r["節"]: r for r in d["道案内"] if r["ずらし"] == 0}
     null = {r["節"]: r for r in d["道案内"] if r["ずらし"] != 0}

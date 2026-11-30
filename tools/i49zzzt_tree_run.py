@@ -32,6 +32,17 @@ def read_lines(path):
         return [(b, int(c), int(k), ln) for b, c, k, ln in r]
 
 
+def golden(n, k):
+    """0〜n-1 から、黄金比の歩みで k 個（重ならない様に。選り好みをしないための選び方）。"""
+    out, i = [], 1
+    while len(out) < min(k, n):
+        j = int((i * B.PHI * n) % n)
+        i += 1
+        if j not in out:
+            out.append(j)
+    return out
+
+
 def run(rows, n_queries=300, dims=(1024, 4096), beams=((1, 1), (1, 2), (2, 4), (2, 8)), n_examples=8, shift=7):
     qs = B.make_queries(rows, n_queries)
     trees = [T.Tree(rows, "数え")] + [T.Tree(rows, k, d) for d in dims for k in T.KINDS[:2]]
@@ -53,14 +64,7 @@ def run(rows, n_queries=300, dims=(1024, 4096), beams=((1, 1), (1, 2), (2, 4), (
         for bb, bc in beams:
             e = B.evaluate(T.Descent(t, bb, bc), rows, qs)
             res["降りて引く"].append(dict(節=label(t), 幅=f"本 {bb}・章 {bc}", 全体=e["全体"], 帯ごと=e["帯ごと"], 一問あたりの比べた数=e["保存量"]["一問あたりの比べた数"]))
-    seen = []
-    i = 1
-    while len(seen) < min(n_examples, len(qs)):
-        j = int((i * B.PHI * len(qs)) % len(qs))
-        i += 1
-        if j not in seen:
-            seen.append(j)
-    for j in seen:
+    for j in golden(len(qs), n_examples):
         q = qs[j]
         res["例"].append(dict(問いの番号=j, 問い=q["問い"], 帯=q["帯"], 正解の行の数=len(q["正解"]),
                              順位={k: dict(本=v[j]["book"], 章=v[j]["chap"]) for k, v in detail.items()}))
@@ -79,6 +83,8 @@ def run_blocks(rows, n_queries=300, dims=(1024, 4096), targets=(150, 300, 600), 
             t = T.Tree(br, kind, d)
             one = dict(節=t.name, 次元=d, 束の行の数=blk, 束の数=len(t.chaps), 節の保存量=t.node_storage(), 道案内=T.route(t, br, qs)["全体"], 道案内_ずらし=T.route(t, br, qs, shift)["全体"],
                        道案内_一行だけ=T.route(t, br, qs)["帯ごと"]["1 行だけ"], 降りて引く=[])
+            det = T.route(t, br, qs, 0, detail=True)
+            one["例"] = [dict(問いの番号=j, 問い=qs[j]["問い"], 帯=qs[j]["帯"], 束の順位=det[j]["chap"]) for j in golden(len(qs), 8)]
             for tg in targets:
                 k = max(round(tg / blk), 1)
                 e = B.evaluate(T.Descent(t, len(t.books), k), br, qs)

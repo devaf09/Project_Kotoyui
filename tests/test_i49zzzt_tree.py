@@ -93,4 +93,5 @@ def test_run_blocks_shapes():
     res = R.run_blocks(_rows(), 30, (256,), (12, 24))
     assert len(res["束"]) == 3 and all(len(x["降りて引く"]) == 2 and x["束の行の数"] >= 1 for x in res["束"])
     assert res["束"][0]["道案内"]["章が四位以内"] >= 0.9
+    assert len(res["束"][0]["例"]) == 8 and R.golden(300, 8) == [185, 70, 256, 141, 27, 212, 97, 283]
     assert len(res["節は数えで葉は波"]) == 1 and len(res["節は数えで葉は波"][0]["降りて引く"]) == 3
