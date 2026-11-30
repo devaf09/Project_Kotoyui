@@ -31,6 +31,7 @@ def main():
     if a.items:
         res["表"] = os.path.basename(a.items)
         res["問い掛けと見る行"] = a.cue_rows or "最後の 2 行"
+        res["見方ごと_問い掛けの読み取り"] = R.cue_views(S.read_items(a.items), S.read_aux(a.aux), cu, tuple(a.cue_rows) if a.cue_rows else None)
         res["比べ2"] = R.measure(S.read_items(a.items), S.read_aux(a.aux), st, cu, tuple(a.cue_rows) if a.cue_rows else None)
     json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(json.dumps(res, ensure_ascii=False))

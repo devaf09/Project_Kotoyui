@@ -70,3 +70,19 @@ def test_cue_rows_picks_the_given_line():
     assert r["本番"]["採点用"][R.HUMAN]["両方当たり"] == 3
     r = R.measure(qs, aux, STATE_TRAIN, CUE_TRAIN, cue_rows=(-1,))      # 「うん」だけを問い掛けと見ると、対の 2 問で同じ答えになる
     assert r["本番"]["採点用"][R.HUMAN]["両方当たり"] == 0
+
+
+def test_cue_views_question_level():
+    qs, aux = _world()
+    r = R.cue_views(qs, aux, CUE_TRAIN)
+    assert set(r) == {v[0] for v in R.VIEWS}
+    for name, x in r.items():
+        assert x["学びの中_題材を抜く"]["当たり"] == 36, name
+        assert x["表"]["当たり"] == 6 and x["表"]["問の数"] == 6, name
+        assert len(x["表"]["混ぜ方ごとの当たり"]) == len(R.MIXES) and min(x["表"]["混ぜ方ごとの当たり"]) < 6, name
+
+
+def test_grams_n_and_diff_centers():
+    assert R.grams_n("あいう", (2, 3)) == {"あい": 1, "いう": 1, "あいう": 1}
+    cen = R.cents([R.grams_n("済んだ方", (2,)), R.grams_n("済んでない方", (2,))], ["完了", "未完了"], True)
+    assert cen["完了"]["んだ"] > 0 > cen["未完了"]["んだ"] and abs(cen["完了"]["済ん"]) < 1e-9      # どちらにも出る並びは消える

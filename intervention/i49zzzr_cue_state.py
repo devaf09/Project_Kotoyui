@@ -21,6 +21,12 @@
 確かめの世界: 学びの印を黄金比で混ぜる（P.mix。学びの表は題材ごとに同じ順で並ぶので、ずらす形は使わない）。
   比べ 2 では、問い掛けの例の印だけを混ぜる（状態の例はそのまま）。1 つの混ぜ方はくじ 1 本なので、8 通りの混ぜ方の両方当たりも並べて出す。
 
+見方を替える（run110。問い掛けの読み取りだけ。「未完了・進行中」を「中断」と読む壁に対して）:
+  文字の組の長さ  2 つ組 / 3 つ組 / 2 つ組と 3 つ組の両方（「済んでいない」の様な、後ろに付く打ち消しを長い並びで拾えるか）
+  差の形          指す状態ごとの真ん中から、全部の真ん中の平均を引く（どの状態にも出る並びを消して、その状態にだけ多い並びを残す）
+  採点は、対の数ではなく問いごと: 学びの中（題材を抜く）の当たりと、表の問いごとの当たり（人の状態を渡す）。印を混ぜた 8 通りも問いごとの当たりで並べる。
+  辞書や決まりの書き足しは無い。
+
 対ID・正解は採点にだけ使う。対象の列は使わない。
 
 手で置いた物: 文字 2 つ組、最後の 2 行、平均を引く事、指す状態と状態の当てはめ、到着が言及のみより強い事。
@@ -194,4 +200,77 @@ def loo_all(state_train, cue_train):
     for name, tr in (("状態の読み取り", state_train), ("問い掛けの読み取り", cue_train)):
         ys = [y for _, _, y in tr]
         out[name] = dict(文=len(tr), 状態の数=len(set(ys)), 題材=len({x[0] for x in tr}), 本番=leave_topic_out(tr), 確かめの世界=leave_topic_out(tr, P.mix(ys)))
+    return out
+
+
+VIEWS = (("2 つ組", (2,), False), ("3 つ組", (3,), False), ("2 と 3 つ組", (2, 3), False), ("2 つ組・差", (2,), True), ("3 つ組・差", (3,), True), ("2 と 3 つ組・差", (2, 3), True))
+
+
+def grams_n(text, ns):
+    t = "".join(text.split())
+    return Counter(t[i:i + n] for n in ns for i in range(len(t) - n + 1))
+
+
+def cents(gs, ys, diff):
+    """指す状態ごとの真ん中。diff なら、全部の真ん中の平均を引く。"""
+    cen, _ = P.centers(gs, ys)
+    if not diff or not cen:
+        return cen
+    keys = set().union(*cen.values())
+    mean = {k: sum(c.get(k, 0.0) for c in cen.values()) / len(cen) for k in keys}
+    return {y: {k: c.get(k, 0.0) - mean[k] for k in keys} for y, c in cen.items()}
+
+
+def lean_of(cen, g):
+    cs = {c: K.cos(g, v) for c, v in cen.items()}
+    m = sum(cs.values()) / len(cs) if cs else 0.0
+    return {c: x - m for c, x in cs.items()}
+
+
+def cue_views(qs, aux, cue_train, cue_rows=None):
+    """見方ごとに、問い掛けの読み取りを問いごとに採点する。→ 見方 → 学びの中（題材を抜く）、表の問いごとの当たり、混ぜ方ごとの当たり。"""
+    sel = [q for q in qs if q["条件"] != O.CONTROL]
+    true = [y for _, _, y in cue_train]
+    topics = sorted({d for d, _, _ in cue_train})
+    human = lambda i, row: human_line(row)
+    sts = {q["問"]: {k: cand_states(q, aux, k, human) for k in ("A", "B")} for q in sel}
+    out = {}
+    for name, ns, diff in VIEWS:
+        gs = [grams_n(t, ns) for _, t, _ in cue_train]
+        cue_g = {}
+        for q in sel:
+            lines = q["履歴"][-LAST:] if cue_rows is None else [q["履歴"][j] for j in cue_rows if -len(q["履歴"]) <= j < 0]
+            cue_g[q["問"]] = grams_n("".join((ln.get("文", "") or "") for ln in lines), ns)
+
+        def loo(ys):
+            hit, by = 0, {}
+            for d in topics:
+                a = [i for i, x in enumerate(cue_train) if x[0] != d]
+                cen = cents([gs[i] for i in a], [ys[i] for i in a], diff)
+                for i, x in enumerate(cue_train):
+                    if x[0] != d:
+                        continue
+                    w = lean_of(cen, gs[i])
+                    y = max(sorted(w), key=lambda c: w[c]) if w else None
+                    hit += y == true[i]
+                    e = by.setdefault(true[i], [0, 0])
+                    e[0] += y == true[i]
+                    e[1] += 1
+            return hit, {k: f"{a}/{b}" for k, (a, b) in sorted(by.items())}
+
+        def table(ys):
+            cen = cents(gs, ys, diff)
+            hits, top = {}, Counter()
+            for q in sel:
+                w = lean_of(cen, cue_g[q["問"]])
+                top[max(sorted(w), key=lambda c: w[c])] += 1
+                sc = {k: sum(x for c, x in w.items() if set(FIT.get(c, ())) & sts[q["問"]][k]) for k in ("A", "B")}
+                hits[q["問"]] = 0.5 if sc["A"] == sc["B"] else float(("A" if sc["A"] > sc["B"] else "B") == q["正解"])
+            return hits, dict(top)
+
+        h, by = loo(true)
+        hits, top = table(true)
+        out[name] = dict(学びの中_題材を抜く=dict(当たり=h, 行=len(cue_train), 状態ごと=by, 混ぜ方ごとの当たり=[loo(P.mix(true, k))[0] for k in MIXES]),
+                         表=dict(問の数=len(sel), 当たり=sum(v == 1.0 for v in hits.values()), 同点=sum(v == 0.5 for v in hits.values()), 問ごと=hits, 向きが一番大きい状態=top,
+                                混ぜ方ごとの当たり=[sum(v == 1.0 for v in table(P.mix(true, k))[0].values()) for k in MIXES]))
     return out
