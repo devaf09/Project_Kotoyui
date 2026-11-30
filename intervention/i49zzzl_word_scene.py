@@ -83,7 +83,7 @@ class Rep:
                 if key not in self.memo:
                     v = self.attr_of(key)
                     if v is not None:
-                        v = np.asarray(v, dtype=np.float32)
+                        v = np.real(np.asarray(v)).astype(np.float32)   # 属性の向きは実の強さ（虚の所は 0）
                         n = float(np.linalg.norm(v))
                         v = v / n if n > 0 else None
                     self.memo[key] = v
