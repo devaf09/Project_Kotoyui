@@ -48,3 +48,11 @@ def test_update_forms():
     slow, fast = M.update_world(4, 1024, 32, M.FADE, 32), M.update_world(4, 1024, 32, M.FADE, 2)
     assert slow["新しい状態を返す"] == 1.0 and fast["新しい状態を返す"] == 1.0
     assert fast["替えていない作業の当たり"] < slow["替えていない作業の当たり"]                 # 速く薄めるほど、替えていない作業を忘れる
+
+
+def test_text_keys_follow_shared_wording():
+    a, b, c = M.text_key("値札を貼るのは済んだ", 1024), M.text_key("値札を貼るのは止めた", 1024), M.text_key("箱を運ぶ話をしよう", 1024)
+    ov = lambda x, y: float(np.real(np.vdot(x, y)) / 1024)
+    assert np.allclose(np.abs(a), 1.0, atol=1e-5) and ov(a, b) > 0.3 > abs(ov(a, c))
+    r = M.text_key_overlap([[("札", "値札を貼るのは済んだ"), ("札", "値札を貼るのは止めた"), ("箱", "箱を運ぶ話をしよう")]])
+    assert r["同じ作業の行どうし"]["組"] == 1 and r["違う作業の行どうし"]["組"] == 2 and r["分かれ具合"] == 1.0

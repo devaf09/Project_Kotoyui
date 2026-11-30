@@ -187,3 +187,44 @@ def update_world(k, dims, fillers, how, half=None, similar=False, repeats=REPEAT
             keep_n += 1
     return dict(件数=k, 次元=dims, 間の組=fillers, 更新=how, 半減期=half, 鍵="似せる" if similar else "別々", 新しい状態を返す=round(new_hit / n, 4), 古い状態を返す=round(old_hit / n, 4),
                 替えていない作業の当たり=round(keep_hit / keep_n, 4) if keep_n else None)
+
+
+# 本物の文から作る鍵が、どのくらい似ているか（run117。数えるだけ）。
+GRAM_MOD = 1000003   # 文字の組の番号を収める素数（手で置いた値）
+def gram_wave(gram, dims):
+    """文字の組 1 つの波。組の文字の番号から決まる数の平方根 × 黄金比 × 次元の番号の 3 乗（乱数は使わない）。"""
+    n = 0
+    for ch in gram:
+        n = (n * 65536 + ord(ch)) % GRAM_MOD      # 大きい数のままだと、小数の桁が足りなくなるので、素数で割った余りにする
+    d = (np.arange(dims, dtype=np.float64) + 1.0) ** POWER
+    return np.exp(2j * np.pi * ((((np.sqrt(float(n + 2)) * PHI) % 1.0) * d) % 1.0)).astype(np.complex64)
+
+
+def text_key(text, dims, n=2):
+    """文の鍵: 文字 n つ組の波を足した物の位相（大きさ 1）。同じ組を多く持つ文どうしが似る。"""
+    t = "".join(text.split())
+    grams = [t[i:i + n] for i in range(len(t) - n + 1)]
+    if not grams:
+        return np.ones(dims, dtype=np.complex64)
+    acc = np.zeros(dims, dtype=np.complex64)
+    for g in grams:
+        acc += gram_wave(g, dims)
+    return np.exp(1j * np.angle(acc)).astype(np.complex64)
+
+
+def text_key_overlap(groups, dims=1024):
+    """groups: 話ごとの [(作業の名前, 文)]。同じ話の中で、同じ作業の行どうし・違う作業の行どうしの鍵の近さを数える。
+    → 組の数、近さの平均・一番大きい値・一番小さい値、違う作業の近さが同じ作業の近さを下回る割合（1 に近いほど分かれる）。"""
+    same, diff = [], []
+    for rows in groups:
+        ks = [(name, text_key(text, dims)) for name, text in rows]
+        for i in range(len(ks)):
+            for j in range(i + 1, len(ks)):
+                v = float(np.real(np.vdot(ks[i][1], ks[j][1])) / dims)
+                (same if ks[i][0] == ks[j][0] else diff).append(v)
+    st = lambda xs: dict(組=len(xs), 平均=round(float(np.mean(xs)), 4), 一番大きい値=round(float(np.max(xs)), 4), 一番小さい値=round(float(np.min(xs)), 4)) if xs else dict(組=0)
+    sep = None
+    if same and diff:
+        a, b = np.asarray(same)[:, None], np.asarray(diff)[None, :]
+        sep = round(float(np.mean((a > b) + 0.5 * (a == b))), 4)
+    return dict(次元=dims, 同じ作業の行どうし=st(same), 違う作業の行どうし=st(diff), 分かれ具合=sep)
