@@ -12,7 +12,7 @@ run102（97 節）で、人が付けた状態を持つ表も、合図を替え�
                候補の場所（到着した事が有れば 到着、話に出ただけなら 言及のみ）。
   候補の点     候補の状態それぞれの向きを足す。状態の無い候補は 0。
 比べ役: 状態の表（I49zzzo。決まった選び方）。
-確かめの世界: 学び用の例の印を黄金比の歩みで入れ替える。
+確かめの世界: 学び用の例の印を黄金比で混ぜる（P.mix。run104 は rotate で、状態の名前の付け替えにしかなっていなかった。run106 で直した）。
 
 見込みと弱み: 「終わった方」と「まだ終わっていない方」は文字の並びが似ているので、打ち消しの有る問い掛けは読めないはず。
 
@@ -83,7 +83,7 @@ def measure(qs, aux, train):
     tr_g = [K.grams(t) for _, t, _ in train]
     tr_y = [y for _, _, y in train]
     out = {}
-    for world, ys in (("本番", tr_y), ("確かめの世界", P.rotate(tr_y))):
+    for world, ys in (("本番", tr_y), ("確かめの世界", P.mix(tr_y))):
         cen, _ = P.centers(tr_g, ys)
         res = {}
         for name, sel in (("採点用", [q for q in qs if q["条件"] != O.CONTROL]), ("対照", [q for q in qs if q["条件"] == O.CONTROL])):
