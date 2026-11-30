@@ -10,6 +10,9 @@
   問い掛け     履歴の最後の 2 行の文。指す状態ごとの重なりから平均を引いた物を「向き」とする（どの行が問い掛けかは教えない）。
   選び方       候補の点 = 指す状態 c ごとに、向き(c) ×（候補の状態が c に当てはまるか）の足し。
                当てはめ（研究担当の言葉から手で置いた）: 完了↔完了、中断↔中断、進行中↔進行中、未完了↔中断か進行中、訪問済み↔到着、未訪問↔言及のみ。
+  選び方の別の形「一番大きい向き」（run109。run107・108 の結果を見てから足した。探りとして記録する）:
+               当てはまる指す状態の向きを足す代わりに、一番大きい物だけを取る。
+               足す形は、進行中の候補に 進行中 と 未完了 の 2 つが当てはまるので、2 つの向きの足しと、完了の 1 つの向きを比べる事になり、公平でなかった。
   条件「人の状態」    候補の状態を、補助表の観測（作業の状態、移動の状態）から出す。
   条件「文から状態」  履歴の行（最後の 2 行を除く）の状態を、文から当てる（6 つの内、一番重なる状態）。
                       「何も無い」と当てた行は何も変えない。作業の状態は後の行で上書き、場所は 到着 が 言及のみ より強い。
@@ -39,6 +42,7 @@ LAST = 2
 SKIP = ("", S.NONE, "不明")
 HUMAN, TEXT = "人の状態", "文から状態"
 MIXES = (1, 2, 3, 5, 8, 13, 21, 34)
+MAXTAG = "・一番大きい向き"
 
 
 def read_cue_train(path):
@@ -146,15 +150,15 @@ def measure(qs, aux, state_train, cue_train, cue_rows=None):
                 line["取り違え"][k] = line["取り違え"].get(k, 0) + 1
     line["当たりの割合"] = round(line["当たり"] / line["行"], 4) if line["行"] else None
     out = dict(行の状態の読み取り=line)
-    draws = {HUMAN: [], TEXT: []}
+    draws = {n: [] for n in (HUMAN, TEXT, HUMAN + MAXTAG, TEXT + MAXTAG)}
     for world, ys in [("本番", c_y), ("確かめの世界", P.mix(c_y))] + [(f"混ぜ方{k}", P.mix(c_y, k)) for k in MIXES]:
         c_cen, _ = P.centers(c_g, ys)
         res = {}
         for name, sel in (("採点用", [q for q in qs if q["条件"] != O.CONTROL]), ("対照", [q for q in qs if q["条件"] == O.CONTROL])):
             if not sel:
                 continue
-            detail = {HUMAN: {}, TEXT: {}}
-            tie = {HUMAN: 0, TEXT: 0}
+            detail = {n: {} for n in (HUMAN, TEXT, HUMAN + MAXTAG, TEXT + MAXTAG)}
+            tie = {n: 0 for n in detail}
             top = Counter()
             for q in sel:
                 cue_lines = q["履歴"][-LAST:] if cue_rows is None else [q["履歴"][j] for j in cue_rows if -len(q["履歴"]) <= j < 0]
@@ -163,13 +167,12 @@ def measure(qs, aux, state_train, cue_train, cue_rows=None):
                 m = sum(cs.values()) / len(cs)
                 w = {c: x - m for c, x in cs.items()}
                 top[max(sorted(w), key=lambda c: w[c])] += 1
-                for nm, fn in ((HUMAN, lambda i, row: human_line(row)), (TEXT, lambda i, row, q=q: {pred.get((q["問"], i), NOTHING)})):
-                    sc = {}
-                    for k in ("A", "B"):
-                        sts = cand_states(q, aux, k, fn)
-                        sc[k] = sum(x for c, x in w.items() if set(FIT.get(c, ())) & sts)
-                    detail[nm][q["問"]] = 0.5 if sc["A"] == sc["B"] else float(("A" if sc["A"] > sc["B"] else "B") == q["正解"])
-                    tie[nm] += sc["A"] == sc["B"]
+                for base, fn in ((HUMAN, lambda i, row: human_line(row)), (TEXT, lambda i, row, q=q: {pred.get((q["問"], i), NOTHING)})):
+                    sts = {k: cand_states(q, aux, k, fn) for k in ("A", "B")}
+                    for nm, comb in ((base, sum), (base + MAXTAG, lambda xs: max(xs, default=0.0))):
+                        sc = {k: comb([x for c, x in w.items() if set(FIT.get(c, ())) & sts[k]]) for k in ("A", "B")}
+                        detail[nm][q["問"]] = 0.5 if sc["A"] == sc["B"] else float(("A" if sc["A"] > sc["B"] else "B") == q["正解"])
+                        tie[nm] += sc["A"] == sc["B"]
             ids = {q["問"] for q in sel}
             mine = {p: v for p, v in pairs.items() if set(v) <= ids}
             ps = S.pair_score(detail, mine)

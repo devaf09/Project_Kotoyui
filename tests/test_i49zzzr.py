@@ -46,6 +46,7 @@ def test_two_conditions_solve_made_pairs():
     real = r["本番"]["採点用"]
     assert real[R.HUMAN]["両方当たり"] == 3 and real[R.TEXT]["両方当たり"] == 3
     assert real[R.HUMAN]["対ごと"]["P0"] == [1.0, 1.0]
+    assert real[R.HUMAN + R.MAXTAG]["両方当たり"] == 3 and real[R.TEXT + R.MAXTAG]["両方当たり"] == 3
     assert r["行の状態の読み取り"]["当たりの割合"] == 1.0 and r["行の状態の読み取り"]["行"] == 18
     d = r["確かめの世界_混ぜ方ごとの両方当たり"]                 # 同じ対が 3 つの作り物なので、混ぜ方 1 つはくじ 1 本。並べて見る
     assert len(d[R.HUMAN]) == len(R.MIXES) and min(d[R.HUMAN]) < 3
