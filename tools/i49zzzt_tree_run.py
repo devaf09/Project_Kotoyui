@@ -9,6 +9,7 @@ python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> [--quer
 python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> --blocks      章の代わりに、決まった数の行ごとの束を節にする（節に入れる数を次元の 4 分の 1 ほどまでに抑える）。節 = 数え・葉 = 波 の形も測る。
 python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> --order       語の順が要る問いを機械的に作れるか、材料の数だけ数える。
 python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> --order_run   その問いで、順を区別する結び方 (b)（`intervention/i49zzzt_order.py`）を比べる。
+python tools/i49zzzt_tree_run.py --lines <lines.tsv> --out <result.json> --dims 1024 --shares 0.25 1 4   束 1 つに入れる数を変えて、波の節がどこまで持つかを見る。
 """
 from __future__ import annotations
 
@@ -73,6 +74,29 @@ def run(rows, n_queries=300, dims=(1024, 4096), beams=((1, 1), (1, 2), (2, 4), (
     return res
 
 
+def run_shares(rows, n_queries=300, dims=1024, shares=(0.25, 1.0, 4.0), targets=(150, 300, 600), shift=7):
+    """束 1 つに入れる数を、次元の share 倍（0.25 = 4 分の 1、1 = 次元と同じ、4 = 次元の 4 倍）に変えた時の、道案内と降りて引いた当たり。
+    束の上にもう 1 段を作ると、上の節には下の束の何倍もの行が入る。その時に波の節がどこまで持つかを、束の大きさを変えて先に見る。"""
+    qs = B.make_queries(rows, n_queries)
+    flat = B.evaluate(B.FlatWaves(rows, dims), rows, qs)["全体"]
+    res = dict(行の合計=len(rows), 問いの数=len(qs), 次元=dims, 平らな波=flat, 束=[])
+    for sh in shares:
+        blk = T.block_size(rows, dims, sh)
+        br = T.block_rows(rows, blk)
+        for kind in ("数え", "2 つ組の波の和"):
+            t = T.Tree(br, kind, dims, wave_leaf=True) if kind == "数え" else T.Tree(br, kind, dims)
+            det = T.route(t, br, qs, 0, detail=True)
+            one = dict(節=t.name, 入れる割合=sh, 束の行の数=blk, 束の数=len(t.chaps), 節の保存量=t.node_storage(), 道案内=T.route(t, br, qs)["全体"], 道案内_ずらし=T.route(t, br, qs, shift)["全体"],
+                       道案内_一行だけ=T.route(t, br, qs)["帯ごと"]["1 行だけ"], 降りて引く=[],
+                       例=[dict(問いの番号=j, 問い=qs[j]["問い"], 帯=qs[j]["帯"], 束の順位=det[j]["chap"]) for j in golden(len(qs), 8)])
+            for tg in targets:
+                k = max(round(tg / blk), 1)
+                e = B.evaluate(T.Descent(t, len(t.books), k), br, qs)
+                one["降りて引く"].append(dict(残す束=k, 全体=e["全体"], 一行だけ=e["帯ごと"]["1 行だけ"], 一問あたりの比べた数=e["保存量"]["一問あたりの比べた数"]))
+            res["束"].append(one)
+    return res
+
+
 def run_blocks(rows, n_queries=300, dims=(1024, 4096), targets=(150, 300, 600), shift=7):
     """章の代わりに、決まった数の行ごとの束を節にする（束の大きさは block_size）。本の段では絞らない。
     targets: 降りた先で比べる行の数の目安。残す束の数 = 目安 ÷ 束の行の数（1 以上）。問いは章の木と同じ物。"""
@@ -130,7 +154,13 @@ def main():
     ap.add_argument("--blocks", action="store_true", help="章の代わりに、決まった数の行ごとの束を節にする試し")
     ap.add_argument("--order", action="store_true", help="語の順が要る問いの材料（同じ 2 語が両方の順で出る行）を数えるだけ")
     ap.add_argument("--order_run", action="store_true", help="語の順が要る問いで、順を区別する結び方 (b) を比べる")
+    ap.add_argument("--shares", type=float, nargs="+", help="束 1 つに入れる数を、次元の何倍にするか（例: 0.25 1 4）。--dims の最初の値だけを使う")
     a = ap.parse_args()
+    if a.shares:
+        res = run_shares(read_lines(a.lines), a.queries, a.dims[0], tuple(a.shares))
+        json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print(json.dumps(res, ensure_ascii=False))
+        return
     if a.order_run:
         res = run_order(read_lines(a.lines), tuple(a.dims))
         json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

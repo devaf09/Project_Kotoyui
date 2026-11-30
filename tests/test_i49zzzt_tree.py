@@ -95,3 +95,11 @@ def test_run_blocks_shapes():
     assert res["束"][0]["道案内"]["章が四位以内"] >= 0.9
     assert len(res["束"][0]["例"]) == 8 and R.golden(300, 8) == [185, 70, 256, 141, 27, 212, 97, 283]
     assert len(res["節は数えで葉は波"]) == 1 and len(res["節は数えで葉は波"][0]["降りて引く"]) == 3
+
+
+def test_run_shares_shapes():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+    import i49zzzt_tree_run as R
+    res = R.run_shares(_rows(), 30, 256, (0.25, 1.0), (12,))
+    assert len(res["束"]) == 4 and res["束"][0]["束の行の数"] < res["束"][2]["束の行の数"]
+    assert res["束"][0]["節"] == "木・数え（葉は波）" and all(len(x["例"]) == 8 and len(x["降りて引く"]) == 1 for x in res["束"])
