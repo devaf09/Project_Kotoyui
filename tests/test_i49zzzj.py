@@ -152,3 +152,52 @@ def test_change_world_newest_value_follows_and_long_counts_do_not():
     assert r4["役割別の数え"]["当たり"] == 0.0              # 長く持つと、古い場面の方が多い
     assert r4["前の行だけ"]["同点"] == 32                   # 直前の行は、その席が分からない
     assert S.measure(change_world(), half=0.5)["読み方"]["役割別の数え"]["当たり"] == 1.0   # 短く持てば追える
+
+
+# ---- JMultiWOZ の状態から表を作る道具（作り物の対話で確かめる） ----
+def _dlg(seq):
+    """(分野, 物) の並び → 対話。USER と SYSTEM を交互に置く。"""
+    turns = []
+    for k, (dom, ent) in enumerate(seq):
+        turns.append(dict(turn_id=2 * k, speaker="USER", utterance="x"))
+        turns.append(dict(turn_id=2 * k + 1, speaker="SYSTEM", utterance="y", dialogue_state=dict(
+            belief_state=dict(general=dict(active_domain=dom, city="町")),
+            db_result=dict(active_entity=None if ent is None else dict(name=ent)))))
+    return dict(turns=turns)
+
+
+def test_jmwoz_lines_and_build():
+    import importlib
+    import os
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+    J = importlib.import_module("i49zzzj_jmwoz_items")
+    d1 = _dlg([("宿", None), ("宿", "宿1"), ("宿", "宿1"), ("店", "店1"), ("店", "店1"), ("宿", "宿1")])
+    d2 = _dlg([("車", None), ("車", "車1"), ("車", "車1")])
+    L1, L2 = J.lines(d1), J.lines(d2)
+    assert [ln["切れ目"] for ln in L1] == [False, False, False, True, False, True]
+    assert L1[0]["物"] == "-" and L1[1]["物"] == "宿1" and L1[0]["人物"] == "-"
+    qs, st = J.build(["a", "b"], [L1, L2])
+    assert st["行"] == 9 and st["切れ目の行"] == 2 and st["戻る行"] == 1 and st["初めての分野に替わる行"] == 1
+    assert st["場面の数"] == 4 and st["場面の長さ"]["最大"] == 3
+    conds = [q["条件"] for q in qs]
+    assert conds.count("戻る・他の対話") == 1 and conds.count("続く・前の場面") == 1
+    for q in qs:                                             # 正解の候補は、その行の本物の値
+        name, t, _ = q["問"].split(":")
+        src = dict(a=L1, b=L2)[name][int(t) - 1]
+        assert q["候補"][q["正解"]] == {r: src[r] for r in S.ROLES}
+        assert len(q["履歴"]) == int(t) - 1
+    assert {q["正解"] for q in qs} == {"A", "B"}
+
+
+def test_jmwoz_table_roundtrip(tmp_path):
+    import importlib
+    J = importlib.import_module("i49zzzj_jmwoz_items")
+    d1 = _dlg([("宿", "宿1"), ("宿", "宿1"), ("宿", "宿1"), ("店", "店1"), ("店", "店1"), ("宿", "宿1")])
+    d2 = _dlg([("車", "車1"), ("車", "車1"), ("車", "車1")])
+    qs, _ = J.build(["a", "b"], [J.lines(d1), J.lines(d2)])
+    p = str(tmp_path / "t.tsv")
+    S.write_items(p, qs)
+    r = S.measure(S.read_items(p), half=float("inf"))
+    assert r["読み方"]["役割別の数え"]["条件ごと"]["戻る・他の対話"] == 1.0   # 戻る問いは、数えなら当たる
+    assert r["読み方"]["前の行だけ"]["条件ごと"]["戻る・他の対話"] == 0.5     # 前の行だけでは同点
