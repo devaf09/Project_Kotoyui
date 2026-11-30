@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 483 個。
+全部で 485 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -52,6 +52,7 @@
 | `i49zzzm_stay.py` | I49zzzm: 名詞の「使われ方」（係る先の語と助詞）から、その名詞が後の文でも話題に残るかを、数えから学ぶ（未確定の試し）。 |
 | `i49zzzn_real_detour.py` | I49zzzn: 人が話した話し合いで、話題が寄り道から戻る所の「続き」を、文だけで選べるか（未確定の試し。数えだけ）。 |
 | `i49zzzo_pairs.py` | I49zzzo: 履歴だけが違う対で、直近だけの読み方と、履歴を持つ読み方を比べる（研究担当の案。未確定の試し。数えだけ）。 |
+| `i49zzzp_state_text.py` | I49zzzp: 文から状態を読んで、状態の表に入れる（未確定の試し。数えだけ）。 |
 
 ### そのほか
 
@@ -182,6 +183,7 @@
 | `i49zzzm_stay_run.py` | I49zzzm: 名詞の使われ方から「後にも残るか」を数えから学び、場面の 2 択の鍵の重みに使う。読み方は `intervention/i49zzzm_stay.py` の頭に書いた。 |
 | `i49zzzn_real_detour_run.py` | I49zzzn: 人が話した話し合い（話題の印付き）で、寄り道から戻る所の続きを文だけで選ぶ。読み方は `intervention/i49zzzn_real_detour.py` の頭に書いた。 |
 | `i49zzzo_pairs_run.py` | I49zzzo: 履歴だけが違う対の表（v3）で、読み方を比べる。読み方は `intervention/i49zzzo_pairs.py` の頭に書いた。 |
+| `i49zzzp_state_text_run.py` | I49zzzp: 文から状態を読んで、状態の表に入れる。読み方は `intervention/i49zzzp_state_text.py` の頭に書いた。 |
 
 ### そのほか
 

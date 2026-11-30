@@ -28,11 +28,13 @@ CONTROL = "観測同一対照"
 TABLE = "状態の表"
 
 
-def table_score(aux, qid, n_hist, cand_role, cand_place):
-    """補助表の観測から、候補 1 つの点を出す。"""
+def table_score(aux, qid, n_hist, cand_role, cand_place, pred=None):
+    """補助表の観測から、候補 1 つの点を出す。pred = {(問, 行): {欄: 値}} が有れば、履歴の行のその欄だけを差し替える（I49zzzp）。"""
     task, arrived = {}, set()
     for i in range(1, n_hist + 1):
         row = aux.get((qid, "履歴", i), {})
+        if pred is not None:
+            row = {**row, **pred.get((qid, i), {})}
         t, st = row.get("作業ID", S.NONE), row.get("作業の状態", S.NONE)
         if t not in ("", S.NONE) and st in STATE:
             task[t] = st
