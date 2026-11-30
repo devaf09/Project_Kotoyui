@@ -119,8 +119,9 @@ def cand_states(q, aux, cand_key, line_state):
     return out
 
 
-def measure(qs, aux, state_train, cue_train):
-    """比べ 2。→ 世界ごと・条件ごとの数、対ごとの当たり、行の状態の読み取りの数。"""
+def measure(qs, aux, state_train, cue_train, cue_rows=None):
+    """比べ 2。→ 世界ごと・条件ごとの数、対ごとの当たり、行の状態の読み取りの数。
+    cue_rows: 問い掛けと見る行（後ろからの番号。例 (-2,)）。None なら最後の 2 行。問い掛けの行を教える形は、どこで落ちるかを見るための比べ役。"""
     pairs = S.pairs_of(aux)
     s_cen, s_n = P.centers([K.grams(t) for _, t, _ in state_train], [y for _, _, y in state_train])
     c_g = [K.grams(t) for _, t, _ in cue_train]
@@ -156,7 +157,8 @@ def measure(qs, aux, state_train, cue_train):
             tie = {HUMAN: 0, TEXT: 0}
             top = Counter()
             for q in sel:
-                g = K.grams("".join((ln.get("文", "") or "") for ln in q["履歴"][-LAST:]))
+                cue_lines = q["履歴"][-LAST:] if cue_rows is None else [q["履歴"][j] for j in cue_rows if -len(q["履歴"]) <= j < 0]
+                g = K.grams("".join((ln.get("文", "") or "") for ln in cue_lines))
                 cs = {c: K.cos(g, v) for c, v in c_cen.items()}
                 m = sum(cs.values()) / len(cs)
                 w = {c: x - m for c, x in cs.items()}

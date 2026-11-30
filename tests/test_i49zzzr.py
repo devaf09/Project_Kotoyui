@@ -61,3 +61,11 @@ def test_cand_states_update_and_place():
     assert R.cand_states(q, aux, "B", fn) == {"到着"}                 # 同じ行に名前が出ると、着いた印が付く（結び付きが粗い所。作りの弱み）
     assert R.human_line({"作業の状態": "-", "移動の状態": "予定・提案"}) == {"言及のみ"}
     assert R.human_line({}) == {"何も無い"}
+
+
+def test_cue_rows_picks_the_given_line():
+    qs, aux = _world()
+    r = R.measure(qs, aux, STATE_TRAIN, CUE_TRAIN, cue_rows=(-2,))
+    assert r["本番"]["採点用"][R.HUMAN]["両方当たり"] == 3
+    r = R.measure(qs, aux, STATE_TRAIN, CUE_TRAIN, cue_rows=(-1,))      # 「うん」だけを問い掛けと見ると、対の 2 問で同じ答えになる
+    assert r["本番"]["採点用"][R.HUMAN]["両方当たり"] == 0

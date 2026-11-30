@@ -1,6 +1,6 @@
 """I49zzzr: 問い掛けが指す状態を学んだ例から読み、候補の状態と照らして選ぶ。読み方は `intervention/i49zzzr_cue_state.py` の頭に書いた。
 
-python tools/i49zzzr_cue_state_run.py --state_train <q12_state_train.tsv> <q13_state_train.tsv> --cue_train <q13_cue_train.tsv> --out <数.json> [--items <表.tsv> --aux <補助表.tsv>]
+python tools/i49zzzr_cue_state_run.py --state_train <q12_state_train.tsv> <q13_state_train.tsv> --cue_train <q13_cue_train.tsv> --out <数.json> [--items <表.tsv> --aux <補助表.tsv>] [--cue_rows -2]
 --items を付けないと、比べ 1（題材を 1 つ抜く）だけ。付けると、比べ 2（その表の対を 2 つの条件で）も出す。出すのは数だけ。
 """
 from __future__ import annotations
@@ -23,13 +23,15 @@ def main():
     ap.add_argument("--items")
     ap.add_argument("--aux")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--cue_rows", type=int, nargs="+", help="問い掛けと見る行（後ろからの番号。例: -2）。付けないと最後の 2 行")
     a = ap.parse_args()
     st = [x for p in a.state_train for x in P.read_train(p)]
     cu = R.read_cue_train(a.cue_train)
     res = dict(学びの表=[os.path.basename(p) for p in a.state_train] + [os.path.basename(a.cue_train)], 比べ1=R.loo_all(st, cu))
     if a.items:
         res["表"] = os.path.basename(a.items)
-        res["比べ2"] = R.measure(S.read_items(a.items), S.read_aux(a.aux), st, cu)
+        res["問い掛けと見る行"] = a.cue_rows or "最後の 2 行"
+        res["比べ2"] = R.measure(S.read_items(a.items), S.read_aux(a.aux), st, cu, tuple(a.cue_rows) if a.cue_rows else None)
     json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(json.dumps(res, ensure_ascii=False))
 
