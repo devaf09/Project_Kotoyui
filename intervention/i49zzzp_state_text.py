@@ -25,7 +25,8 @@ run97（I49zzzo）で、人が付けた観測（作業の状態、移動の状�
   学びは 24 文だけ。評価は、表の履歴の行の内、人の印が 完了・中断（作業の状態）、到着・予定や提案（移動の状態。「言及のみ」に当てる）の行。
   「何も無い」「進行中」は学びの例に無いので、この形では当てない（状態の有る行を 4 つに分けられるかだけを見る）。
   学びの中だけの確かめ: 題材を 1 つ抜いて、残りの 5 題材で数え、抜いた題材の 4 文を当てる。
-  確かめの世界: 学びの印を黄金比の歩みで入れ替える。4 つに 1 つ（.25）辺りまで落ちるはず。
+  確かめの世界: 学びの印を黄金比で混ぜる（mix）。4 つに 1 つ（.25）辺りまで落ちるはず。
+  （run103 は rotate を使ったが、学びの表が題材ごとに同じ順の 4 状態で並んでいて、状態の名前の付け替えにしかなっていなかった。run106 で mix に直した。）
 
 手で置いた物: 文字 2 つ組、ならしの 1、状態の点と到着の点（I49zzzo のまま）、対を 1 つずつ抜く事。
 """
@@ -174,6 +175,46 @@ def rotate(xs):
     return [xs[(i + step) % n] for i in range(n)]
 
 
+ROOTS = tuple(r for r in range(2, 200) if int(r ** 0.5) ** 2 != r)
+
+
+def _order(n, alpha):
+    return sorted(range(n), key=lambda i: ((i + 1) * alpha) % 1.0)
+
+
+def mix(xs, k=1):
+    """印の並びを混ぜる（i × 決まった無理数 の小数の順に並べ替える。乱数は使わない）。k=1 は黄金比、k≥2 は ROOTS の平方根。
+    rotate は、印が決まった周期で並ぶ表（題材ごとに同じ順の 4 状態など）では、状態の名前の付け替えにしかならない。
+    名前の付け替えで変わらない読み方（I49zzzq のつないだ形）の確かめには、こちらを使う。
+    注意: 無理数によっては、ほとんど混ざらない（run107〜110 で k × 黄金比 を使い、k=34 は元の並びのままだった）。
+    幾つも引く時は mixes を使う（混ざり具合を確かめて、悪い物は捨てる）。"""
+    alpha = PHI if k == 1 else ROOTS[k - 2] ** 0.5
+    return [xs[j] for j in _order(len(xs), alpha)]
+
+
+def mix_quality(xs, ys):
+    """混ぜる前と後 → (同じ印のままの数, 元の印→先の印 の組で一番多い組の数)。"""
+    c = Counter(zip(xs, ys))
+    return sum(v for (a, b), v in c.items() if a == b), max(c.values()) if c else 0
+
+
+def mixes(xs, m=8):
+    """混ざり具合の良い混ぜ方を m 個（黄金比と ROOTS の平方根から順に。乱数は使わない）。
+    良いと見る基準: 元の印→先の印 のどの組も、均等に混ざった時の数（n ÷ 状態の数の 2 乗）の 1.5 倍（切り捨て、最低 2）以下。
+    → [(混ぜた並び, 同じ印のままの数, 一番多い組の数)]"""
+    n, c = len(xs), max(1, len(set(xs)))
+    lim = max(2, (3 * n) // (2 * c * c))
+    out = []
+    for alpha in (PHI,) + tuple(r ** 0.5 for r in ROOTS):
+        ys = [xs[j] for j in _order(n, alpha)]
+        same, top = mix_quality(xs, ys)
+        if top <= lim:
+            out.append((ys, same, top))
+        if len(out) == m:
+            break
+    return out
+
+
 def predict(qs, aux, null=False, method=METHODS[0], feat=None):
     """対を 1 つずつ抜いて、履歴の行の状態を当てる。→ (pred, 数)。対に入らない問いは 1 問ずつ抜く。"""
     rows = rows_of(qs, aux, feat)
@@ -316,7 +357,7 @@ def transfer(train, qs, aux):
     out = dict(学びの文=len(train), 学びの状態ごと=dict(Counter(tr_y)), 題材=len(topics), 表の状態の有る行=len(te), 表の状態ごと=dict(Counter(y for _, y in te)), 当て方={})
     for method in METHODS[1:]:
         res = {}
-        for world, ys in (("本番", tr_y), ("確かめの世界", rotate(tr_y))):
+        for world, ys in (("本番", tr_y), ("確かめの世界", mix(tr_y))):
             inner = dict(行=0, 当たり=0)
             for d in topics:
                 a = [(g, y) for (dd, _, _), g, y in zip(train, tr_g, ys) if dd != d]
