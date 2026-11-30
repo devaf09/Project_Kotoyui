@@ -162,3 +162,11 @@ def test_variants_read_and_pairs_show_the_gain_from_added_examples():
     p = R.variants_pairs(qs, aux, _variants(), STATE_TRAIN, trains)
     assert p["元の例"]["元"]["両方当たり"] == 3 and p["元の例"]["1"]["両方当たり"] == 3
     assert p["元の例"]["2"]["両方当たり"] < 3 and p["元と足した例"]["2"]["両方当たり"] == 3
+
+
+def test_repeat_sets_same_size_split():
+    add = [(d, f"{d}{w}", c) for c in ("完了", "中断") for d in "甲乙丙丁" for w in ("い", "ろ")]
+    r = R.repeat_sets(add)
+    assert set(r) == {"言い方 1 つ目 × 全題材", "言い方 2 つ目 × 全題材", "全部の言い方 × 題材の前半", "全部の言い方 × 題材の後半"}
+    assert all(len(v) == 8 for v in r.values())
+    assert all(t.endswith("い") for _, t, _ in r["言い方 1 つ目 × 全題材"]) and {d for d, _, _ in r["全部の言い方 × 題材の後半"]} == {"丙", "丁"}

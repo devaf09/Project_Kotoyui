@@ -45,6 +45,9 @@ def main():
             trains = {"元の例": cu, **({"足した例だけ": add, "元と足した例": cu + add} if add else {})}
             va = R.read_variants(a.variants)
             res["言い換えの読み取り"] = R.variants_read(va, trains)
+            if add:
+                sets = R.repeat_sets(add)
+                res["量と言い方を分ける"] = R.variants_read(va, {**sets, **{"元の例と " + k: cu + v for k, v in sets.items()}})
             res["言い換えの版ごとの対"] = R.variants_pairs(S.read_items(a.items), S.read_aux(a.aux), va, st, trains, tuple(a.cue_rows) if a.cue_rows else None)
         res["比べ2"] = R.measure(S.read_items(a.items), S.read_aux(a.aux), st, cu, tuple(a.cue_rows) if a.cue_rows else None)
     json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

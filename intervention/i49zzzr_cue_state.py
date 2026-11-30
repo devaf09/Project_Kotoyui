@@ -448,3 +448,22 @@ def variants_pairs(qs, aux, variants, state_train, trains, cue_rows=None):
             out[name][ver] = dict(問の数=x["問の数"], 問いごとの当たり=x["当たり"], 両方当たり=x["両方当たり"], 対ごと=x["対ごと"], 向きが一番大きい状態=r["本番"]["採点用"]["問い掛けの向きが一番大きい状態"],
                                   混ぜ方ごとの両方当たり=r["確かめの世界_混ぜ方ごとの両方当たり"][HUMAN])
     return out
+
+
+def repeat_sets(add):
+    """足した例を、同じ文の数で「同じ言い方の繰り返し」と「言い方を増やす」に分ける（run115）。
+    言い方の番号は、同じ（題材, 指す状態）の中で出て来た順。題材は出て来た順に前半・後半。
+    → 名前 → 例。言い方 k つ目 × 全題材（言い方 1 つを全題材で繰り返す）と、全部の言い方 × 題材の半分（言い方は多く、繰り返しは半分）。"""
+    seen, rank, topics = Counter(), [], []
+    for d, _, y in add:
+        rank.append(seen[(d, y)])
+        seen[(d, y)] += 1
+        if d not in topics:
+            topics.append(d)
+    half = len(topics) // 2
+    out = {}
+    for k in sorted(set(rank)):
+        out[f"言い方 {k + 1} つ目 × 全題材"] = [x for x, r in zip(add, rank) if r == k]
+    out["全部の言い方 × 題材の前半"] = [x for x in add if x[0] in topics[:half]]
+    out["全部の言い方 × 題材の後半"] = [x for x in add if x[0] in topics[half:]]
+    return out
