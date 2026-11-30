@@ -201,3 +201,17 @@ def test_jmwoz_table_roundtrip(tmp_path):
     r = S.measure(S.read_items(p), half=float("inf"))
     assert r["読み方"]["役割別の数え"]["条件ごと"]["戻る・他の対話"] == 1.0   # 戻る問いは、数えなら当たる
     assert r["読み方"]["前の行だけ"]["条件ごと"]["戻る・他の対話"] == 0.5     # 前の行だけでは同点
+
+
+def test_object_under_goal():
+    """目標が替わった直後、物がまだ出ていない時: 最新の値は前の場面の物に引かれて同点、目標の下に物は当たる。"""
+    L = lambda g, o: {"人物": "-", "場所": "町", "物": o, "目標": g}
+    hist = [L("宿", "宿1"), L("宿", "宿1"), L("店", "-")]
+    good, bad = L("店", "店1"), L("宿", "宿1")
+    roles = list(S.ROLES)
+    a, b = S.scores(hist, good, roles), S.scores(hist, bad, roles)
+    assert a["席ごとの最新の値"] == b["席ごとの最新の値"]
+    assert a["目標の下に物"] > b["目標の下に物"]
+    hist2 = hist + [L("店", "店1")]                          # 物が出た後は、最新の値と同じ
+    a2 = S.scores(hist2, good, roles)
+    assert a2["目標の下に物"] == a2["席ごとの最新の値"] == 1.0

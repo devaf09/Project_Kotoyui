@@ -12,6 +12,8 @@
 読み方（履歴から、候補 A と B のどちらが続きかを選ぶ。点が同じなら「同点」と数え、半分の当たりにする）:
   前の行だけ        直前の行と同じ値の席の割合
   席ごとの最新の値  席ごとに、分かっている一番新しい値と同じ席の割合（数えない。半減期に依らない）
+  目標の下に物      最新の値と同じ。ただし物の席は、今の目標が続いている行（履歴の後ろから、目標が同じ間）の中の値だけを見る。
+                    目標が替わった後、まだ物が出ていなければ、物の席は使わない（前の場面の物を残さない。89 節の読みから）
   人物だけ          人物の席の、薄めた数えの割合
   役割別の数え      4 つの席それぞれの、薄めた数えの割合の平均
   〜を除く          役割別の数えから、席を 1 つ除いた物（4 通り）
@@ -21,9 +23,9 @@
 席は、候補 A と B の両方で分かっている物だけを使う（片方だけ情報が多い候補が、得も損もしないように）。
 
 切れ目: 履歴の 2 行目から後の各行で、その行を足す前の「合わなさ」（1 − 点）を出し、切れ目の行で大きいかを AUC で見る。
-  全部の行（1 行目は除く）での数と、検査の行（probe 行目、初めは 3）だけでの数を、分母と一緒に出す。
+  全部の行（1 行目は除く）での数と、検査の行（probe 行目、初めは 3。0 なら履歴の最後の行）だけでの数を、分母と一緒に出す。
 
-手で置く物: 半減期 HALF（4 行。run77 に合わせた）、席の重みを等しくする事、組を 2 つの席までにする事。
+手で置く物: 物の席を目標の下に付けるという形（「目標の下に物」だけ）、半減期 HALF（4 行。run77 に合わせた）、席の重みを等しくする事、組を 2 つの席までにする事。
 """
 from __future__ import annotations
 
@@ -37,7 +39,7 @@ PAIRS = tuple(combinations(ROLES, 2))
 HALF = 4.0
 NONE = "-"
 COLS = ("問", "条件", "役", "行", "人物", "場所", "物", "目標", "切れ目", "正解", "文")
-NAMES = ("前の行だけ", "席ごとの最新の値", "人物だけ", "役割別の数え") + tuple(r + "を除く" for r in ROLES) + ("組の数え", "役割別と組")
+NAMES = ("前の行だけ", "席ごとの最新の値", "目標の下に物", "人物だけ", "役割別の数え") + tuple(r + "を除く" for r in ROLES) + ("組の数え", "役割別と組")
 
 
 def read_items(path):
@@ -105,7 +107,18 @@ def scores(hist, cand, roles, half=HALF):
     pair = mean([share(hist, p, (cand[p[0]], cand[p[1]]), half) for p in prs])
     role = mean(by.values())
     newest = {r: next((ln[r] for ln in reversed(hist) if ln[r] != NONE), None) for r in use}
+    goal = next((ln["目標"] for ln in reversed(hist) if ln["目標"] != NONE), None)
+    under = dict(newest)                                    # 物は、今の目標が続いている行の中だけから取る
+    if "物" in under:
+        under["物"] = None
+        for ln in reversed(hist):
+            if ln["目標"] != NONE and ln["目標"] != goal:
+                break
+            if ln["物"] != NONE:
+                under["物"] = ln["物"]
+                break
     s = {
+        "目標の下に物": mean([float(under[r] == cand[r]) for r in use if under[r] is not None]),
         "前の行だけ": mean([float(last[r] == cand[r]) for r in use if last[r] != NONE]),
         "席ごとの最新の値": mean([float(newest[r] == cand[r]) for r in use if newest[r] is not None]),
         "人物だけ": by.get("人物"),
@@ -151,7 +164,7 @@ def measure(qs, half=HALF, probe=3):
             for n in NAMES:
                 if s[n] is not None:
                     miss[n][0 if H[t]["切れ目"] else 1].append(1.0 - s[n])
-                    if t + 1 == probe:
+                    if t + 1 == (probe if probe > 0 else len(H)):   # probe が 0 なら、履歴の最後の行
                         pmiss[n][0 if H[t]["切れ目"] else 1].append(1.0 - s[n])
     out = dict(問の数=len(qs), 当てずっぽう=0.5, 半減期=half, 検査の行=probe, 条件ごとの問=[len(hit[NAMES[0]][c]) for c in conds], 条件=conds, 読み方={})
     for n in NAMES:

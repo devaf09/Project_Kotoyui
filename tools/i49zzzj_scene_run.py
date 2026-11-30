@@ -21,7 +21,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--half", type=float, default=S.HALF)
     ap.add_argument("--halves", default=None, help="半減期をコンマで並べる（例: 0.5,1,2,4,inf）")
-    ap.add_argument("--probe", type=int, default=3, help="切れ目を見る検査の行")
+    ap.add_argument("--probe", type=int, default=3, help="切れ目を見る検査の行（0 なら履歴の最後の行）")
     a = ap.parse_args()
     qs = S.read_items(a.items)
     if a.halves:                                            # 半減期を並べて比べる
