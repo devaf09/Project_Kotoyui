@@ -49,3 +49,12 @@ def test_near_and_center_have_no_small_class_pull():
     tg = [P.K.grams(x) for x in texts]
     assert P.guess_near(tg, ys, "さしすせそ") == "多い"
     assert P.guess_center(P.centers(tg, ys), "さしすせそ") == "多い"
+
+
+def test_breakdown_by_condition_and_confusion():
+    qs, aux = _world()
+    r = P.measure(qs, aux)[P.METHODS[2]]["本番"]
+    by = r["採点用"][P.TEXT]["条件ごと"]
+    assert by == {"未完了に戻る": dict(問の数=12, 当たり=12, 同点=0, 外れ=0, 対の数=6, 両方当たり=6)}
+    cf = r["状態の当たり"]["作業の状態"]["取り違え"]
+    assert sum(cf.values()) == 72 and cf["完了→完了"] == 12

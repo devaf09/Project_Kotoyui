@@ -151,6 +151,8 @@ def predict(qs, aux, null=False, method=METHODS[0]):
             for q, i, text, lab in te:
                 y = guess(m, text) if method == METHODS[0] else guess_near(tg, ys, text) if method == METHODS[1] else guess_center(cn, text)
                 st[c]["答えた状態の数"][str(y)] = st[c]["答えた状態の数"].get(str(y), 0) + 1
+                k = f"{lab[c]}→{y}"
+                st[c].setdefault("取り違え", {})[k] = st[c].setdefault("取り違え", {}).get(k, 0) + 1
                 pred.setdefault((q, i), {})[c] = (y if y != OTHER else "") if y is not None else ""
                 x = st[c]
                 x["行"] += 1
@@ -195,5 +197,12 @@ def measure(qs, aux):
                 ids = {q["問"] for q in sel}
                 ps = S.pair_score(detail, {p: v for p, v in pairs.items() if set(v) <= ids})
                 res[name] = {n: dict(問の数=len(sel), 当たり=round(sum(detail[n].values()) / len(sel), 4), 同点=int(tie[n]), **ps[n]) for n in detail}
+                by = {}
+                for cnd in sorted({q["条件"] for q in sel}):
+                    ids_c = {q["問"] for q in sel if q["条件"] == cnd}
+                    pc = S.pair_score({TEXT: {k: v for k, v in detail[TEXT].items() if k in ids_c}}, {p: v for p, v in pairs.items() if set(v) <= ids_c})[TEXT]
+                    hs = [detail[TEXT][k] for k in ids_c]
+                    by[cnd] = dict(問の数=len(hs), 当たり=int(sum(h == 1.0 for h in hs)), 同点=int(sum(h == 0.5 for h in hs)), 外れ=int(sum(h == 0.0 for h in hs)), 対の数=pc["対の数"], 両方当たり=pc["両方当たり"])
+                res[name][TEXT]["条件ごと"] = by
             out[method][world] = res
     return out
