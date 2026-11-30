@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 512 個。
+全部で 513 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -209,6 +209,7 @@
 | `i49zzzs_bind_state_run.py` | I49zzzs: 作業と状態の組を波で持つ形を、作り物で比べる道具（`intervention/i49zzzs_bind_state.py`。研究担当の案、未確定の試し）。 |
 | `i49zzzs_text_keys_run.py` | I49zzzs: 本物の文（表の、作業を言う行）から作った鍵どうしの近さを数える道具（run117。数えるだけ。学びも採点も無い）。 |
 | `i49zzzt_books_run.py` | I49zzzt 段 2: 青空文庫から章の分かる本を選び、同じ表記の問いを機械的に作って、平らな検索（比べ役）で引く道具（`intervention/i49zzzt_books.py`）。 |
+| `i49zzzt_q17_run.py` | I49zzzt: 研究担当が作った問い（Q17 = 意味だけ近い問い、Q18 = 役の向きが逆の対）を、置いて有る 5 冊の行で測る道具。 |
 | `i49zzzt_shelf_run.py` | I49zzzt: 取り外せる資料の記録の、部品だけを作り物で確かめる道具（`intervention/i49zzzt_shelf.py`。段 1）。 |
 | `i49zzzt_tree_run.py` | I49zzzt 段 3: 行 → 章 → 本 の木で引く道具（`intervention/i49zzzt_tree.py`）。段 2 の lines.tsv（PC の中だけ）を読む。本文は出さない。 |
 
