@@ -373,3 +373,78 @@ def cue_topic(qs, cue_train, cue_rows=None, ns=(2,)):
         out[name] = dict(学びの中_題材を抜く=dict(当たり=h, 行=len(ds), 状態ごと=by, どの状態にも重ならない行=emp, 混ぜ方ごとの当たり=[loo(d[0])[0] for d in drawn]),
                          残った組の数={y: len(c) for y, c in sorted(cen.items())}, 表の問い掛けの種類ごと=table)
     return out
+
+
+# 言い換えの版（run114。研究担当の q15。評価の問い掛けを別の言い方に差し替え、学びの例を足す前と後で比べる）。
+def read_variants(path):
+    """言い換えの表（元の問いの出だし / 版 / 差替文 / 指す状態）→ [(出だし, 版, 文, 指す状態)]。指す状態と版は採点にだけ使う。"""
+    with open(path, encoding="utf-8", newline="") as f:
+        return [((r.get("元の問いの出だし") or "").strip(), (r.get("版") or "").strip(), (r.get("差替文") or "").strip(), (r.get("指す状態") or "").strip()) for r in csv.DictReader(f, delimiter="\t")]
+
+
+def apply_variant(qs, variants, ver, open_mark="「", close_mark="」"):
+    """採点用の問いの、問い掛けの行（最後の LAST 行の内、「出だし で始まる行）を、その版の文に差し替えた問いの並びを返す。元は変えない。
+    当てはまる行が 1 つでない問いが有れば止める。対照の問いはそのまま。"""
+    mine = [(h, t) for h, v, t, _ in variants if v == ver]
+    out = []
+    for q in qs:
+        if q["条件"] == O.CONTROL:
+            out.append(q)
+            continue
+        hist = [dict(ln) for ln in q["履歴"]]
+        hits = [(j, t) for j in range(max(0, len(hist) - LAST), len(hist)) for h, t in mine if (hist[j].get("文", "") or "").startswith(open_mark + h)]
+        if len(hits) != 1:
+            raise ValueError(f"問 {q['問']}: 版 {ver} の出だしに当てはまる行が {len(hits)} 個")
+        j, t = hits[0]
+        old = hist[j]["文"]
+        k = old.find(close_mark)
+        hist[j]["文"] = open_mark + t + (old[k:] if k >= 0 else close_mark)
+        out.append({**q, "履歴": hist})
+    return out
+
+
+def variants_read(variants, trains, ns=(2,), near=2):
+    """言い換えの文そのものを読む（表は使わない）。trains: 名前 → 問い掛けの例。→ 学びの例ごとの、当たり（版ごと、状態ごと）、混ぜ方ごとの当たり、文ごとの読み。"""
+    out = {}
+    for name, tr in trains.items():
+        gs = [grams_n(t, ns) for _, t, _ in tr]
+        true = [y for _, _, y in tr]
+
+        def run(ys, detail=False):
+            cen = cents(gs, ys, False)
+            hit, by_v, by_s, rows = 0, {}, {}, []
+            for h, v, t, want in variants:
+                g = grams_n(t, ns)
+                order, cs = _read(cen, g)
+                got = order[0] if order and any(cs.values()) else None
+                ok = got == want
+                hit += ok
+                for d, key in ((by_v, v), (by_s, want)):
+                    e = d.setdefault(key, [0, 0])
+                    e[0] += ok
+                    e[1] += 1
+                if detail:
+                    nb = sorted(((K.cos(g, gs[i]), i) for i in range(len(gs))), key=lambda x: (-x[0], x[1]))[:near]
+                    rows.append(dict(出だし=h, 版=v, 文=t, 指す状態=want, 読み=got, 状態ごとの近さ={c: round(cs[c], 4) for c in order},
+                                     近い学びの文=[dict(文=tr[i][1], 指す状態=tr[i][2], 近さ=round(x, 4)) for x, i in nb]))
+            fmt = lambda d: {k: f"{a}/{b}" for k, (a, b) in sorted(d.items())}
+            return hit, fmt(by_v), fmt(by_s), rows
+
+        h, bv, bs, rows = run(true, True)
+        out[name] = dict(学びの文の数=len(tr), 言い換えの数=len(variants), 当たり=h, 版ごと=bv, 状態ごと=bs, 混ぜ方ごとの当たり=[run(d[0])[0] for d in P.mixes(true, N_MIX)], 文ごと=rows)
+    return out
+
+
+def variants_pairs(qs, aux, variants, state_train, trains, cue_rows=None):
+    """版ごとに問い掛けを差し替えた表で、比べ 2（人の状態を渡す形）を数える。→ 学びの例 → 版 → 両方当たり・問いごとの当たり・混ぜ方ごと。「元」は差し替え無し。
+    同じ履歴の使い回しなので、版をまたいで足した数を独り立ちした数とは読まない。"""
+    vers = sorted({v for _, v, _, _ in variants})
+    out = {}
+    for name, tr in trains.items():
+        out[name] = {}
+        for ver in ["元"] + vers:
+            r = measure(qs if ver == "元" else apply_variant(qs, variants, ver), aux, state_train, tr, cue_rows)
+            x = r["本番"]["採点用"][HUMAN]
+            out[name][ver] = dict(問の数=x["問の数"], 問いごとの当たり=x["当たり"], 両方当たり=x["両方当たり"], 対ごと=x["対ごと"], 向きが一番大きい状態=r["本番"]["採点用"]["問い掛けの向きが一番大きい状態"],
+                                  混ぜ方ごとの両方当たり=r["確かめの世界_混ぜ方ごとの両方当たり"][HUMAN])
+    return out

@@ -125,3 +125,40 @@ def test_topic_weight_drops_single_topic_words():
         assert x["残った組の数"]["中断"] < r["そのまま"]["残った組の数"]["中断"], name
     cen = R.cents_topic([R.grams_n("あい", (2,)), R.grams_n("あい", (2,)), R.grams_n("うえ", (2,))], ["s", "s", "s"], ["甲", "乙", "丙"], "soft")
     assert abs(cen["s"]["あい"] - (2 / 3) * 0.5) < 1e-9 and "うえ" not in cen["s"]
+
+
+def _variants():
+    return [("仕上", "1", "仕上がった物はどれ", "完了"), ("まだ", "1", "まだ済んでない物はどっち", "未完了"),
+            ("仕上", "2", "片が付いたと言えるのは", "完了"), ("まだ", "2", "残してある用を教えて", "未完了")]
+
+
+def _world_marked():
+    qs, aux = _world()
+    for q in qs:
+        q["履歴"][-2] = L("「" + q["履歴"][-2]["文"] + "」と聞いた")
+    return qs, aux
+
+
+def test_apply_variant_swaps_only_the_cue_line():
+    qs, _ = _world_marked()
+    new = R.apply_variant(qs, _variants(), "1")
+    assert new[0]["履歴"][-2]["文"] == "「仕上がった物はどれ」と聞いた" and new[1]["履歴"][-2]["文"] == "「まだ済んでない物はどっち」と聞いた"
+    assert qs[0]["履歴"][-2]["文"].startswith("「仕上がった方")                       # 元は変えない
+    assert [ln["文"] for ln in new[0]["履歴"][:3]] == [ln["文"] for ln in qs[0]["履歴"][:3]] and new[0]["正解"] == qs[0]["正解"]
+    import pytest
+    with pytest.raises(ValueError):
+        R.apply_variant(qs, [("無い", "1", "x", "完了")], "1")
+
+
+def test_variants_read_and_pairs_show_the_gain_from_added_examples():
+    """版 1 は元の例の言い方に近い。版 2 は元の例に無い言い方で、足した例にだけ有る。"""
+    qs, aux = _world_marked()
+    add = [(d, f"{d}で{w}", c) for d in TOPICS for c, w in (("完了", "片が付いた物"), ("未完了", "残してある用"), ("中断", "棚に上げた物"), ("進行中", "手を動かしてる物"), ("訪問済み", "足を運んだ所"), ("未訪問", "これから向かう所"))]
+    trains = {"元の例": CUE_TRAIN, "元と足した例": CUE_TRAIN + add}
+    r = R.variants_read(_variants(), trains)
+    assert r["元の例"]["版ごと"]["1"] == "2/2" and r["元の例"]["版ごと"]["2"] != "2/2"
+    assert r["元と足した例"]["当たり"] == 4 and len(r["元と足した例"]["文ごと"]) == 4 and len(r["元の例"]["混ぜ方ごとの当たり"]) == R.N_MIX
+    assert r["元と足した例"]["文ごと"][3]["近い学びの文"][0]["指す状態"] == "未完了"
+    p = R.variants_pairs(qs, aux, _variants(), STATE_TRAIN, trains)
+    assert p["元の例"]["元"]["両方当たり"] == 3 and p["元の例"]["1"]["両方当たり"] == 3
+    assert p["元の例"]["2"]["両方当たり"] < 3 and p["元と足した例"]["2"]["両方当たり"] == 3
