@@ -1,0 +1,158 @@
+"""I49zzzj: 場面を保つ表現の比べ。人物・場所・物・目標を別々の席で持つと、場面に合う続きを選べるか（未確定の試し。数えだけ）。
+
+研究担当（掲示板の gpt）の案を、道具にした物。84 節で「話のまとまりが、ほぼ人でしか見えない」と分かった事の続き。
+席の中身は、表に人が付けたラベルをそのまま使う（上限を見るための試し。ラベルは手で置いた物）。文は読まない。
+
+表（タブ区切り、UTF-8、1 行目は列の名前）:
+  問 / 条件 / 役 / 行 / 人物 / 場所 / 物 / 目標 / 切れ目 / 正解 / 文
+  役は 履歴・候補A・候補B。分からない席は「-」（その行ではその席を足さない）。
+  切れ目は履歴の行だけ（その行から場面が替わるなら 1）。正解は候補の行だけ（続きとして正しい方に 1）。
+  切れ目と正解と条件は、採点だけに使う。読み方には渡さない。
+
+読み方（履歴から、候補 A と B のどちらが続きかを選ぶ。点が同じなら「同点」と数え、半分の当たりにする）:
+  前の行だけ        直前の行と同じ値の席の割合
+  人物だけ          人物の席の、薄めた数えの割合
+  役割別の数え      4 つの席それぞれの、薄めた数えの割合の平均
+  〜を除く          役割別の数えから、席を 1 つ除いた物（4 通り）
+  組の数え          2 つの席の値の組（6 通り）の、薄めた数えの割合の平均
+  役割別と組        上の 2 つの平均
+薄め方: 履歴の最後の行を 1 として、1 行さかのぼるごとに 0.5 ** (1 / HALF) を掛ける。
+席は、候補 A と B の両方で分かっている物だけを使う（片方だけ情報が多い候補が、得も損もしないように）。
+
+切れ目: 履歴の 2 行目から後の各行で、その行を足す前の「合わなさ」（1 − 点）を出し、切れ目の行で大きいかを AUC で見る。
+
+手で置く物: 半減期 HALF（4 行。run77 に合わせた）、席の重みを等しくする事、組を 2 つの席までにする事。
+"""
+from __future__ import annotations
+
+import csv
+from itertools import combinations
+
+import numpy as np
+
+ROLES = ("人物", "場所", "物", "目標")
+PAIRS = tuple(combinations(ROLES, 2))
+HALF = 4.0
+NONE = "-"
+COLS = ("問", "条件", "役", "行", "人物", "場所", "物", "目標", "切れ目", "正解", "文")
+NAMES = ("前の行だけ", "人物だけ", "役割別の数え") + tuple(r + "を除く" for r in ROLES) + ("組の数え", "役割別と組")
+
+
+def read_items(path):
+    """表 → 問いの list。問いは dict(問, 条件, 履歴 [行…], 候補 {A, B}, 正解 "A" か "B")。"""
+    qs = {}
+    with open(path, encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            q = qs.setdefault(row["問"], dict(問=row["問"], 条件=row["条件"], 履歴=[], 候補={}, 正解=None))
+            line = {r: (row.get(r) or NONE).strip() for r in ROLES}
+            if row["役"] == "履歴":
+                line["切れ目"] = row.get("切れ目", NONE).strip() == "1"
+                q["履歴"].append((int(row["行"]), line))
+            else:
+                k = row["役"][-1]
+                q["候補"][k] = line
+                if row.get("正解", "").strip() == "1":
+                    q["正解"] = k
+    out = []
+    for q in qs.values():
+        q["履歴"] = [ln for _, ln in sorted(q["履歴"], key=lambda x: x[0])]
+        if set(q["候補"]) != {"A", "B"} or q["正解"] is None or not q["履歴"]:
+            raise ValueError(f"問 {q['問']}: 履歴・候補A・候補B・正解がそろっていない")
+        out.append(q)
+    return out
+
+
+def write_items(path, qs):
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f, delimiter="\t", lineterminator="\n")
+        w.writerow(COLS)
+        for q in qs:
+            for i, ln in enumerate(q["履歴"], 1):
+                w.writerow([q["問"], q["条件"], "履歴", i] + [ln.get(r, NONE) for r in ROLES] + [int(bool(ln.get("切れ目"))), NONE, ""])
+            for k in ("A", "B"):
+                c = q["候補"][k]
+                w.writerow([q["問"], q["条件"], "候補" + k, 0] + [c.get(r, NONE) for r in ROLES] + [NONE, int(q["正解"] == k), ""])
+
+
+def weights(n, half=HALF):
+    return 0.5 ** ((n - 1 - np.arange(n)) / float(half))
+
+
+def share(hist, key, value, half=HALF):
+    """履歴の中で key（席、または席の組）が value だった行の、薄めた数えの割合。分かっている行が無ければ None。"""
+    w = weights(len(hist), half)
+    if isinstance(key, str):
+        got = [(ln[key], x) for ln, x in zip(hist, w) if ln[key] != NONE]
+    else:
+        got = [(tuple(ln[k] for k in key), x) for ln, x in zip(hist, w) if all(ln[k] != NONE for k in key)]
+    tot = sum(x for _, x in got)
+    return None if tot <= 0 else sum(x for v, x in got if v == value) / tot
+
+
+def mean(xs):
+    xs = [x for x in xs if x is not None]
+    return None if not xs else float(np.mean(xs))
+
+
+def scores(hist, cand, roles, half=HALF):
+    """候補 1 つの、読み方ごとの点。roles は、使って良い席（両方の候補で分かっている席）。"""
+    last = hist[-1]
+    use = [r for r in roles if cand[r] != NONE]
+    prs = [p for p in PAIRS if p[0] in use and p[1] in use]
+    by = {r: share(hist, r, cand[r], half) for r in use}
+    pair = mean([share(hist, p, (cand[p[0]], cand[p[1]]), half) for p in prs])
+    role = mean(by.values())
+    s = {
+        "前の行だけ": mean([float(last[r] == cand[r]) for r in use if last[r] != NONE]),
+        "人物だけ": by.get("人物"),
+        "役割別の数え": role,
+        "組の数え": pair,
+        "役割別と組": mean([role, pair]),
+    }
+    for r in ROLES:
+        s[r + "を除く"] = mean([v for k, v in by.items() if k != r])
+    return s
+
+
+def auc(pos, neg):
+    pos, neg = np.asarray(pos, dtype=np.float64), np.asarray(neg, dtype=np.float64)
+    if not len(pos) or not len(neg):
+        return None
+    a = np.concatenate([pos, neg])
+    _, inv, cnt = np.unique(a, return_inverse=True, return_counts=True)
+    rank = (np.cumsum(cnt) - (cnt - 1) / 2.0)[inv]
+    return float((rank[:len(pos)].sum() - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg)))
+
+
+def measure(qs, half=HALF):
+    conds = sorted({q["条件"] for q in qs})
+    hit = {n: {c: [] for c in conds} for n in NAMES}
+    tie = {n: 0 for n in NAMES}
+    miss = {n: ([], []) for n in NAMES}                     # 切れ目の行、続きの行
+    for q in qs:
+        A, B = q["候補"]["A"], q["候補"]["B"]
+        roles = [r for r in ROLES if A[r] != NONE and B[r] != NONE]
+        sa, sb = scores(q["履歴"], A, roles, half), scores(q["履歴"], B, roles, half)
+        for n in NAMES:
+            a, b = sa[n], sb[n]
+            if a is None or b is None or a == b:
+                tie[n] += 1
+                hit[n][q["条件"]].append(0.5)
+            else:
+                hit[n][q["条件"]].append(float(("A" if a > b else "B") == q["正解"]))
+        H = q["履歴"]
+        for t in range(1, len(H)):
+            s = scores(H[:t], H[t], list(ROLES), half)
+            for n in NAMES:
+                if s[n] is not None:
+                    miss[n][0 if H[t]["切れ目"] else 1].append(1.0 - s[n])
+    out = dict(問の数=len(qs), 当てずっぽう=0.5, 半減期=half, 条件ごとの問=[len(hit[NAMES[0]][c]) for c in conds], 条件=conds, 読み方={})
+    for n in NAMES:
+        allq = [x for c in conds for x in hit[n][c]]
+        a = auc(*miss[n])
+        out["読み方"][n] = dict(当たり=round(float(np.mean(allq)), 4), 同点=tie[n],
+                              条件ごと={c: round(float(np.mean(hit[n][c])), 4) for c in conds},
+                              切れ目の見分け=None if a is None else round(a, 4), 切れ目の行=len(miss[n][0]), 続きの行=len(miss[n][1]))
+    n = len(qs)
+    out["揺れ"] = round(float(0.5 / np.sqrt(n)), 4) if n else None    # 当てずっぽうの時の 1 シグマ
+    return out

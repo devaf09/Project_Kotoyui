@@ -1,0 +1,112 @@
+"""I49zzzj（場面を保つ表現の比べ）の部品の確かめ。作り物の表だけを使う。"""
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intervention"))
+import i49zzzj_scene as S  # noqa: E402
+
+PEOPLE = ("母", "父", "姉", "弟")
+PLACES = ("台所", "庭", "駅", "教室", "店", "公園", "車", "浜")
+GOALS = ("料理", "水やり", "見送り", "勉強", "買い物", "散歩", "移動", "釣り")
+THINGS = ("鍋", "じょうろ", "切符", "ノート", "かご", "ボール", "地図", "竿", "皿", "ほうき", "傘", "本")
+
+
+def line(p, pl, th, g, cut=False):
+    return {"人物": p, "場所": pl, "物": th, "目標": g, "切れ目": cut}
+
+
+def scene_world(n=32, flip=False):
+    """場面 = 場所と目標。人は交代し、物は毎行替わる。違う方の候補は、直前の人と物を持って別の場所・目標へ行く。"""
+    qs = []
+    for i in range(n):
+        s, o = i % 8, (i + 3) % 8
+        a, b = PEOPLE[i % 4], PEOPLE[(i + 1) % 4]
+        H = [line(a if t % 2 == 0 else b, PLACES[s], THINGS[(i + t) % 12], GOALS[s]) for t in range(5)]
+        H = [line(PEOPLE[(i + 2) % 4], PLACES[o], THINGS[(i + 7) % 12], GOALS[o])] + [dict(H[0], 切れ目=True)] + H[1:]
+        good = line(PEOPLE[(i + 3) % 4], PLACES[s], THINGS[(i + 9) % 12], GOALS[s])
+        bad = line(H[-1]["人物"], PLACES[o], H[-1]["物"], GOALS[o])
+        ans = "A" if i % 2 == 0 else "B"
+        cand = {ans: good, ("B" if ans == "A" else "A"): bad}
+        if flip and (i // 2) % 2 == 1:                      # 決まりの無い表: 半分の問いで正解を入れ替える
+            ans = "B" if ans == "A" else "A"
+        qs.append(dict(問=str(i + 1), 条件=("場所が替わる", "目標が替わる")[i % 2], 履歴=H, 候補=cand, 正解=ans))
+    return qs
+
+
+def pair_world(n=32):
+    """場所も物も、履歴に同じ回数・同じ重みで出る。違うのは組み合わせだけ。"""
+    qs = []
+    for i in range(n):
+        p1, p2 = PLACES[i % 8], PLACES[(i + 1) % 8]
+        t1, t2 = THINGS[i % 12], THINGS[(i + 5) % 12]
+        H = [line(PEOPLE[0], p1, t1, NONE_), line(PEOPLE[1], p2, t2, NONE_)] * 3
+        seen, unseen = line("-", p1, t1, "-"), line("-", p1, t2, "-")
+        if i % 4 >= 2:
+            seen, unseen = line("-", p2, t2, "-"), line("-", p2, t1, "-")
+        ans = "A" if i % 2 == 0 else "B"
+        qs.append(dict(問=str(i + 1), 条件="組み合わせ", 履歴=H, 候補={ans: seen, ("B" if ans == "A" else "A"): unseen}, 正解=ans))
+    return qs
+
+
+NONE_ = S.NONE
+
+
+def test_weights_halve_every_half_lines():
+    w = S.weights(9, half=4)
+    assert abs(w[-1] - 1.0) < 1e-9 and abs(w[-5] - 0.5) < 1e-9 and abs(w[0] - 0.25) < 1e-9
+
+
+def test_share_skips_unknown():
+    H = [line("母", "台所", "-", "料理"), line("父", "-", "鍋", "料理")]
+    assert S.share(H, "場所", "台所") == 1.0               # 分からない行は数えない
+    assert S.share(H, "物", "皿") == 0.0
+    assert S.share([line("母", "-", "-", "-")], "場所", "台所") is None
+    assert S.share(H, ("人物", "目標"), ("父", "料理")) == pytest.approx(1 / (1 + 0.5 ** 0.25))
+
+
+def test_roundtrip(tmp_path):
+    qs = scene_world(8)
+    p = tmp_path / "items.tsv"
+    S.write_items(p, qs)
+    back = S.read_items(p)
+    assert len(back) == 8 and back[0]["正解"] == qs[0]["正解"] and back[3]["履歴"] == qs[3]["履歴"]
+    assert back[0]["候補"]["A"] == {k: v for k, v in qs[0]["候補"]["A"].items() if k != "切れ目"}
+
+
+def test_read_rejects_incomplete(tmp_path):
+    p = tmp_path / "bad.tsv"
+    p.write_text("\t".join(S.COLS) + "\n1\tx\t履歴\t1\t母\t台所\t鍋\t料理\t0\t-\t\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        S.read_items(p)
+
+
+def test_scene_world_roles_win_where_person_and_last_line_fail():
+    r = S.measure(scene_world())["読み方"]
+    assert r["役割別の数え"]["当たり"] == 1.0
+    assert r["前の行だけ"]["当たり"] == 0.5 and r["前の行だけ"]["同点"] == 32   # 直前の行とは、どちらの候補も 2 席ずつ合う
+    assert r["人物だけ"]["当たり"] < 0.5
+    assert r["場所を除く"]["当たり"] >= r["人物だけ"]["当たり"]
+    assert r["役割別の数え"]["切れ目の見分け"] > 0.9         # 場面が替わった行は、合わなさが大きい
+
+
+def test_pair_world_only_pairs_can_tell():
+    r = S.measure(pair_world())["読み方"]
+    assert r["役割別の数え"]["当たり"] == 0.5               # 席ごとの数えは、新しい方の行の物に引かれるだけ（半分は逆）
+    assert r["組の数え"]["当たり"] == 1.0
+    assert r["役割別と組"]["当たり"] == 1.0
+
+
+def test_null_table_is_chance():
+    m = S.measure(scene_world(flip=True))
+    for n in S.NAMES:
+        assert m["読み方"][n]["当たり"] == 0.5, n
+    assert m["揺れ"] == pytest.approx(0.0884, abs=1e-4)
+
+
+def test_unknown_roles_are_aligned_between_candidates():
+    H = [line("母", "台所", "鍋", "料理")] * 3
+    q = dict(問="1", 条件="x", 履歴=H, 候補={"A": line("母", "-", "-", "-"), "B": line("父", "台所", "鍋", "料理")}, 正解="A")
+    r = S.measure([q])["読み方"]
+    assert r["役割別の数え"]["当たり"] == 1.0               # 比べるのは、両方で分かっている人物の席だけ
