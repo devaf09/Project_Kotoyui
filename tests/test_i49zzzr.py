@@ -98,3 +98,13 @@ def test_mixes_reject_bad_scrambles():
         for zs, same, top in got:
             assert sorted(zs) == sorted(ys) and top <= lim and same <= n * 0.7, (per, n, same, top)
     assert R.P.mix_quality(list("abab"), list("abab")) == (4, 2)
+
+
+def test_cue_explain_shows_what_the_reading_rests_on():
+    qs, _ = _world()
+    r = R.cue_explain(qs, CUE_TRAIN)
+    assert set(r) == {q["問"] for q in qs if q["条件"] != R.O.CONTROL}
+    for x in r.values():
+        assert x["読み"] == next(iter(x["状態ごとの近さ"])) and len(x["近い学びの文"]) == 3
+        assert x["近い学びの文"][0]["近さ"] >= x["近い学びの文"][-1]["近さ"]
+        assert all(k in x["問い掛けの文"] for ks in x["近さを作る組"].values() for k in ks)

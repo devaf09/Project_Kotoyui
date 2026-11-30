@@ -277,3 +277,23 @@ def cue_views(qs, aux, cue_train, cue_rows=None):
                          表=dict(問の数=len(sel), 当たり=sum(v == 1.0 for v in hits.values()), 同点=sum(v == 0.5 for v in hits.values()), 問ごと=hits, 向きが一番大きい状態=top,
                                 混ぜ方ごとの当たり=[sum(v == 1.0 for v in table(d[0])[0].values()) for d in drawn]))
     return out
+
+
+def cue_explain(qs, cue_train, cue_rows=None, ns=(2,), top=6, near=3):
+    """読み取りの中身を見る（採点はしない）。問いごとに、問い掛けの文、状態ごとの近さ、近い学びの文、近さを作っている文字の組。"""
+    gs = [grams_n(t, ns) for _, t, _ in cue_train]
+    cen = cents(gs, [y for _, _, y in cue_train], False)
+    out = {}
+    for q in qs:
+        if q["条件"] == O.CONTROL:
+            continue
+        lines = q["履歴"][-LAST:] if cue_rows is None else [q["履歴"][j] for j in cue_rows if -len(q["履歴"]) <= j < 0]
+        text = "".join((ln.get("文", "") or "") for ln in lines)
+        g = grams_n(text, ns)
+        cs = {c: K.cos(g, v) for c, v in cen.items()}
+        order = sorted(cs, key=lambda c: (-cs[c], c))
+        nb = sorted(((K.cos(g, gs[i]), i) for i in range(len(gs))), key=lambda x: (-x[0], x[1]))[:near]
+        pull = {c: [k for k, _ in sorted(((k, g[k] * cen[c].get(k, 0.0)) for k in g if cen[c].get(k, 0.0) > 0), key=lambda x: (-x[1], x[0]))[:top]] for c in order[:2]}
+        out[q["問"]] = dict(問い掛けの文=text, 読み=order[0] if order else None, 状態ごとの近さ={c: round(cs[c], 4) for c in order},
+                           近い学びの文=[dict(題材=cue_train[i][0], 文=cue_train[i][1], 指す状態=cue_train[i][2], 近さ=round(x, 4)) for x, i in nb], 近さを作る組=pull)
+    return out
