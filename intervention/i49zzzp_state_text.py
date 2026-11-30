@@ -175,12 +175,13 @@ def rotate(xs):
     return [xs[(i + step) % n] for i in range(n)]
 
 
-def mix(xs):
+def mix(xs, k=1):
     """印の並びを、黄金比で混ぜる（i × 黄金比 の小数の順に並べ替える。乱数は使わない）。
     rotate は、印が決まった周期で並ぶ表（題材ごとに同じ順の 4 状態など）では、状態の名前の付け替えにしかならない。
-    名前の付け替えで変わらない読み方（I49zzzq のつないだ形）の確かめには、こちらを使う。"""
+    名前の付け替えで変わらない読み方（I49zzzq のつないだ形）の確かめには、こちらを使う。
+    k を替えると別の混ぜ方になる（1 つの混ぜ方はくじ 1 本なので、幾つか引いて並べる時に使う）。"""
     n = len(xs)
-    order = sorted(range(n), key=lambda i: ((i + 1) * PHI) % 1.0)
+    order = sorted(range(n), key=lambda i: ((i + 1) * k * PHI) % 1.0)
     return [xs[j] for j in order]
 
 

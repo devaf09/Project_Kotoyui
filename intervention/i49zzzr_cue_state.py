@@ -1,0 +1,192 @@
+"""I49zzzr: 問い掛けが指す状態を学んだ例から読み、候補の状態と照らして選ぶ（研究担当の案。未確定の試し。数えだけ）。
+
+研究担当（掲示板の gpt、話題 2 の #28）の比べ方に沿う。学び用の例は、評価と別の題材 6 つの創作文:
+  状態の言い方（題材 / 対象 / 文 / 状態）   完了・中断・到着・言及のみ（#25）、何も無い・進行中（#28）。合わせて 36 文
+  問い掛けの例（題材 / 文 / 指す状態）       完了・中断・未完了・訪問済み・未訪問・進行中。36 文
+どれも文字 2 つ組の数え。状態ごと（指す状態ごと）に足して行の数で割った物と、文の重なり（cos）を見る。
+
+比べ 1（題材を 1 つ抜く）: 5 題材で数え、抜いた題材の文を当てる。状態の読み取りと、問い掛けの読み取りを別々に採点する。
+比べ 2（同じ対を 2 つの条件で）: 問い掛けの読み方と候補の選び方は同じにして、候補の状態の出し方だけを替える。
+  問い掛け     履歴の最後の 2 行の文。指す状態ごとの重なりから平均を引いた物を「向き」とする（どの行が問い掛けかは教えない）。
+  選び方       候補の点 = 指す状態 c ごとに、向き(c) ×（候補の状態が c に当てはまるか）の足し。
+               当てはめ（研究担当の言葉から手で置いた）: 完了↔完了、中断↔中断、進行中↔進行中、未完了↔中断か進行中、訪問済み↔到着、未訪問↔言及のみ。
+  条件「人の状態」    候補の状態を、補助表の観測（作業の状態、移動の状態）から出す。
+  条件「文から状態」  履歴の行（最後の 2 行を除く）の状態を、文から当てる（6 つの内、一番重なる状態）。
+                      「何も無い」と当てた行は何も変えない。作業の状態は後の行で上書き、場所は 到着 が 言及のみ より強い。
+                      どの作業・どの場所の行かは、補助表の印のまま（結び付きは替えない）。
+  人の状態で落ちた対は、問い掛けの読み方か当てはめの問題。文から状態だけで落ちた対は、状態の読み落とし。
+確かめの世界: 学びの印を黄金比で混ぜる（P.mix。学びの表は題材ごとに同じ順で並ぶので、ずらす形は使わない）。
+  比べ 2 では、問い掛けの例の印だけを混ぜる（状態の例はそのまま）。1 つの混ぜ方はくじ 1 本なので、8 通りの混ぜ方の両方当たりも並べて出す。
+
+対ID・正解は採点にだけ使う。対象の列は使わない。
+
+手で置いた物: 文字 2 つ組、最後の 2 行、平均を引く事、指す状態と状態の当てはめ、到着が言及のみより強い事。
+"""
+from __future__ import annotations
+
+import csv
+from collections import Counter
+
+import i49zzzj_scene as S
+import i49zzzk_text_scene as K
+import i49zzzo_pairs as O
+import i49zzzp_state_text as P
+
+NOTHING = "何も無い"
+ARRIVE, SAID = "到着", "言及のみ"
+FIT = {"完了": ("完了",), "中断": ("中断",), "進行中": ("進行中",), "未完了": ("中断", "進行中"), "訪問済み": (ARRIVE,), "未訪問": (SAID,)}
+LAST = 2
+SKIP = ("", S.NONE, "不明")
+HUMAN, TEXT = "人の状態", "文から状態"
+MIXES = (1, 2, 3, 5, 8, 13, 21, 34)
+
+
+def read_cue_train(path):
+    """問い掛けの例（題材 / 文 / 指す状態）→ [(題材, 文, 指す状態)]。"""
+    with open(path, encoding="utf-8", newline="") as f:
+        return [((r.get("題材") or "").strip(), (r.get("文") or "").strip(), (r.get("指す状態") or "").strip()) for r in csv.DictReader(f, delimiter="\t")]
+
+
+def leave_topic_out(train, ys=None):
+    """題材を 1 つずつ抜いて当てる。ys を渡すと、学びの側だけその印を使う（確かめの世界）。→ 当て方ごとの数。"""
+    gs = [K.grams(t) for _, t, _ in train]
+    true = [y for _, _, y in train]
+    ys = true if ys is None else ys
+    out = {}
+    for method in P.METHODS[1:]:
+        st = dict(行=0, 当たり=0, 状態ごと={}, 取り違え={})
+        for d in sorted({x[0] for x in train}):
+            a = [i for i, x in enumerate(train) if x[0] != d]
+            cn = P.centers([gs[i] for i in a], [ys[i] for i in a])
+            for i, x in enumerate(train):
+                if x[0] != d:
+                    continue
+                y = P.guess_near([gs[j] for j in a], [ys[j] for j in a], gs[i]) if method == P.METHODS[1] else P.guess_center(cn, gs[i])
+                st["行"] += 1
+                st["当たり"] += y == true[i]
+                e = st["状態ごと"].setdefault(true[i], dict(行=0, 当たり=0))
+                e["行"] += 1
+                e["当たり"] += y == true[i]
+                if y != true[i]:
+                    k = f"{true[i]}→{y}"
+                    st["取り違え"][k] = st["取り違え"].get(k, 0) + 1
+        st["当たりの割合"] = round(st["当たり"] / st["行"], 4) if st["行"] else None
+        out[method] = st
+    return out
+
+
+def _places(*vals):
+    return {v for v in vals if v not in SKIP}
+
+
+def human_line(row):
+    """補助表の行 → その行の人の印（状態の名前の set。無ければ 何も無い）。"""
+    out = set()
+    if row.get("作業の状態") in O.STATE:
+        out.add(row["作業の状態"])
+    mv = row.get("移動の状態", "")
+    if mv == ARRIVE:
+        out.add(ARRIVE)
+    elif mv in P.MENTION:
+        out.add(SAID)
+    return out or {NOTHING}
+
+
+def cand_states(q, aux, cand_key, line_state):
+    """候補の今の状態の set。line_state(i, row) → その行の状態の set（人の印か、文から当てた物）。結び付きは補助表の印。"""
+    qid, n = q["問"], len(q["履歴"])
+    c = aux.get((qid, "候補" + cand_key, 0), {})
+    t = c.get("作業ID", S.NONE)
+    cp = _places(q["候補"][cand_key]["場所"], c.get("言及場所", S.NONE), c.get("現在地", S.NONE), c.get("移動先", S.NONE))
+    task, arrived, said = None, False, False
+    for i in range(1, n - LAST + 1):
+        row = aux.get((qid, "履歴", i), {})
+        sts = line_state(i, row)
+        if t not in SKIP and row.get("作業ID", S.NONE) == t:
+            for s in ("完了", "中断", "進行中"):
+                if s in sts:
+                    task = s
+        if cp & _places(row.get("言及場所", S.NONE), row.get("現在地", S.NONE), row.get("移動先", S.NONE)):
+            arrived = arrived or ARRIVE in sts
+            said = said or SAID in sts
+    out = set()
+    if task:
+        out.add(task)
+    if arrived:
+        out.add(ARRIVE)
+    elif said:
+        out.add(SAID)
+    return out
+
+
+def measure(qs, aux, state_train, cue_train):
+    """比べ 2。→ 世界ごと・条件ごとの数、対ごとの当たり、行の状態の読み取りの数。"""
+    pairs = S.pairs_of(aux)
+    s_cen, s_n = P.centers([K.grams(t) for _, t, _ in state_train], [y for _, _, y in state_train])
+    c_g = [K.grams(t) for _, t, _ in cue_train]
+    c_y = [y for _, _, y in cue_train]
+    pred, line = {}, dict(行=0, 当たり=0, 状態ごと={}, 取り違え={})
+    for q in qs:
+        for i in range(1, len(q["履歴"]) - LAST + 1):
+            row = aux.get((q["問"], "履歴", i))
+            if row is None:
+                continue
+            y = P.guess_center((s_cen, s_n), K.grams(q["履歴"][i - 1].get("文", "") or ""))
+            pred[(q["問"], i)] = y
+            hs = human_line(row)
+            line["行"] += 1
+            line["当たり"] += y in hs
+            for h in sorted(hs):
+                e = line["状態ごと"].setdefault(h, dict(行=0, 当たり=0))
+                e["行"] += 1
+                e["当たり"] += y == h
+            if y not in hs:
+                k = f"{'・'.join(sorted(hs))}→{y}"
+                line["取り違え"][k] = line["取り違え"].get(k, 0) + 1
+    line["当たりの割合"] = round(line["当たり"] / line["行"], 4) if line["行"] else None
+    out = dict(行の状態の読み取り=line)
+    draws = {HUMAN: [], TEXT: []}
+    for world, ys in [("本番", c_y), ("確かめの世界", P.mix(c_y))] + [(f"混ぜ方{k}", P.mix(c_y, k)) for k in MIXES]:
+        c_cen, _ = P.centers(c_g, ys)
+        res = {}
+        for name, sel in (("採点用", [q for q in qs if q["条件"] != O.CONTROL]), ("対照", [q for q in qs if q["条件"] == O.CONTROL])):
+            if not sel:
+                continue
+            detail = {HUMAN: {}, TEXT: {}}
+            tie = {HUMAN: 0, TEXT: 0}
+            top = Counter()
+            for q in sel:
+                g = K.grams("".join((ln.get("文", "") or "") for ln in q["履歴"][-LAST:]))
+                cs = {c: K.cos(g, v) for c, v in c_cen.items()}
+                m = sum(cs.values()) / len(cs)
+                w = {c: x - m for c, x in cs.items()}
+                top[max(sorted(w), key=lambda c: w[c])] += 1
+                for nm, fn in ((HUMAN, lambda i, row: human_line(row)), (TEXT, lambda i, row, q=q: {pred.get((q["問"], i), NOTHING)})):
+                    sc = {}
+                    for k in ("A", "B"):
+                        sts = cand_states(q, aux, k, fn)
+                        sc[k] = sum(x for c, x in w.items() if set(FIT.get(c, ())) & sts)
+                    detail[nm][q["問"]] = 0.5 if sc["A"] == sc["B"] else float(("A" if sc["A"] > sc["B"] else "B") == q["正解"])
+                    tie[nm] += sc["A"] == sc["B"]
+            ids = {q["問"] for q in sel}
+            mine = {p: v for p, v in pairs.items() if set(v) <= ids}
+            ps = S.pair_score(detail, mine)
+            res[name] = {nm: dict(問の数=len(sel), 当たり=round(sum(detail[nm].values()) / len(sel), 4), 同点=int(tie[nm]), **ps[nm],
+                                  対ごと={p: [detail[nm][x] for x in v] for p, v in sorted(mine.items())}) for nm in detail}
+            res[name]["問い掛けの向きが一番大きい状態"] = dict(top)
+        if world.startswith("混ぜ方"):
+            for nm in draws:
+                draws[nm].append(res["採点用"][nm]["両方当たり"] if "採点用" in res else None)
+        else:
+            out[world] = res
+    out["確かめの世界_混ぜ方ごとの両方当たり"] = dict(混ぜ方=list(MIXES), **draws)
+    return out
+
+
+def loo_all(state_train, cue_train):
+    """比べ 1。→ 状態の読み取りと問い掛けの読み取りの、本番と確かめの世界。"""
+    out = {}
+    for name, tr in (("状態の読み取り", state_train), ("問い掛けの読み取り", cue_train)):
+        ys = [y for _, _, y in tr]
+        out[name] = dict(文=len(tr), 状態の数=len(set(ys)), 題材=len({x[0] for x in tr}), 本番=leave_topic_out(tr), 確かめの世界=leave_topic_out(tr, P.mix(ys)))
+    return out

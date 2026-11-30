@@ -1,0 +1,38 @@
+"""I49zzzr: 問い掛けが指す状態を学んだ例から読み、候補の状態と照らして選ぶ。読み方は `intervention/i49zzzr_cue_state.py` の頭に書いた。
+
+python tools/i49zzzr_cue_state_run.py --state_train <q12_state_train.tsv> <q13_state_train.tsv> --cue_train <q13_cue_train.tsv> --out <数.json> [--items <表.tsv> --aux <補助表.tsv>]
+--items を付けないと、比べ 1（題材を 1 つ抜く）だけ。付けると、比べ 2（その表の対を 2 つの条件で）も出す。出すのは数だけ。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intervention"))
+import i49zzzj_scene as S  # noqa: E402
+import i49zzzp_state_text as P  # noqa: E402
+import i49zzzr_cue_state as R  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--state_train", nargs="+", required=True)
+    ap.add_argument("--cue_train", required=True)
+    ap.add_argument("--items")
+    ap.add_argument("--aux")
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    st = [x for p in a.state_train for x in P.read_train(p)]
+    cu = R.read_cue_train(a.cue_train)
+    res = dict(学びの表=[os.path.basename(p) for p in a.state_train] + [os.path.basename(a.cue_train)], 比べ1=R.loo_all(st, cu))
+    if a.items:
+        res["表"] = os.path.basename(a.items)
+        res["比べ2"] = R.measure(S.read_items(a.items), S.read_aux(a.aux), st, cu)
+    json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(json.dumps(res, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

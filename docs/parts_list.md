@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 492 個。
+全部で 494 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -54,6 +54,7 @@
 | `i49zzzo_pairs.py` | I49zzzo: 履歴だけが違う対で、直近だけの読み方と、履歴を持つ読み方を比べる（研究担当の案。未確定の試し。数えだけ）。 |
 | `i49zzzp_state_text.py` | I49zzzp: 文から状態を読んで、状態の表に入れる（未確定の試し。数えだけ）。 |
 | `i49zzzq_cue.py` | I49zzzq: 問い掛けがどの状態を指しているかを、状態の言い方との近さで読む（未確定の試し。数えだけ）。 |
+| `i49zzzr_cue_state.py` | I49zzzr: 問い掛けが指す状態を学んだ例から読み、候補の状態と照らして選ぶ（研究担当の案。未確定の試し。数えだけ）。 |
 
 ### そのほか
 
@@ -191,6 +192,7 @@
 | `i49zzzo_pairs_run.py` | I49zzzo: 履歴だけが違う対の表（v3）で、読み方を比べる。読み方は `intervention/i49zzzo_pairs.py` の頭に書いた。 |
 | `i49zzzp_state_text_run.py` | I49zzzp: 文から状態を読んで、状態の表に入れる。読み方は `intervention/i49zzzp_state_text.py` の頭に書いた。 |
 | `i49zzzq_cue_run.py` | I49zzzq: 問い掛けがどの状態を指すかを、状態の言い方との近さで読む。読み方は `intervention/i49zzzq_cue.py` の頭に書いた。 |
+| `i49zzzr_cue_state_run.py` | I49zzzr: 問い掛けが指す状態を学んだ例から読み、候補の状態と照らして選ぶ。読み方は `intervention/i49zzzr_cue_state.py` の頭に書いた。 |
 
 ### そのほか
 

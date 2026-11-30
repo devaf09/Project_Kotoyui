@@ -1,0 +1,63 @@
+"""I49zzzr: 問い掛けが指す状態を読み、候補の状態と照らして選ぶ（作り物で確かめる）。"""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intervention"))
+import i49zzzr_cue_state as R  # noqa: E402
+
+TOPICS = "甲乙丙丁戊己"
+SAY = {"完了": "は全部済ませた", "中断": "はいったん止めた", "進行中": "は今ちょうど進めている", "何も無い": "と言えば空がきれい", "到着": "の所に今着いたよ", "言及のみ": "の所の話を聞いただけ"}
+ASK = {"完了": "仕上がった方はどれ", "中断": "手を止めたのはどっち", "未完了": "まだ済んでない用はどれ", "進行中": "今も続けてるのはどれ", "訪問済み": "もう行った所はどこ", "未訪問": "まだ行ってない所はどこ"}
+STATE_TRAIN = [(d, d + SAY[s], s) for d in TOPICS for s in SAY]
+CUE_TRAIN = [(d, f"{d}の{ASK[c]}", c) for d in TOPICS for c in ASK]
+
+
+def L(text, place="-"):
+    return {"人物": "-", "場所": place, "物": "-", "目標": "-", "切れ目": False, "文": text}
+
+
+def _world():
+    """札は済ませた、箱は進めている。問い掛けだけが違う対。"""
+    qs, aux = [], {}
+    for k in range(3):
+        for v, cue, ans in (("a", "仕上がった方はどれ", "A"), ("b", "まだ済んでない用はどれ", "B")):
+            qid = f"{k}{v}"
+            qs.append(dict(問=qid, 条件="合図切替", 履歴=[L("札" + SAY["完了"]), L("箱" + SAY["進行中"]), L("空" + SAY["何も無い"]), L(cue), L("うん")],
+                           候補=dict(A=L("札の所へ"), B=L("箱の所へ")), 正解=ans))
+            for i, (t, s) in enumerate((("札", "完了"), ("箱", "進行中"), ("-", "-"), ("-", "-"), ("-", "-")), 1):
+                aux[(qid, "履歴", i)] = {"作業ID": t, "作業の状態": s, "対ID": f"P{k}"}
+            aux[(qid, "候補A", 0)] = {"作業ID": "札", "対ID": f"P{k}"}
+            aux[(qid, "候補B", 0)] = {"作業ID": "箱", "対ID": f"P{k}"}
+    return qs, aux
+
+
+def test_leave_topic_out_and_mixed_labels():
+    r = R.loo_all(STATE_TRAIN, CUE_TRAIN)
+    for name in r:
+        for m, x in r[name]["本番"].items():
+            assert x["当たりの割合"] == 1.0 and not x["取り違え"], (name, m)
+        for m, x in r[name]["確かめの世界"].items():
+            assert x["当たりの割合"] < 0.6, (name, m)
+
+
+def test_two_conditions_solve_made_pairs():
+    qs, aux = _world()
+    r = R.measure(qs, aux, STATE_TRAIN, CUE_TRAIN)
+    real = r["本番"]["採点用"]
+    assert real[R.HUMAN]["両方当たり"] == 3 and real[R.TEXT]["両方当たり"] == 3
+    assert real[R.HUMAN]["対ごと"]["P0"] == [1.0, 1.0]
+    assert r["行の状態の読み取り"]["当たりの割合"] == 1.0 and r["行の状態の読み取り"]["行"] == 18
+    d = r["確かめの世界_混ぜ方ごとの両方当たり"]                 # 同じ対が 3 つの作り物なので、混ぜ方 1 つはくじ 1 本。並べて見る
+    assert len(d[R.HUMAN]) == len(R.MIXES) and min(d[R.HUMAN]) < 3
+
+
+def test_cand_states_update_and_place():
+    q = dict(問="1", 履歴=[L("a"), L("b"), L("c"), L("d"), L("e")], 候補=dict(A=L("x", place="庫"), B=L("y", place="市")))
+    aux = {("1", "履歴", 1): {"作業ID": "札", "作業の状態": "進行中"}, ("1", "履歴", 2): {"作業ID": "札", "作業の状態": "中断"},
+           ("1", "履歴", 3): {"移動の状態": "到着", "現在地": "庫", "言及場所": "市"},
+           ("1", "候補A", 0): {"作業ID": "札"}, ("1", "候補B", 0): {"作業ID": "-"}}
+    fn = lambda i, row: R.human_line(row)
+    assert R.cand_states(q, aux, "A", fn) == {"中断", "到着"}        # 作業は後の行で上書き。場所は着いた
+    assert R.cand_states(q, aux, "B", fn) == {"到着"}                 # 同じ行に名前が出ると、着いた印が付く（結び付きが粗い所。作りの弱み）
+    assert R.human_line({"作業の状態": "-", "移動の状態": "予定・提案"}) == {"言及のみ"}
+    assert R.human_line({}) == {"何も無い"}
