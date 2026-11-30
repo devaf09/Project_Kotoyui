@@ -14,6 +14,8 @@
   席ごとの最新の値  席ごとに、分かっている一番新しい値と同じ席の割合（数えない。半減期に依らない）
   目標の下に物      最新の値と同じ。ただし物の席は、今の目標が続いている行（履歴の後ろから、目標が同じ間）の中の値だけを見る。
                     目標が替わった後、まだ物が出ていなければ、物の席は使わない（前の場面の物を残さない。89 節の読みから）
+  手掛かりで束を引く  履歴の最後の行で分かっている席を手掛かりにして、分からない席は「手掛かりの席が全部同じ、一番新しい前の行」の値で埋める。
+                    行を席の束（組）として持ち、一部から残りを呼び戻す形。どの席がどの席の下か、は置かない。合う行が無い席は使わない（run89 の読みから）
   人物だけ          人物の席の、薄めた数えの割合
   役割別の数え      4 つの席それぞれの、薄めた数えの割合の平均
   〜を除く          役割別の数えから、席を 1 つ除いた物（4 通り）
@@ -39,7 +41,7 @@ PAIRS = tuple(combinations(ROLES, 2))
 HALF = 4.0
 NONE = "-"
 COLS = ("問", "条件", "役", "行", "人物", "場所", "物", "目標", "切れ目", "正解", "文")
-NAMES = ("前の行だけ", "席ごとの最新の値", "目標の下に物", "人物だけ", "役割別の数え") + tuple(r + "を除く" for r in ROLES) + ("組の数え", "役割別と組")
+NAMES = ("前の行だけ", "席ごとの最新の値", "目標の下に物", "手掛かりで束を引く", "人物だけ", "役割別の数え") + tuple(r + "を除く" for r in ROLES) + ("組の数え", "役割別と組")
 
 
 def read_items(path):
@@ -117,7 +119,16 @@ def scores(hist, cand, roles, half=HALF):
             if ln["物"] != NONE:
                 under["物"] = ln["物"]
                 break
+    cue = {r: last[r] for r in ROLES if last[r] != NONE}    # 最後の行で分かっている席
+    bundle = {r: cue.get(r) for r in use}
+    for r in use:
+        if bundle[r] is None and cue:
+            for ln in reversed(hist[:-1]):
+                if ln[r] != NONE and all(ln[k] == v for k, v in cue.items()):
+                    bundle[r] = ln[r]
+                    break
     s = {
+        "手掛かりで束を引く": mean([float(bundle[r] == cand[r]) for r in use if bundle[r] is not None]),
         "目標の下に物": mean([float(under[r] == cand[r]) for r in use if under[r] is not None]),
         "前の行だけ": mean([float(last[r] == cand[r]) for r in use if last[r] != NONE]),
         "席ごとの最新の値": mean([float(newest[r] == cand[r]) for r in use if newest[r] is not None]),
