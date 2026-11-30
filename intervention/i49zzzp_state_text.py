@@ -175,14 +175,44 @@ def rotate(xs):
     return [xs[(i + step) % n] for i in range(n)]
 
 
+ROOTS = tuple(r for r in range(2, 200) if int(r ** 0.5) ** 2 != r)
+
+
+def _order(n, alpha):
+    return sorted(range(n), key=lambda i: ((i + 1) * alpha) % 1.0)
+
+
 def mix(xs, k=1):
-    """印の並びを、黄金比で混ぜる（i × 黄金比 の小数の順に並べ替える。乱数は使わない）。
+    """印の並びを混ぜる（i × 決まった無理数 の小数の順に並べ替える。乱数は使わない）。k=1 は黄金比、k≥2 は ROOTS の平方根。
     rotate は、印が決まった周期で並ぶ表（題材ごとに同じ順の 4 状態など）では、状態の名前の付け替えにしかならない。
     名前の付け替えで変わらない読み方（I49zzzq のつないだ形）の確かめには、こちらを使う。
-    k を替えると別の混ぜ方になる（1 つの混ぜ方はくじ 1 本なので、幾つか引いて並べる時に使う）。"""
-    n = len(xs)
-    order = sorted(range(n), key=lambda i: ((i + 1) * k * PHI) % 1.0)
-    return [xs[j] for j in order]
+    注意: 無理数によっては、ほとんど混ざらない（run107〜110 で k × 黄金比 を使い、k=34 は元の並びのままだった）。
+    幾つも引く時は mixes を使う（混ざり具合を確かめて、悪い物は捨てる）。"""
+    alpha = PHI if k == 1 else ROOTS[k - 2] ** 0.5
+    return [xs[j] for j in _order(len(xs), alpha)]
+
+
+def mix_quality(xs, ys):
+    """混ぜる前と後 → (同じ印のままの数, 元の印→先の印 の組で一番多い組の数)。"""
+    c = Counter(zip(xs, ys))
+    return sum(v for (a, b), v in c.items() if a == b), max(c.values()) if c else 0
+
+
+def mixes(xs, m=8):
+    """混ざり具合の良い混ぜ方を m 個（黄金比と ROOTS の平方根から順に。乱数は使わない）。
+    良いと見る基準: 元の印→先の印 のどの組も、均等に混ざった時の数（n ÷ 状態の数の 2 乗）の 1.5 倍（切り捨て、最低 2）以下。
+    → [(混ぜた並び, 同じ印のままの数, 一番多い組の数)]"""
+    n, c = len(xs), max(1, len(set(xs)))
+    lim = max(2, (3 * n) // (2 * c * c))
+    out = []
+    for alpha in (PHI,) + tuple(r ** 0.5 for r in ROOTS):
+        ys = [xs[j] for j in _order(n, alpha)]
+        same, top = mix_quality(xs, ys)
+        if top <= lim:
+            out.append((ys, same, top))
+        if len(out) == m:
+            break
+    return out
 
 
 def predict(qs, aux, null=False, method=METHODS[0], feat=None):

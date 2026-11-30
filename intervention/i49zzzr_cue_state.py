@@ -20,6 +20,7 @@
   人の状態で落ちた対は、問い掛けの読み方か当てはめの問題。文から状態だけで落ちた対は、状態の読み落とし。
 確かめの世界: 学びの印を黄金比で混ぜる（P.mix。学びの表は題材ごとに同じ順で並ぶので、ずらす形は使わない）。
   比べ 2 では、問い掛けの例の印だけを混ぜる（状態の例はそのまま）。1 つの混ぜ方はくじ 1 本なので、8 通りの混ぜ方の両方当たりも並べて出す。
+  （run107〜110 の 8 通りは、k × 黄金比 で作り、混ざっていない物が入っていた。k=34 は元の並びのまま。run111 で P.mixes に直した: 混ざり具合を確かめて悪い物を捨てる。）
 
 見方を替える（run110。問い掛けの読み取りだけ。「未完了・進行中」を「中断」と読む壁に対して）:
   文字の組の長さ  2 つ組 / 3 つ組 / 2 つ組と 3 つ組の両方（「済んでいない」の様な、後ろに付く打ち消しを長い並びで拾えるか）
@@ -47,7 +48,7 @@ FIT = {"完了": ("完了",), "中断": ("中断",), "進行中": ("進行中",)
 LAST = 2
 SKIP = ("", S.NONE, "不明")
 HUMAN, TEXT = "人の状態", "文から状態"
-MIXES = (1, 2, 3, 5, 8, 13, 21, 34)
+N_MIX = 8
 MAXTAG = "・一番大きい向き"
 
 
@@ -157,7 +158,8 @@ def measure(qs, aux, state_train, cue_train, cue_rows=None):
     line["当たりの割合"] = round(line["当たり"] / line["行"], 4) if line["行"] else None
     out = dict(行の状態の読み取り=line)
     draws = {n: [] for n in (HUMAN, TEXT, HUMAN + MAXTAG, TEXT + MAXTAG)}
-    for world, ys in [("本番", c_y), ("確かめの世界", P.mix(c_y))] + [(f"混ぜ方{k}", P.mix(c_y, k)) for k in MIXES]:
+    drawn = P.mixes(c_y, N_MIX)
+    for world, ys in [("本番", c_y), ("確かめの世界", P.mix(c_y))] + [(f"混ぜ方{k}", d[0]) for k, d in enumerate(drawn, 1)]:
         c_cen, _ = P.centers(c_g, ys)
         res = {}
         for name, sel in (("採点用", [q for q in qs if q["条件"] != O.CONTROL]), ("対照", [q for q in qs if q["条件"] == O.CONTROL])):
@@ -190,7 +192,7 @@ def measure(qs, aux, state_train, cue_train, cue_rows=None):
                 draws[nm].append(res["採点用"][nm]["両方当たり"] if "採点用" in res else None)
         else:
             out[world] = res
-    out["確かめの世界_混ぜ方ごとの両方当たり"] = dict(混ぜ方=list(MIXES), **draws)
+    out["確かめの世界_混ぜ方ごとの両方当たり"] = dict(混ぜ方の数=len(drawn), 同じ印のままの数=[d[1] for d in drawn], 一番多い組の数=[d[2] for d in drawn], **draws)
     return out
 
 
@@ -235,6 +237,7 @@ def cue_views(qs, aux, cue_train, cue_rows=None):
     human = lambda i, row: human_line(row)
     sts = {q["問"]: {k: cand_states(q, aux, k, human) for k in ("A", "B")} for q in sel}
     out = {}
+    drawn = P.mixes(true, N_MIX)
     for name, ns, diff in VIEWS:
         gs = [grams_n(t, ns) for _, t, _ in cue_train]
         cue_g = {}
@@ -270,7 +273,7 @@ def cue_views(qs, aux, cue_train, cue_rows=None):
 
         h, by = loo(true)
         hits, top = table(true)
-        out[name] = dict(学びの中_題材を抜く=dict(当たり=h, 行=len(cue_train), 状態ごと=by, 混ぜ方ごとの当たり=[loo(P.mix(true, k))[0] for k in MIXES]),
+        out[name] = dict(学びの中_題材を抜く=dict(当たり=h, 行=len(cue_train), 状態ごと=by, 混ぜ方ごとの当たり=[loo(d[0])[0] for d in drawn]),
                          表=dict(問の数=len(sel), 当たり=sum(v == 1.0 for v in hits.values()), 同点=sum(v == 0.5 for v in hits.values()), 問ごと=hits, 向きが一番大きい状態=top,
-                                混ぜ方ごとの当たり=[sum(v == 1.0 for v in table(P.mix(true, k))[0].values()) for k in MIXES]))
+                                混ぜ方ごとの当たり=[sum(v == 1.0 for v in table(d[0])[0].values()) for d in drawn]))
     return out

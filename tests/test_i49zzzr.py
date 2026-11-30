@@ -49,7 +49,7 @@ def test_two_conditions_solve_made_pairs():
     assert real[R.HUMAN + R.MAXTAG]["両方当たり"] == 3 and real[R.TEXT + R.MAXTAG]["両方当たり"] == 3
     assert r["行の状態の読み取り"]["当たりの割合"] == 1.0 and r["行の状態の読み取り"]["行"] == 18
     d = r["確かめの世界_混ぜ方ごとの両方当たり"]                 # 同じ対が 3 つの作り物なので、混ぜ方 1 つはくじ 1 本。並べて見る
-    assert len(d[R.HUMAN]) == len(R.MIXES) and min(d[R.HUMAN]) < 3
+    assert len(d[R.HUMAN]) == R.N_MIX and min(d[R.HUMAN]) < 3 and max(d["一番多い組の数"]) <= 2
 
 
 def test_cand_states_update_and_place():
@@ -79,10 +79,22 @@ def test_cue_views_question_level():
     for name, x in r.items():
         assert x["学びの中_題材を抜く"]["当たり"] == 36, name
         assert x["表"]["当たり"] == 6 and x["表"]["問の数"] == 6, name
-        assert len(x["表"]["混ぜ方ごとの当たり"]) == len(R.MIXES) and min(x["表"]["混ぜ方ごとの当たり"]) < 6, name
+        assert len(x["表"]["混ぜ方ごとの当たり"]) == R.N_MIX and min(x["表"]["混ぜ方ごとの当たり"]) < 6, name
 
 
 def test_grams_n_and_diff_centers():
     assert R.grams_n("あいう", (2, 3)) == {"あい": 1, "いう": 1, "あいう": 1}
     cen = R.cents([R.grams_n("済んだ方", (2,)), R.grams_n("済んでない方", (2,))], ["完了", "未完了"], True)
     assert cen["完了"]["んだ"] > 0 > cen["未完了"]["んだ"] and abs(cen["完了"]["済ん"]) < 1e-9      # どちらにも出る並びは消える
+
+
+def test_mixes_reject_bad_scrambles():
+    """周期で並ぶ印: 混ざっていない並べ替え（元のまま、名前の付け替え）は捨てる。"""
+    for per, n in ((6, 36), (4, 24), (2, 12)):
+        ys = [f"s{i % per}" for i in range(n)]
+        got = R.P.mixes(ys, 8)
+        lim = max(2, (3 * n) // (2 * per * per))
+        assert len(got) == 8, (per, n)
+        for zs, same, top in got:
+            assert sorted(zs) == sorted(ys) and top <= lim and same <= n * 0.7, (per, n, same, top)
+    assert R.P.mix_quality(list("abab"), list("abab")) == (4, 2)
