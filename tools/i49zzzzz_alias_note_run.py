@@ -110,6 +110,8 @@ def main():
     ap.add_argument("--conllu")
     ap.add_argument("--out")
     ap.add_argument("--gold", help="説明を会話から見付ける開発用（#121）。表 = ID / 条件 / 本物の発言番号 / 言及の発言番号（番号は 1 始まり、無ければ空）。採点にだけ使う")
+    ap.add_argument("--samples", help="見本にする説明の表（#124。別の資料の説明の表。--gold と一緒に使う）")
+    ap.add_argument("--samples_conllu", help="見本の説明の conllu")
     ap.add_argument("--evidence", help="件ごとの候補語と選んだ語の表を書き出す先（tsv。語が入るので材料と同じ扱い。標準出力には出さない）")
     a = ap.parse_args()
     notes = read_tsv(a.notes)
@@ -135,7 +137,17 @@ def main():
         num = lambda v: int(v) if (v or "").strip().isdigit() else None
         gold = {r["ID"]: dict(条件=r["条件"].strip(), 本物=num(r["本物の発言番号"]), 言及=num(r["言及の発言番号"])) for r in read_tsv(a.gold)}
         assert set(gold) == {r["ID"] for r in ev}, "会話の ID と、正解の表の ID が合わない"
-        got, recs = D.measure_found(ev, mem, gold, {k: sorted(v["日誌の呼び名"]) for k, v in names.items()})
+        paths, extra = None, {}
+        if a.samples:                                                              # 見本の説明から、呼び名と指す物の間の道（掛かり方と向きの並び）だけを覚える
+            snt, _, sm = build(read_tsv(a.samples), T.read_conllu(a.samples_conllu))
+            paths, n_ok = D.learn_paths(list(snt[D.NOTE_TRUE].values()))
+            mention = sum(1 for r in ev if r["版"] == "A" and gold[r["ID"]]["言及"] is not None
+                          for t in [r["発話"][gold[r["ID"]]["言及"] - 1][2]] for k in [r["対"]]
+                          if D.dep_path(t, names[k]["呼び名"], names[k]["交換先"]) in paths)
+            extra = {"見本": {"説明の数": len(snt[D.NOTE_TRUE]), "道が取れた説明": n_ok, "道の種類": sorted(paths), "見本の conllu に無い文": sm,
+                              "単なる言及で、呼び名と一緒に出る物までの道が見本と同じ会話（再使用の版、2 条件の延べ）": mention}}
+        got, recs = D.measure_found(ev, mem, gold, {k: sorted(v["日誌の呼び名"]) for k, v in names.items()}, paths)
+        got.update(extra)
         res = dict(conllu_に無い文=missing + m2 + m3, 会話=len(ev), 日誌=len(logs), 条件ごとの会話={c: sum(g["条件"] == c for g in gold.values()) for c in sorted({g["条件"] for g in gold.values()})},
                    発話の数=sorted({len(r["発話"]) for r in ev}), **got)
         if a.evidence:

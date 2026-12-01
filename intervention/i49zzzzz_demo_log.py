@@ -388,7 +388,33 @@ def measure_alias(evals, mem, notes, groups=None):
 #   「その物で作業をした話」と見て説明から外す。治める述語が無い、または教わった動作でない発言だけを説明の候補にする。語の一覧・しきい値は置かない。
 #   説明の候補が無い時、候補が複数で選ぶ物が食い違う時は、置き換えない（元の読み方）。
 # 該当発言の中で置き換え先を選ぶ所（係り受けが一意に最短）と、作業の採点は run158 のまま。
-FIND_MODES = ("最近の該当発言", "教わった動作の文ではない発言")
+FIND_MODES = ("最近の該当発言", "教わった動作の文ではない発言", "見本と同じ係り受けの道")
+# 見本と同じ係り受けの道（研究担当の指定 = 掲示板 #124）: 既に有る説明の例から、呼び名と指す物の間の係り受けの道を取り、両端の名詞は伏せて、掛かり方の名前と向きの並びだけを覚える。
+#   会話の該当発言でも、拾う語と「その発言から選ぶ物（係り受けが一意に最短。固定）」の間の道を取り、覚えた並びと同じ時だけ説明の候補にする。
+#   語は足さない。道の長さや一致の条件は、結果を見てから変えない。正解の対応を使うのは、見本を作る時だけ。
+
+
+def dep_path(toks, src, dst):
+    """src・dst = 見出し語の集まり。両者の名詞の間で一番短い道を、「↑掛かり方」「↓掛かり方」の並びにする（無ければ None）。"""
+    by = {t[0]: t for t in toks}
+    best = None
+    for a in (t for t in toks if t[2] in NOUNS and t[1] in src):
+        for b in (t for t in toks if t[2] in NOUNS and t[1] in dst):
+            ca, cb = _chain(by, a[0]), _chain(by, b[0])
+            common = [x for x in ca if x in cb]
+            if a[0] == b[0] or not common:
+                continue
+            ia, ib = ca.index(common[0]), cb.index(common[0])
+            path = tuple(f"↑{by[n][4].lower()}" for n in ca[:ia]) + tuple(f"↓{by[n][4].lower()}" for n in reversed(cb[:ib]))
+            if best is None or len(path) < len(best):
+                best = path
+    return None if best is None else " ".join(best)
+
+
+def learn_paths(samples):
+    """samples = [dict(発言=語の並び, 呼び名=見出し語の集まり, 対応先=見出し語の集まり)]。→ (道の集まり, 道が取れた見本の数)。"""
+    got = [dep_path(x["発言"], set(x["呼び名"]), set(x["対応先"])) for x in samples]
+    return {g for g in got if g is not None}, sum(g is not None for g in got)
 
 
 def _governor(by, t):
@@ -402,7 +428,7 @@ def _governor(by, t):
     return None
 
 
-def find_note(row, mem, mode):
+def find_note(row, mem, mode, paths=None):
     """→ dict(拾った語, 該当発言=[番号…], 選んだ発言 か None, 選んだ物 か None)。番号は 1 始まり。"""
     who, _, toks = row["発話"][-1]
     rk = keys(toks)
@@ -425,9 +451,13 @@ def find_note(row, mem, mode):
     out["該当発言の様子"] = {}                                      # 番号 → (治める述語たち, 外したか, その発言から選べる物)。開発で原因を見る用（語が入る）
     for k, t in cands:
         by = {x[0]: x for x in t}
-        govs = [_governor(by, x) for x in t if x[2] in NOUNS and x[1] in hit]
-        drop = any(g in actions for g in govs)
         p = pick_of(t)
+        if mode == FIND_MODES[2]:
+            govs = [dep_path(t, hit & keys(t)["物"], {p})] if p is not None else [None]
+            drop = govs[0] is None or govs[0] not in (paths or ())
+        else:
+            govs = [_governor(by, x) for x in t if x[2] in NOUNS and x[1] in hit]
+            drop = any(g in actions for g in govs)
         out["該当発言の様子"][k] = (govs, drop, p)
         if not drop and p is not None:
             ok.append((k, p))
@@ -436,9 +466,9 @@ def find_note(row, mem, mode):
     return out
 
 
-def read_found(row, mem, mode):
+def read_found(row, mem, mode, paths=None):
     """→ (対象 / 保留, 点差, 記録)。"""
-    info = find_note(row, mem, mode)
+    info = find_note(row, mem, mode, paths)
     rk = keys(row["発話"][-1][2])
     if info["選んだ物"] is not None:
         rk["物"] = (rk["物"] - set(info["拾った語"])) | {info["選んだ物"]}
@@ -447,14 +477,14 @@ def read_found(row, mem, mode):
     return (a if d > 0 else (b if d < 0 else R.UNDECIDABLE)), d, info
 
 
-def measure_found(evals, mem, gold, want):
+def measure_found(evals, mem, gold, want, paths=None):
     """gold = {ID: dict(条件, 本物=発言番号 か None, 言及=発言番号 か None)}。want = {対: 意図した対応先（見出し語の集まり）}。→ (数, 件ごとの記録)。"""
     out, recs = dict(読み方ごと={}, 行ごと=[]), {}
     rows = {r["ID"]: {} for r in evals}
     conds = sorted({g["条件"] for g in gold.values()})
     c3 = lambda xs: {k: sum(x == k for x in xs) for k in ("当たり", "誤対象", "保留")}
-    for mode in FIND_MODES:
-        rd = {r["ID"]: read_found(r, mem, mode) for r in evals}
+    for mode in (FIND_MODES if paths is not None else FIND_MODES[:2]):
+        rd = {r["ID"]: read_found(r, mem, mode, paths) for r in evals}
         recs[mode] = rd
         lab = {r["ID"]: label(rd[r["ID"]][0], r["正解対象"]) for r in evals}
         o = {}
@@ -474,7 +504,7 @@ def measure_found(evals, mem, gold, want):
                                          選択なし=sum(sel(r) is None for r in A),
                                          意図と違う物に置き換えた=sum(obj(r) is not None and not right(r) for r in A)),
                     "同じ動作で別の物の版": dict(c3([lab[r["ID"]] for r in B]), 置き換えが起きた=sum(obj(r) is not None for r in B))}
-            if mode == FIND_MODES[1]:                              # 本物の説明・単なる言及が、見分けでどう扱われたか（再使用の版）
+            if mode != FIND_MODES[0]:                              # 本物の説明・単なる言及が、見分けでどう扱われたか（再使用の版）
                 def state(r, key):
                     k = gold[r["ID"]][key]
                     if k is None:
@@ -483,6 +513,8 @@ def measure_found(evals, mem, gold, want):
                     if v is None:
                         return "該当発言に成らない（拾う語が出ていない）"
                     govs, drop, p = v
+                    if mode == FIND_MODES[2]:
+                        return "物を選べない" if p is None else ("外した（見本に無い道）" if drop else "通した（見本と同じ道）・物を選べた")
                     if drop:
                         return "外した（教わった動作が治める）"
                     kind = "治める述語が無い" if all(g is None for g in govs) else "治める述語は教わっていない動作"
