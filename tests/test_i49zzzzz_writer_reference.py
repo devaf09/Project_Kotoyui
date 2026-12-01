@@ -65,7 +65,14 @@ def test_runner_load_and_check(tmp_path):
     rows = RUN.load([str(p)], cards)
     assert [r["群"] for r in rows] == ["割り込み・不一致", "不明"] and rows[1]["正解状態"] == R.UNDECIDABLE and rows[0]["正解対象"] == "橋"
     c = RUN.check(rows, cards)
-    assert c["発話の数"] == {2: 1, 3: 1} and c["印の無い発話"] == 0
+    assert c["発話の数"] == {2: 1, 3: 1} and c["印の無い発話"] == 0 and c["照会対象が決まりと合う"] == 2
+    new = [dict(カード="Q01", 場面="s", 古い問いの対象="橋", もう一つの作業="門", 間の発話="新しい問い", 最終返答の対象="門", 最終返答の状態="中断", 人数="3", 問いの表記="？"),
+           dict(カード="Q02", 場面="s", 古い問いの対象="橋", もう一つの作業="門", 間の発話="相づち", 最終返答の対象="不明", 最終返答の状態="完了", 人数="2", 問いの表記="無し")]
+    p2 = tmp_path / "w2.tsv"
+    p2.write_text("ID\t履歴\t照会対象\nQ01\tA：橋は？／C：門は？／B：止めた\t門\nQ02\tA：橋と門は／B：直した\t橋\n", encoding="utf-8")
+    rows = RUN.load([str(p2)], new)
+    assert [r["群"] for r in rows] == ["新しい問い→新しい問い", "不明"] and rows[0]["候補"] == ["橋", "門"] and rows[1]["候補"] == ["門", "橋"]
+    assert RUN.check(rows, new)["照会対象が決まりと合う"] == 2
 
 
 def test_dump_has_no_text():
@@ -103,3 +110,19 @@ def test_asked_uses_clause_of_question():
     toks = [(1, y, "NOUN", 3, "obj", y), (2, "を", "ADP", 1, "case", "を"), (3, "閉める", "VERB", 6, "advcl", "閉めて"), (4, "、", "PUNCT", 3, "punct", "、"),
             (5, x, "NOUN", 7, "nsubj", x), (6, "は", "ADP", 5, "case", "は"), (7, "どう", "ADV", 0, "ROOT", "どう"), (8, "？", "PUNCT", 7, "punct", "？")]
     assert W.asked("".join(t[5] for t in toks), toks, [x, y]) == [([x], True)]
+
+
+def test_board_hold_and_call():
+    x, y = "橋", "門"
+    mk = lambda us: conv("b", "g", us, [x, y], x, "完了")                                       # noqa: E731
+    two = [("佐藤", q([x, "は", "？"])), ("田中", q([y, "は", "？"])), ("鈴木", bare("直す", "完了"))]
+    assert W.board_pick(mk(two), tie="新しい方") == (y, 2) and W.board_pick(mk(two), tie="保留")[0] == R.UNDECIDABLE
+    called = two[:2] + [("鈴木", q(["佐藤", "さん"]) + bare("直す", "完了"))]                    # 最終発話で、古い問いを尋ねた人を呼ぶ
+    b = W.board_run(mk(called), tie="保留")
+    assert b["対象"] == x and b["絞り"] == "呼び掛け"
+    to = [("佐藤", q(["鈴木", "さん", x, "は", "？"])), ("田中", q([y, "は", "？"])), ("鈴木", bare("直す", "完了"))]
+    assert W.board_run(mk(to), tie="保留")["絞り"] == "宛先" and W.board_pick(mk(to), tie="保留")[0] == x
+    row = mk(two)
+    assert W.board_miss(row, W.board_run(row, tie="新しい方")) == "別の問いを選んだ" and W.board_miss(row, W.board_run(row, tie="保留")) == "過剰保留"
+    noq = mk([("A", q([y, "は", "後", "。"])), ("A", q([x, "を", "頼む", "。"])), ("B", bare("直す", "完了"))])
+    assert W.board_pick(noq, use_q=False, tie="保留")[0] == R.UNDECIDABLE and W.board_pick(noq, tie="保留")[0] == R.UNDECIDABLE

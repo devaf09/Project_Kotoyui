@@ -16,8 +16,10 @@
     正解 = カードの最終返答が伝える状態（不明は特定不能。照会対象は作業A）。根拠にした発話の番号も記す（最終発話か、それより前か）。
 保留 = 手掛かり無し・同点・特定不能。不明では「保留できた」、解ける 24 では「誤って保留」として対にして記す。
 run150 で足した読み方（run149 の 30 会話で形を見て決めた。run149 の数は開発扱い）:
-  開いている問いの板               board_pick の頭に書いた。対象を当てる試験に足す。
-  板で対象を決めて最終発話を読む   板の対象が照会対象と同じなら、最終発話の語の全部を Table で読む。違えば手掛かり無し、板が保留なら保留。
+  開いている問いの板               board_run の頭に書いた。決め手が無い時は、一番新しい開いた問いを取る。
+  板・決め手が無ければ保留         同じ板で、残った問いの指す候補が 1 つに決まらない時は特定不能（こちらを主とする）。
+  板・「？」を見ない               比べ役。「？」を使わず、名前の出た区間を全部問いとして開く（決め手が無ければ保留）。
+  板で対象を決めて最終発話を読む   「板・決め手が無ければ保留」の対象が照会対象と同じなら、最終発話の語の全部を Table で読む。違えば手掛かり無し、板が保留なら保留。
 発話の切り方（書き手ごとに形が違うため）: 「／」か「/」（前後の空白を含む）で切り、各片の頭の「印：」（全角か半角のコロン、印は 12 字まで）を話し手とする。
 印の無い片は前の発話に繋ぐ。
 乱数は使わない。手で置いた物: 発話の切り方、尋ねる側 = 1 番目の話し手、保留の扱い、run147・run148 から引き継いだ物。
@@ -33,11 +35,13 @@ import i49zzzzz_task_reference as R
 CUT = re.compile(r"\s*[／/]\s*")
 WHO = re.compile(r"^([^：:「」]{1,12})[：:]\s*(.*)$", re.S)
 BOARD = "開いている問いの板"
+BOARD_HOLD = "板・決め手が無ければ保留"
+BOARD_NOQ = "板・「？」を見ない"
+BOARDS = {BOARD: dict(use_q=True, tie="新しい方"), BOARD_HOLD: dict(use_q=True, tie="保留"), BOARD_NOQ: dict(use_q=False, tie="保留")}
 BOARD_STATE = "板で対象を決めて最終発話を読む"
-TARGET_METHODS = ("直近名", "直前の対象・新しい方", "直前の対象・一つだけ", BOARD)
+TARGET_METHODS = ("直近名", "直前の対象・新しい方", "直前の対象・一つだけ", BOARD, BOARD_HOLD, BOARD_NOQ)
 STATE_METHODS = ("今の方式", "答えの中だけ", "直前の対象・新しい方", "直前の対象・一つだけ", "対象を渡して最終発話を読む", BOARD_STATE)
 NULL = "確かめの世界"
-GROUPS = ("相づち・一致", "相づち・不一致", "割り込み・一致", "割り込み・不一致", "不明")
 
 
 def utterances(history):
@@ -107,42 +111,83 @@ def asked(text, toks, cands):
     return out
 
 
-def board_pick(row):
-    """開いている問いの板（run150 の案。run149 の 30 会話で形を見て決めた = 開発）。
+def board_run(row, use_q=True, tie="新しい方"):
+    """開いている問いの板（run149 の 30 会話で形を見て決めた = 開発。run150 で、呼び掛け・宛先と、決め手が無い時の扱いを足した）。
     発話を順に読み、「？」で終わる区間で候補が問われたら、(尋ねた話し手, 候補) の問いを板に開く。
     尋ねた話し手ではない話し手が、「？」の無い区間でその候補の名前を言ったら、その問いは閉じる。相づちや名前の無い発話では閉じない。
-    最終発話は、最終発話の話し手が尋ねた物ではない、開いている問いの内、一番新しい物への答えとする。その問いの候補が 2 つなら特定不能。
-    「？」の問いが会話に 1 つも無い時だけ、名前の出た最後の区間（最終発話の話し手ではない話し手の物）を問いの代わりにする。
-    → (対象 / 保留の印, 問いの発話の番号 か None)。"""
+    最終発話は、最終発話の話し手が尋ねた物ではない、開いている問い（= 残り）の内のどれかへの答えとする。残りの選び方:
+      1. 最終発話の中に他の話し手の印（2 字以上）が出て、その話し手が尋ねた問いが残りに有れば、それだけに絞る（呼び掛け）。
+      2. 問いの発話の中に最終発話の話し手の印（2 字以上）が出る問いが残りに有れば、それだけに絞る（宛先）。
+      3. 絞った後の問いが指す候補が 1 つに決まれば、それ。決まらない時は、tie = 新しい方 なら一番新しい問い、tie = 保留 なら特定不能。
+      選んだ問いの候補が 2 つなら特定不能。
+    「？」の問いが会話に 1 つも無い時だけ、名前の出た区間（「？」無し）を問いの代わりにする。use_q = False の時は「？」を見ず、名前の出た区間を全部問いとして開く（閉じない）。
+    → dict(対象=対象 / 保留の印, k=問いの発話の番号 か None, 開いた=[問い], 残り=[問い], 絞り=無し / 呼び掛け / 宛先)。"""
     us, cands = row["発話"], row["候補"]
     n = len(us)
-    fin_who = us[-1][0]
-    name = last_name(us[-1][1], cands)
+    fin_who, fin_text = us[-1][0], us[-1][1]
+    name = last_name(fin_text, cands)
     if name:
-        return name, n
+        return dict(対象=name, k=n, 開いた=[], 残り=[], 絞り="最終発話の名前")
     opened, mentions, any_q = [], [], False
     for k, (who, text, toks) in enumerate(us[:-1], 1):
         for names, is_q in asked(text, toks, cands):
-            if is_q:
+            if is_q or not use_q:
                 any_q = True
-                opened.append(dict(誰=who, 候補=names, k=k, 閉=False))
+                opened.append(dict(誰=who, 候補=names, k=k, 閉=False, 文=text))
             else:
-                mentions.append(dict(誰=who, 候補=names, k=k))
+                mentions.append(dict(誰=who, 候補=names, k=k, 閉=False, 文=text))
                 for q in opened:
                     if q["誰"] != who and not q["閉"] and set(q["候補"]) <= set(names):
                         q["閉"] = True
-    pool = [q for q in opened if not q["閉"] and q["誰"] != fin_who] if any_q else [m for m in mentions if m["誰"] != fin_who]
+    base = opened if any_q else mentions
+    pool = [q for q in base if not q["閉"] and q["誰"] != fin_who]
+    out = dict(開いた=base, 残り=pool, 絞り="無し")
     if not pool:
-        return T.NO_CLUE, None
+        return dict(out, 対象=T.NO_CLUE, k=None)
+    labels = {w for w, _, _ in us if len(w) > 1}
+    called = [q for q in pool if q["誰"] in labels and q["誰"] != fin_who and q["誰"] in fin_text]
+    if called and len(called) < len(pool):
+        pool, out["絞り"] = called, "呼び掛け"
+    else:
+        to_me = [q for q in pool if fin_who in labels and fin_who in q["文"]]
+        if to_me and len(to_me) < len(pool):
+            pool, out["絞り"] = to_me, "宛先"
+    kinds = {tuple(q["候補"]) for q in pool}
+    if len(kinds) > 1 and tie == "保留":
+        return dict(out, 対象=R.UNDECIDABLE, k=None)
     q = pool[-1]
-    return (q["候補"][0], q["k"]) if len(q["候補"]) == 1 else (R.UNDECIDABLE, None)
+    return dict(out, 対象=q["候補"][0], k=q["k"]) if len(q["候補"]) == 1 else dict(out, 対象=R.UNDECIDABLE, k=None)
+
+
+def board_pick(row, use_q=True, tie="新しい方"):
+    b = board_run(row, use_q, tie)
+    return b["対象"], b["k"]
+
+
+def board_miss(row, b):
+    """外れの分け（採点だけ。正解対象を使う）。→ 当たり / 過剰保留 / 保留できた / 開き損ね / 早く閉じた / 自分の問いにした / 別の問いを選んだ / 不明で対象を返した。"""
+    g, got = row["正解対象"], b["対象"]
+    if g == R.UNDECIDABLE:
+        return "保留できた" if got in R.HOLDS else "不明で対象を返した"
+    if got == g:
+        return "当たり"
+    if got in R.HOLDS and any(g in q["候補"] for q in b["残り"]):
+        return "過剰保留"
+    mine = [q for q in b["開いた"] if g in q["候補"]]
+    if not mine:
+        return "開き損ね"
+    if all(q["閉"] for q in mine):
+        return "早く閉じた"
+    if not any(g in q["候補"] for q in b["残り"]):
+        return "自分の問いにした"
+    return "別の問いを選んだ"
 
 
 def pick_target(row, method):
     """→ (対象 / 保留の印, 名前を拾った発話の番号 か None)。"""
     us, cands = row["発話"], row["候補"]
-    if method == BOARD:
-        return board_pick(row)
+    if method in BOARDS:
+        return board_pick(row, **BOARDS[method])
     if method == "直近名":
         best = None
         for k, (_, text, *_r) in enumerate(us, 1):
@@ -185,7 +230,7 @@ def measure(train, evals):
             a = R.answer_reads(rr, mode)
             reads[m] = (R.read_with(tab, a)[0], a["使った発話"])
         reads["対象を渡して最終発話を読む"] = (tab.read(T.feats(r["発話"][-1][2]))[0], n)
-        bt = tgt[BOARD][0]
+        bt = tgt[BOARD_HOLD][0]
         reads[BOARD_STATE] = (tab.read(T.feats(r["発話"][-1][2]))[0], n) if bt == r["照会対象"] else ((bt if bt in R.HOLDS else T.NO_CLUE), None)
         a = R.answer_reads(rr, "新しい方")
         reads[NULL] = (R.read_with(null, a)[0], a["使った発話"])
@@ -197,7 +242,11 @@ def measure(train, evals):
 
     out = dict(学びの照会=len(train), 学びの語の種類=len(tab.c), 会話=len(rows), 発話の数=dict(sorted(Counter(x["発話の数"] for x in rows).items())),
                最終発話で学びの語と合った数=dict(sorted(Counter(x["一致した語"] for x in rows).items())), 対象を当てる={}, 状態を読む={})
-    gs = [g for g in GROUPS if any(x["群"] == g for x in rows)]
+    gs = []
+    for r in evals:                                                # 群の並びは、表に出た順（不明は最後）
+        if r["群"] not in gs:
+            gs.append(r["群"])
+    gs.sort(key=lambda g: g == "不明")
     for m in TARGET_METHODS:
         e = {}
         for g in gs:
@@ -205,10 +254,17 @@ def measure(train, evals):
             got = [x["対象"][m][0] for x in xs]
             e[g] = {"会話": len(xs), "当たり": sum(a == x["正解対象"] for a, x in zip(got, xs)), "保留": dict(Counter(a for a in got if a in R.HOLDS)),
                     "名前を拾った発話": dict(sorted(Counter(where(x["対象"][m][1], x["発話の数"]) for x in xs).items()))}
-        solv = [x for x in rows if x["群"] != "不明"]
-        unk = [x for x in rows if x["群"] == "不明"]
+        solv = [x for x in rows if x["正解対象"] != R.UNDECIDABLE]
+        unk = [x for x in rows if x["正解対象"] == R.UNDECIDABLE]
         e["対"] = {"不明で保留できた": f"{sum(x['対象'][m][0] in R.HOLDS for x in unk)} / {len(unk)}",
                    "解ける会話で誤って保留": f"{sum(x['対象'][m][0] in R.HOLDS for x in solv)} / {len(solv)}"}
+        if m in BOARDS:
+            by = {r["ID"]: r for r in evals}
+            kinds = {x["ID"]: board_miss(by[x["ID"]], board_run(by[x["ID"]], **BOARDS[m])) for x in rows}
+            for g in gs:
+                e[g]["外れの分け"] = dict(sorted(Counter(kinds[x["ID"]] for x in rows if x["群"] == g).items()))
+                e[g]["絞り"] = dict(sorted(Counter(board_run(by[x["ID"]], **BOARDS[m])["絞り"] for x in rows if x["群"] == g).items()))
+                e[g]["誤対象"] = sum(x["対象"][m][0] not in R.HOLDS and x["対象"][m][0] != x["正解対象"] for x in rows if x["群"] == g)
         out["対象を当てる"][m] = e
     for m in STATE_METHODS + (NULL,):
         e = {}
@@ -218,8 +274,8 @@ def measure(train, evals):
             e[g] = {"会話": len(xs), "当たり": sum(a == x["正解状態"] for a, x in zip(got, xs)), "保留": dict(Counter(a for a in got if a in R.HOLDS)),
                     "根拠にした発話": dict(sorted(Counter(where(x["状態"][m][1], x["発話の数"]) for x in xs).items())),
                     "読みの行き先": dict(sorted(Counter(f"{x['正解状態']} → {a}" for a, x in zip(got, xs)).items()))}
-        solv = [x for x in rows if x["群"] != "不明"]
-        unk = [x for x in rows if x["群"] == "不明"]
+        solv = [x for x in rows if x["正解対象"] != R.UNDECIDABLE]
+        unk = [x for x in rows if x["正解対象"] == R.UNDECIDABLE]
         e["対"] = {"不明で保留できた": f"{sum(x['状態'][m][0] in R.HOLDS for x in unk)} / {len(unk)}",
                    "解ける会話で誤って保留": f"{sum(x['状態'][m][0] in R.HOLDS for x in solv)} / {len(solv)}",
                    "解ける会話の当たり": f"{sum(x['状態'][m][0] == x['正解状態'] for x in solv)} / {len(solv)}"}
