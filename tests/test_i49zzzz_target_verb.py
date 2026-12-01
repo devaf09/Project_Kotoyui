@@ -82,3 +82,18 @@ def test_runner_join(tmp_path):
     (tmp_path / "t.tsv").write_text("ID\t題材\t文\t照会対象\nx1\tA\t畑を耕した。\t畑\n", encoding="utf-8")
     r = RUN.join(RUN.read_tsv(str(tmp_path / "t.tsv")), RUN.read_tsv(str(tmp_path / "g.tsv")))
     assert r == [dict(ID="x1", 題材="A", 文="畑を耕した。", 照会対象="畑", 状態="完了", 人の言い方="耕した", 節位置="1")]
+
+
+def test_target_found_by_string_position_even_when_tagged_as_verb():
+    # 「点検」が動詞と付けられても、文字の並びの位置で照会対象の語に成る。述語は、その語が掛かる先
+    toks = [(1, "点検", "VERB", 3, "obj", "点検"), (2, "を", "ADP", 1, "case", "を"), (3, "終える", "VERB", 0, "ROOT", "終え"), (4, "た", "AUX", 3, "aux", "た")]
+    b = T.extract(toks, "点検")
+    assert b["対象が見つかった"] and b["述語"] == "終え" and T.feats(b["言い方"]) == ["終える", "た"]
+
+
+def test_groups_follow_id_order():
+    tr, ev = world()
+    for r in ev:                                                                                   # 題材の名前の順と、ID の順を逆にする
+        r["題材"] = {"評0": "乙", "評1": "甲"}[r["題材"]]
+    res = T.measure(tr, ev)
+    assert [x["題材の番号"] for x in res["行ごと"]][:4] == [0, 0, 0, 0]

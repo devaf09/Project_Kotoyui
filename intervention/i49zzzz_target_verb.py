@@ -17,11 +17,13 @@ run144〜run146 で、「学びの例との近さで、一番近い例の状態�
   同点          一番大きい状態が 2 つ以上 → 「同点」と返す（外れとして数え、別に記す）
   語ごとの重み  語ごとに、学びでの状態の割合（その語の数で割る）。どの語も 1 票。
 B の拾い方:
-  1. 照会対象の文字列が表の形か見出し語に含まれる名詞（または表の形が照会対象に含まれる名詞）を探す。
-  2. そこから掛かる先を辿って、最初に着く節の頭の述語（動詞・形容詞。掛かり方が aux・fixed・compound・flat の物は節の頭にしない）。
+  1. 文の表の形を並べた中で、照会対象の文字列が最初に出る所に重なる語を、照会対象の語とする（見つからない時は、表の形か見出し語が照会対象と重なる名詞）。
+  2. 照会対象の語の内、掛かる先が外に有る語から、掛かる先を辿って、最初に着く節の頭の述語（動詞・形容詞。掛かり方が aux・fixed・compound・flat の物は節の頭にしない）。
   3. その節 = 「辿って最初に着く節の頭」がその述語に成る語の全部。そこから対象の語と、対象に掛かる語を除いた物が、述語側の言い方。
   対象が見つからない・述語に着かない → 「手掛かり無し」。
 採点（B）: 述語が合うか（拾った節の頭の述語の表の形が、人の述語側の言い方の中に有るか）、手掛かりを落としていないか（人の言い方の見出し語が、拾った言い方に全部有るか）、最後の状態が合うか、を分けて数える。
+群: 題材を、その題材の照会の ID の一番小さい物の順に並べ、前半と後半に分ける（研究担当の E01〜03 / E04〜06）。
+直した事（学びの表で自分を読む確かめの後。評価の表では数えていない）: 照会対象の語の探し方を、名詞の一致から、文字の並びの位置に替えた（学びの 24 照会の内 1 つで、対象の語が名詞として見つからなかったため）。群の分け方を、題材の名前の順から、ID の順に替えた。
 乱数は使わない。手で置いた物: 節の頭にしない掛かり方、記号の品詞、区切りに使う記号（、。）、語ごとの重み（割合・等しい票）。
 """
 from __future__ import annotations
@@ -77,7 +79,28 @@ def clause_head(toks, t):
 
 
 def target_tokens(toks, target):
-    return [t for t in toks if t[2] in NOUNS and target and (t[5] in target or t[1] in target or target in t[5] or target in t[1])]
+    """照会対象の語。文の表の形を並べた中で、照会対象の文字列が最初に出る所に重なる語（記号は除く）。
+    見つからない時は、表の形か見出し語が照会対象と重なる名詞（前の形）。"""
+    if not target:
+        return []
+    surf, spans, k = "", [], 0
+    for t in toks:
+        spans.append((k, k + len(t[5])))
+        surf += t[5]
+        k += len(t[5])
+    at = surf.find(target)
+    if at >= 0:
+        hit = [t for t, (a, b) in zip(toks, spans) if a < at + len(target) and b > at and t[2] not in SKIP]
+        if hit:
+            return hit
+    return [t for t in toks if t[2] in NOUNS and (t[5] in target or t[1] in target or target in t[5] or target in t[1])]
+
+
+def span_root(toks, tt):
+    """照会対象の語の内、掛かる先がその外に有る物（無ければ最後の語）。"""
+    ids = {t[0] for t in tt}
+    out = [t for t in tt if t[3] not in ids]
+    return out[0] if out else tt[-1]
 
 
 def subtree(toks, root):
@@ -99,7 +122,8 @@ def extract(toks, target):
     tt = target_tokens(toks, target)
     if not tt:
         return dict(言い方=[], 述語=None, 対象が見つかった=False, 述語に着いた=False, 節の順=None)
-    head = clause_head(toks, tt[0])
+    root = span_root(toks, tt)
+    head = clause_head(toks, root) if not is_head(root) else clause_head(toks, {x[0]: x for x in toks}.get(root[3], root))
     if head is None:
         return dict(言い方=[], 述語=None, 対象が見つかった=True, 述語に着いた=False, 節の順=None)
     drop = set().union(*(subtree(toks, t) for t in tt))
@@ -166,7 +190,10 @@ def measure(train, evals):
     ex = [(feats(r["言い方の語"]), r["状態"]) for r in train]
     tab = Table(ex)
     null = Table([(f, y) for (f, _), y in zip(ex, golden_labels([y for _, y in ex]))])
-    topics = sorted({r["題材"] for r in evals})
+    first_id = {}
+    for r in evals:                                             # 題材の並び = その題材の照会の ID の、一番小さい物の順（研究担当の E01〜E06 の並びに合わせる）
+        first_id[r["題材"]] = min(first_id.get(r["題材"], r["ID"]), r["ID"])
+    topics = sorted(first_id, key=lambda d: (first_id[d], d))
     rows = []
     for r in evals:
         b = extract(r["文の語"], r["照会対象"])
