@@ -142,3 +142,26 @@ def test_alias_note_tool_builds_notes_and_checks_material():
     mem = D.memory([{"作業": "橋", "語の並びたち": [phrase("板", "運ぶ")]}, {"作業": "門", "語の並びたち": [phrase("錠", "運ぶ"), phrase("柵", "運ぶ")]}])
     c = A.material([say("渡し", "橋", "a", "A"), say("柵", "門", "b", "B")], mem, nt, names)
     assert c["対"] == 1 and all(v == 1 for k, v in c.items() if k != "対")
+
+
+def test_find_note_prefers_naming_over_work_mention():
+    mem = D.memory([{"作業": "橋", "語の並びたち": [phrase("板", "運ぶ")]}, {"作業": "門", "語の並びたち": [phrase("錠", "運ぶ"), phrase("柵", "運ぶ")]}])
+    name = [(1, "渡し", "NOUN", 3, "nsubj", "渡し"), (2, "は", "ADP", 1, "case", "は"), (3, "板", "NOUN", 0, "ROOT", "板")]                      # 名付けの文（治める述語が無い）
+    work = [(1, "渡し", "NOUN", 5, "obl", "渡し"), (2, "と", "ADP", 1, "case", "と"), (3, "錠", "NOUN", 5, "obj", "錠"), (4, "を", "ADP", 3, "case", "を"), (5, "運ぶ", "VERB", 0, "ROOT", "運ぶ")]   # 作業の文（教わった動作が治める）
+    chat = [(1, "天気", "NOUN", 2, "nsubj", "天気"), (2, "良い", "ADJ", 0, "ROOT", "良い")]
+
+    def mk2(i, ver, first, second, noun, gold):
+        us = [("鈴", first), ("鈴", second), ("佐", q(["橋", "は", "？"])), ("鈴", phrase(noun, "運ぶ"))]
+        return dict(conv(i, f"{ver} 版", us, ["橋", "門"], gold, "完了"), 対="1", 版=ver)
+    rows = [mk2("a1", "A", name, work, "渡し", "橋"), mk2("a2", "A", chat, work, "渡し", "橋"), mk2("b1", "B", name, work, "柵", "門")]
+    gold = {"a1": dict(条件="説明と言及", 本物=1, 言及=2), "a2": dict(条件="言及だけ", 本物=None, 言及=2), "b1": dict(条件="説明と言及", 本物=1, 言及=2)}
+    res, recs = D.measure_found(rows, mem, gold, {"1": {"板"}})
+    near, pick = (res["読み方ごと"][m] for m in D.FIND_MODES)
+    assert near["説明と言及"]["呼び名を再使用する版"]["単なる言及から対応を作った"] == 1 and near["説明と言及"]["呼び名を再使用する版"]["誤対象"] == 1
+    a = pick["説明と言及"]["呼び名を再使用する版"]
+    assert a["当たり"] == 1 and a["本物の説明を選んだ"] == 1 and a["本物の説明から意図どおりの物"] == 1 and a["単なる言及を選んだ"] == 0
+    b = pick["言及だけ"]["呼び名を再使用する版"]
+    assert b["選択なし"] == 1 and b["単なる言及から対応を作った"] == 0 and b["保留"] == 1 and near["言及だけ"]["呼び名を再使用する版"]["誤対象"] == 1
+    assert pick["説明と言及"]["同じ動作で別の物の版"] == {"当たり": 1, "誤対象": 0, "保留": 0, "置き換えが起きた": 0}
+    assert recs[D.FIND_MODES[1]]["a1"][2] == dict(拾った語=["渡し"], 該当発言=[1, 2], 選んだ発言=1, 選んだ物="板")
+    assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "板", "渡し", "錠", "柵"))

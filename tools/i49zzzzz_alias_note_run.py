@@ -6,6 +6,7 @@
   数える:    python tools/i49zzzzz_alias_note_run.py --notes <説明の表> --notes_conllu <上の conllu> --log <日誌の表 …> --log_conllu <日誌の conllu>
              --writers <会話の表 …> --cards <場面の表> --conllu <会話の conllu> --out <数.json>
 表: 説明 = 対 / 話者 / 呼び名 / 日誌の呼び名 / 交換先 / 別の物 / 出典の発言（任意で 型。集計を分けるだけ）。話者は会話の表の印と同じ字。日誌・会話・場面の表は run153 と同じ形（版は A = 呼び名を再使用、B = 同じ動作で別の物）。
+説明を会話から見付ける（#121、開発用）: 数える時の引数に --gold <正解の表> を足す。会話の中の同じ話者の前の発話から説明を探す読み方 2 つを数える。説明の表は採点（意図した対応先）にだけ使う。
 予測に使うのは、会話の最終発話とその話者・候補・日誌・条件ごとの説明の記録だけ。版・正解・「別の物」は採点と資料の確かめにだけ使う。出すのは数だけ。conllu と表は材料と同じ扱い。
 """
 from __future__ import annotations
@@ -108,6 +109,7 @@ def main():
     ap.add_argument("--cards")
     ap.add_argument("--conllu")
     ap.add_argument("--out")
+    ap.add_argument("--gold", help="説明を会話から見付ける開発用（#121）。表 = ID / 条件 / 本物の発言番号 / 言及の発言番号（番号は 1 始まり、無ければ空）。採点にだけ使う")
     ap.add_argument("--evidence", help="件ごとの候補語と選んだ語の表を書き出す先（tsv。語が入るので材料と同じ扱い。標準出力には出さない）")
     a = ap.parse_args()
     notes = read_tsv(a.notes)
@@ -129,6 +131,25 @@ def main():
     _, auto, m2 = DR.entries(logs, T.read_conllu(a.log_conllu))
     mem = D.memory(auto)
     nt, names, m3 = build(notes, T.read_conllu(a.notes_conllu))
+    if a.gold:                                                                     # 説明の発言を会話の中から見付ける（説明の表は、意図した対応先の採点にだけ使う）
+        num = lambda v: int(v) if (v or "").strip().isdigit() else None
+        gold = {r["ID"]: dict(条件=r["条件"].strip(), 本物=num(r["本物の発言番号"]), 言及=num(r["言及の発言番号"])) for r in read_tsv(a.gold)}
+        assert set(gold) == {r["ID"] for r in ev}, "会話の ID と、正解の表の ID が合わない"
+        got, recs = D.measure_found(ev, mem, gold, {k: sorted(v["日誌の呼び名"]) for k, v in names.items()})
+        res = dict(conllu_に無い文=missing + m2 + m3, 会話=len(ev), 日誌=len(logs), 条件ごとの会話={c: sum(g["条件"] == c for g in gold.values()) for c in sorted({g["条件"] for g in gold.values()})},
+                   発話の数=sorted({len(r["発話"]) for r in ev}), **got)
+        if a.evidence:
+            with open(a.evidence, "w", encoding="utf-8", newline="\n") as f:
+                f.write("読み方\tID\t対\t版\t条件\t正解\t選んだ作業\t点差\t拾った語\t該当発言\t選んだ発言\t本物の発言\t言及の発言\t選んだ物\n")
+                for name, rd in recs.items():
+                    for r in ev:
+                        t, d, info = rd[r["ID"]]
+                        g = gold[r["ID"]]
+                        f.write("\t".join(str(v) for v in (name, r["ID"], r["対"], r["版"], g["条件"], r["正解対象"], t, d, "・".join(info["拾った語"]), "・".join(map(str, info["該当発言"])), info["選んだ発言"], g["本物"], g["言及"], info["選んだ物"])) + "\n")
+        with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(res, f, ensure_ascii=False, indent=1)
+        print(json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+        return
     groups = {r["対"]: r["型"].strip() for r in notes if (r.get("型") or "").strip()}                  # 説明の型（任意の列。集計を分けるだけで、読みには使わない）
     got, recs = D.measure_alias(ev, mem, nt, groups or None)
     first = {}

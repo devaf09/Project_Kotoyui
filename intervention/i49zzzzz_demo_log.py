@@ -378,3 +378,101 @@ def measure_alias(evals, mem, notes, groups=None):
                 rows[r["ID"]][name] = lab[r["ID"]]
     out["行ごと"] = [dict(ID=r["ID"], 対=r["対"], 版=r["版"], 答え=rows[r["ID"]]) for r in evals]
     return out, recs
+
+
+# ---- 説明の発言を、会話の中から自分で見付ける（研究担当の指定 = 掲示板 #121。run158 の 8 組を使った開発） ----
+# 入力は、会話（発話と話者）・候補・日誌だけ。どれが説明かの番号や、場面の表の呼び名は渡さない。
+# 拾う語 = 最後の返事の物の内、どちらの候補の日誌にも無く、同じ話者の前の発話に出ている物。該当発言 = 同じ話者の前の発話で、拾う語が出ている物。
+# 基準「最近の該当発言」= 一番新しい該当発言を説明と見なす。
+# 見分け「教わった動作の文ではない発言」= 拾う語を治める述語（係り受けを上に辿って最初に当たる VERB・ADJ）が、日誌で教わった動作（全部の作業の日誌の動作）である発言は、
+#   「その物で作業をした話」と見て説明から外す。治める述語が無い、または教わった動作でない発言だけを説明の候補にする。語の一覧・しきい値は置かない。
+#   説明の候補が無い時、候補が複数で選ぶ物が食い違う時は、置き換えない（元の読み方）。
+# 該当発言の中で置き換え先を選ぶ所（係り受けが一意に最短）と、作業の採点は run158 のまま。
+FIND_MODES = ("最近の該当発言", "教わった動作の文ではない発言")
+
+
+def _governor(by, t):
+    """語 t を治める述語の見出し語（無ければ None）。"""
+    seen, i = set(), t[3]
+    while i in by and i not in seen:
+        if by[i][2] in PRED:
+            return by[i][1]
+        seen.add(i)
+        i = by[i][3]
+    return None
+
+
+def find_note(row, mem, mode):
+    """→ dict(拾った語, 該当発言=[番号…], 選んだ発言 か None, 選んだ物 か None)。番号は 1 始まり。"""
+    who, _, toks = row["発話"][-1]
+    rk = keys(toks)
+    ms = [mem.get(c) for c in row["候補"]]
+    known = lambda n: any(m is not None and m["物"].get(n, 0) > 0 for m in ms)
+    actions = {v for m in mem.values() for v in m["動作"]}
+    prev = [(k, u[2]) for k, u in enumerate(row["発話"][:-1], 1) if u[0] == who]
+    hit = {n for n in rk["物"] if not known(n) and any(n in keys(t)["物"] for _, t in prev)}
+    out = dict(拾った語=sorted(hit), 該当発言=[], 選んだ発言=None, 選んだ物=None)
+    cands = [(k, t) for k, t in prev if hit & keys(t)["物"]]
+    out["該当発言"] = [k for k, _ in cands]
+    if not cands:
+        return out
+    pick_of = lambda t: narrow(t, hit & keys(t)["物"], known, ALIAS_COLS[3])[1]
+    if mode == FIND_MODES[0]:
+        k, t = cands[-1]
+        out["選んだ発言"], out["選んだ物"] = k, pick_of(t)
+        return out
+    ok = []
+    for k, t in cands:
+        by = {x[0]: x for x in t}
+        if all(_governor(by, x) not in actions for x in t if x[2] in NOUNS and x[1] in hit):
+            p = pick_of(t)
+            if p is not None:
+                ok.append((k, p))
+    if ok and len({p for _, p in ok}) == 1:
+        out["選んだ発言"], out["選んだ物"] = ok[-1]
+    return out
+
+
+def read_found(row, mem, mode):
+    """→ (対象 / 保留, 点差, 記録)。"""
+    info = find_note(row, mem, mode)
+    rk = keys(row["発話"][-1][2])
+    if info["選んだ物"] is not None:
+        rk["物"] = (rk["物"] - set(info["拾った語"])) | {info["選んだ物"]}
+    a, b = row["候補"]
+    d = points(rk, mem, a, SUM) - points(rk, mem, b, SUM)
+    return (a if d > 0 else (b if d < 0 else R.UNDECIDABLE)), d, info
+
+
+def measure_found(evals, mem, gold, want):
+    """gold = {ID: dict(条件, 本物=発言番号 か None, 言及=発言番号 か None)}。want = {対: 意図した対応先（見出し語の集まり）}。→ (数, 件ごとの記録)。"""
+    out, recs = dict(読み方ごと={}, 行ごと=[]), {}
+    rows = {r["ID"]: {} for r in evals}
+    conds = sorted({g["条件"] for g in gold.values()})
+    c3 = lambda xs: {k: sum(x == k for x in xs) for k in ("当たり", "誤対象", "保留")}
+    for mode in FIND_MODES:
+        rd = {r["ID"]: read_found(r, mem, mode) for r in evals}
+        recs[mode] = rd
+        lab = {r["ID"]: label(rd[r["ID"]][0], r["正解対象"]) for r in evals}
+        o = {}
+        for c in conds:
+            sub = [r for r in evals if gold[r["ID"]]["条件"] == c]
+            A, B = [r for r in sub if r["版"] == "A"], [r for r in sub if r["版"] == "B"]
+            sel = lambda r: rd[r["ID"]][2]["選んだ発言"]
+            obj = lambda r: rd[r["ID"]][2]["選んだ物"]
+            right = lambda r: obj(r) is not None and [obj(r)] == sorted(want.get(r["対"], ()))
+            o[c] = {"呼び名を再使用する版": dict(c3([lab[r["ID"]] for r in A]),
+                                         語を拾えた=sum(bool(rd[r["ID"]][2]["拾った語"]) for r in A),
+                                         本物の説明を選んだ=sum(sel(r) is not None and sel(r) == gold[r["ID"]]["本物"] for r in A),
+                                         本物の説明から意図どおりの物=sum(sel(r) is not None and sel(r) == gold[r["ID"]]["本物"] and right(r) for r in A),
+                                         単なる言及を選んだ=sum(sel(r) is not None and sel(r) == gold[r["ID"]]["言及"] for r in A),
+                                         単なる言及から対応を作った=sum(sel(r) is not None and sel(r) == gold[r["ID"]]["言及"] and obj(r) is not None for r in A),
+                                         その他の発言を選んだ=sum(sel(r) is not None and sel(r) not in (gold[r["ID"]]["本物"], gold[r["ID"]]["言及"]) for r in A),
+                                         選択なし=sum(sel(r) is None for r in A),
+                                         意図と違う物に置き換えた=sum(obj(r) is not None and not right(r) for r in A)),
+                    "同じ動作で別の物の版": dict(c3([lab[r["ID"]] for r in B]), 置き換えが起きた=sum(obj(r) is not None for r in B))}
+        out["読み方ごと"][mode] = o
+        for r in evals:
+            rows[r["ID"]][mode] = lab[r["ID"]]
+    out["行ごと"] = [dict(ID=r["ID"], 対=r["対"], 版=r["版"], 条件=gold[r["ID"]]["条件"], 答え=rows[r["ID"]]) for r in evals]
+    return out, recs
