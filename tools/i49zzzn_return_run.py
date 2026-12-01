@@ -1,6 +1,6 @@
 """I49zzzn 段 2: 人が話した話し合いで、戻った話題を、場面を単位にして見分ける。読み方は `intervention/i49zzzn_return.py` の頭に書いた。
 
-python tools/i49zzzn_return_run.py --dir <対話の csv が並ぶフォルダ> --out <数.json> [--tag_col 3] [--text_col 6] [--picks 6]
+python tools/i49zzzn_return_run.py --dir <対話の csv が並ぶフォルダ> --out <数.json> [--tag_col 3] [--text_col 6] [--picks 6] [--kind]
 csv の読み方は run96（tools/i49zzzn_real_detour_run.py）と同じ。材料はリポジトリに入れない。出すのは数と、対話の番号・場面の番号だけ（発話の文も、話題の印も出さない）。
 """
 from __future__ import annotations
@@ -34,9 +34,11 @@ def main():
     ap.add_argument("--tag_col", type=int, default=3)
     ap.add_argument("--text_col", type=int, default=6)
     ap.add_argument("--picks", type=int, default=6)
+    ap.add_argument("--kind", action="store_true", help="段 3（run133）: 戻りか新しい話題か、場面の切れ目か途中か、を分けられる割合だけを出す")
     a = ap.parse_args()
     files = sorted(glob.glob(os.path.join(a.dir, "*.csv")))
-    res = dict(対話のファイル=len(files), **run([read_dialogue(f, a.tag_col, a.text_col) for f in files], a.picks))
+    D = [read_dialogue(f, a.tag_col, a.text_col) for f in files]
+    res = dict(対話のファイル=len(files), 戻りか新しいか=R.start_kind(D), 切れ目=R.boundary(D)) if a.kind else dict(対話のファイル=len(files), **run(D, a.picks))
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
     print(json.dumps(res, ensure_ascii=False))

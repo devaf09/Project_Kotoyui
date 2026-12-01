@@ -12,6 +12,11 @@ run96（94 節）は「次の発話を選ぶ」問いで、先を予測する事
   正解が 2 つ前に有る問いと、無い問い（遠くへ戻る）に分けた数
   確かめの世界: 手掛かりを、別の問い（黄金比の歩みでずらした先）の物と入れ替える。文と場面の結び付きが切れるので、残るのは候補の側の片寄り（長い場面が選ばれやすい等）だけ
   2 択: 正解（一番近い過去の同じ話題の場面）対 直前の場面 / 対 それ以外の過去の外れの場面（黄金比の歩みで 1 つ）
+段 3（run133。「今、話題が戻ったか・新しいか・続きか」を、印無しの数で決められるか。閾は置かず、分けられる割合で読む）:
+  start_kind(dialogues)   場面の初めごとに、手掛かりと過去の場面の一番大きい近さを取り、戻りの場面と新しい話題の場面を分けられる割合（半々 = .5）。
+                          後ろの場面ほど戻りが多く、候補も多いので、比べ役を 2 つ置く: 過去の場面の数だけで分ける / 手掛かりを別の問いの物に替える。
+                          境を 1 つ置いた時の誤り（一番良い境。上の限り）: 誤って戻りとした・戻り先を取り違えた / 誤って新しいとした。
+  boundary(dialogues)     発話の間ごとに、前の B 発話と後の B 発話の近さを取り、場面の切れ目と、場面の途中を分けられる割合（近さが低い方を切れ目と見る）。
 乱数は使わない。手で置いた物: 文字 2 つ組、B の並び、場面の表し方（数えの足し）、近さ = cos、複数の印の内の初めの印を使う事（run96 と同じ）。
 """
 from __future__ import annotations
@@ -129,4 +134,67 @@ def measure(qs, detail=False):
             recs.append((name, hit, ranks))
     if detail:
         return out, recs
+    return out
+
+
+def _auc(pos, neg):
+    """pos の値が neg の値を上回る割合（同点は半分）。並べ替えて数える。"""
+    if not len(pos) or not len(neg):
+        return None
+    neg = np.sort(np.asarray(neg, dtype=np.float64))
+    pos = np.asarray(pos, dtype=np.float64)
+    lo, hi = np.searchsorted(neg, pos, side="left"), np.searchsorted(neg, pos, side="right")
+    return round(float(np.mean((lo + 0.5 * (hi - lo)) / len(neg))), 4)
+
+
+def start_kind(dialogues):
+    G = [[K.grams(t) for _, t in dlg] for dlg in dialogues]
+    items = []
+    for d, dlg in enumerate(dialogues):
+        sc = scenes([t for t, _ in dlg])
+        w = idf_of([g for e, gs in enumerate(G) if e != d for g in gs])
+        rep = {READS[0]: [_sum(G[d], a, b) for _, a, b in sc], READS[1]: [_sum(G[d], a, b, w) for _, a, b in sc]}
+        for k in range(1, len(sc)):
+            _, a, b = sc[k]
+            good = [j for j in range(k) if sc[j][0] == sc[k][0]]
+            cue = {(r, B): _sum(G[d], a, b if B is None else min(a + B, b), None if r == READS[0] else w) for r in READS for B in BLOCKS}
+            items.append(dict(k=k, good=good, cue=cue, cand={r: rep[r][:k] for r in READS}))
+    n = len(items)
+    sh = golden_shift(n)
+    re = [bool(it["good"]) for it in items]
+    out = dict(場面の初め=n, 戻り=sum(re), 新しい話題=n - sum(re), 過去の場面の数だけで分ける=_auc([it["k"] for it, z in zip(items, re) if z], [it["k"] for it, z in zip(items, re) if not z]), 読み方ごと=[])
+    for r in READS:
+        for B in BLOCKS:
+            best, hit, null = [], [], []
+            for i, it in enumerate(items):
+                sims = [K.cos(it["cue"][(r, B)], c) for c in it["cand"][r]]
+                top = _top(sims)
+                best.append(sims[top])
+                hit.append(top in it["good"])
+                null.append(max(K.cos(items[sh[i]]["cue"][(r, B)], c) for c in it["cand"][r]))
+            cuts, cut = sorted(set(best)) + [float("inf")], None
+            for c in cuts:
+                merge = sum(1 for v, h in zip(best, hit) if v >= c and not h)
+                split = sum(1 for v, z in zip(best, re) if v < c and z)
+                if cut is None or merge + split < cut[0] + cut[1]:
+                    cut = (merge, split)
+            out["読み方ごと"].append({"読み方": f"{r}・手掛かり {'場面の全部' if B is None else str(B) + ' 発話'}", "戻りと新しい話題を分けられる割合": _auc([v for v, z in zip(best, re) if z], [v for v, z in zip(best, re) if not z]),
+                                  "確かめの世界": _auc([v for v, z in zip(null, re) if z], [v for v, z in zip(null, re) if not z]),
+                                  "一番良い境での誤り": {"誤って戻りとした・戻り先を取り違えた": cut[0], "誤って新しいとした": cut[1], "場面の初め": n}})
+    return out
+
+
+def boundary(dialogues, widths=(1, 3, 5)):
+    G = [[K.grams(t) for _, t in dlg] for dlg in dialogues]
+    out = []
+    for r in READS:
+        for B in widths:
+            cut, mid = [], []
+            for d, dlg in enumerate(dialogues):
+                tags = [t for t, _ in dlg]
+                w = None if r == READS[0] else idf_of([g for e, gs in enumerate(G) if e != d for g in gs])
+                for s in range(B, len(tags) - B + 1):
+                    v = -K.cos(_sum(G[d], s - B, s, w), _sum(G[d], s, s + B, w))
+                    (cut if tags[s] != tags[s - 1] else mid).append(v)
+            out.append({"読み方": f"{r}・前後 {B} 発話", "切れ目": len(cut), "場面の途中": len(mid), "切れ目と途中を分けられる割合": _auc(cut, mid)})
     return out

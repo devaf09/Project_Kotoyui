@@ -41,3 +41,14 @@ def test_idf_ignores_own_dialogue_and_runner_hides_text():
     assert w["旅館"] < w["?"] and "予算" not in w
     out = T.run([D1, D2], picks=2)
     assert len(out["例"]) == 2 and "旅館" not in json.dumps(out, ensure_ascii=False) and out["例"][0]["候補の数"] >= 3
+
+
+def test_start_kind_and_boundary_separate_on_toy_dialogues():
+    k = R.start_kind([D1, D2])
+    assert k["場面の初め"] == 8 and k["戻り"] == 4 and k["新しい話題"] == 4 and len(k["読み方ごと"]) == 6
+    r = k["読み方ごと"][0]
+    assert r["戻りと新しい話題を分けられる割合"] == 1.0 and r["一番良い境での誤り"]["誤って新しいとした"] == 0 and r["一番良い境での誤り"]["誤って戻りとした・戻り先を取り違えた"] == 0
+    assert r["確かめの世界"] < 1.0
+    b = R.boundary([D1, D2], widths=(1,))
+    assert b[0]["切れ目"] == 8 and b[0]["場面の途中"] == 14 and b[0]["切れ目と途中を分けられる割合"] > 0.7
+    assert R._auc([2, 2], [1, 2]) == 0.75 and R._auc([], [1]) is None
