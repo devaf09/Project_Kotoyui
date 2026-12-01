@@ -17,6 +17,11 @@ run96（94 節）は「次の発話を選ぶ」問いで、先を予測する事
                           後ろの場面ほど戻りが多く、候補も多いので、比べ役を 2 つ置く: 過去の場面の数だけで分ける / 手掛かりを別の問いの物に替える。
                           境を 1 つ置いた時の誤り（一番良い境。上の限り）: 誤って戻りとした・戻り先を取り違えた / 誤って新しいとした。
   boundary(dialogues)     発話の間ごとに、前の B 発話と後の B 発話の近さを取り、場面の切れ目と、場面の途中を分けられる割合（近さが低い方を切れ目と見る）。
+段 4（run134。切れ目・新しい話題を、文字の重なり以外で拾えるか。辞書や決まりの書き足しは無い）:
+  cue_novelty(dialogues)   新しさの量: 後の B 発話の文字 2 つ組の内、その対話でそれまでに出ていない組の割合。切れ目と途中、新しい話題の場面と戻りの場面を、分けられる割合。
+                           対話の後ろほど新しい組は減るので、比べ役に「発話の位置だけで分ける」を置く。
+  cue_edges(dialogues)     発話の頭と終わりの文字 2 つ組だけを見る。他の対話で「切れ目の初めの発話」に出やすかった組かどうか（数えの比。話題の印を学びに使う。当てる対話は抜く）。
+  cue_speaker(dialogues, speakers)   話し手が直前の発話と替わったか、だけで、切れ目と途中を分けられる割合。
 乱数は使わない。手で置いた物: 文字 2 つ組、B の並び、場面の表し方（数えの足し）、近さ = cos、複数の印の内の初めの印を使う事（run96 と同じ）。
 """
 from __future__ import annotations
@@ -198,3 +203,72 @@ def boundary(dialogues, widths=(1, 3, 5)):
                     (cut if tags[s] != tags[s - 1] else mid).append(v)
             out.append({"読み方": f"{r}・前後 {B} 発話", "切れ目": len(cut), "場面の途中": len(mid), "切れ目と途中を分けられる割合": _auc(cut, mid)})
     return out
+
+
+def cue_novelty(dialogues, widths=(1, 3, 5)):
+    out = dict(切れ目=[], 新しい話題=[])
+    G = [[K.grams(t) for _, t in dlg] for dlg in dialogues]
+    for B in widths:
+        cut, mid, pc, pm, new, re, pn, pr = [], [], [], [], [], [], [], []
+        for d, dlg in enumerate(dialogues):
+            tags = [t for t, _ in dlg]
+            seen_g, seen_t = set(), set()
+            for s in range(len(tags)):
+                if s >= 1 and s + B <= len(tags):
+                    nxt = _sum(G[d], s, s + B)
+                    tot = sum(nxt.values())
+                    v = sum(c for x, c in nxt.items() if x not in seen_g) / tot if tot else 0.0
+                    pos = s / len(tags)
+                    if tags[s] != tags[s - 1]:
+                        cut.append(v), pc.append(-pos)
+                        (re if tags[s] in seen_t else new).append(v)
+                        (pr if tags[s] in seen_t else pn).append(-pos)
+                    else:
+                        mid.append(v), pm.append(-pos)
+                seen_g.update(G[d][s])
+                seen_t.add(tags[s])
+        out["切れ目"].append({"後の発話": B, "切れ目": len(cut), "途中": len(mid), "分けられる割合": _auc(cut, mid), "位置だけ（前ほど切れ目と見る）": _auc(pc, pm)})
+        out["新しい話題"].append({"後の発話": B, "新しい話題": len(new), "戻り": len(re), "分けられる割合": _auc(new, re), "位置だけ（前ほど新しいと見る）": _auc(pn, pr)})
+    return out
+
+
+def _edges(text):
+    t = "".join(text.split())
+    return ("頭:" + t[:2], "尾:" + t[-2:]) if t else ()
+
+
+def cue_edges(dialogues):
+    """→ 頭だけ / 終わりだけ / 両方 の、切れ目と途中を分けられる割合。点 = log((切れ目での数 + 1) ÷ (途中での数 + 1)) の足し（他の対話で数える）。"""
+    from collections import Counter as C
+    stats = []
+    for dlg in dialogues:
+        tags = [t for t, _ in dlg]
+        c, m = C(), C()
+        for s in range(1, len(tags)):
+            (c if tags[s] != tags[s - 1] else m).update(_edges(dlg[s][1]))
+        stats.append((c, m))
+    out = {}
+    for name, keep in (("頭の 2 文字", "頭"), ("終わりの 2 文字", "尾"), ("両方", "頭尾")):
+        cut, mid = [], []
+        for d, dlg in enumerate(dialogues):
+            c, m = C(), C()
+            for e, (c2, m2) in enumerate(stats):
+                if e != d:
+                    c.update(c2), m.update(m2)
+            nc, nm = sum(c.values()) + 1, sum(m.values()) + 1
+            tags = [t for t, _ in dlg]
+            for s in range(1, len(tags)):
+                v = sum(float(np.log(((c[x] + 1) / nc) / ((m[x] + 1) / nm))) for x in _edges(dlg[s][1]) if x[0] in keep)
+                (cut if tags[s] != tags[s - 1] else mid).append(v)
+        out[name] = dict(切れ目=len(cut), 途中=len(mid), 分けられる割合=_auc(cut, mid))
+    return out
+
+
+def cue_speaker(dialogues, speakers):
+    cut, mid = [], []
+    for dlg, sp in zip(dialogues, speakers):
+        tags = [t for t, _ in dlg]
+        for s in range(1, len(tags)):
+            (cut if tags[s] != tags[s - 1] else mid).append(1.0 if sp[s] != sp[s - 1] else 0.0)
+    f = lambda xs: round(sum(xs) / len(xs), 4) if xs else None
+    return dict(切れ目=len(cut), 途中=len(mid), 切れ目で話し手が替わる割合=f(cut), 途中で話し手が替わる割合=f(mid), 分けられる割合=_auc(cut, mid))

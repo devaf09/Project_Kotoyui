@@ -52,3 +52,14 @@ def test_start_kind_and_boundary_separate_on_toy_dialogues():
     b = R.boundary([D1, D2], widths=(1,))
     assert b[0]["切れ目"] == 8 and b[0]["場面の途中"] == 14 and b[0]["切れ目と途中を分けられる割合"] > 0.7
     assert R._auc([2, 2], [1, 2]) == 0.75 and R._auc([], [1]) is None
+
+
+def test_other_cues_on_toy_dialogues():
+    nov = R.cue_novelty([D1, D2], widths=(1,))
+    assert nov["切れ目"][0]["切れ目"] == 8 and nov["切れ目"][0]["途中"] == 14 and nov["新しい話題"][0]["新しい話題"] == 4 and nov["新しい話題"][0]["戻り"] == 4
+    assert nov["新しい話題"][0]["分けられる割合"] > 0.9                     # 初めての話題の発話は、出ていない組が多い
+    ed = R.cue_edges([D1, D2])
+    assert set(ed) == {"頭の 2 文字", "終わりの 2 文字", "両方"} and ed["両方"]["切れ目"] == 8 and 0 <= ed["頭の 2 文字"]["分けられる割合"] <= 1
+    sp = [["甲" if (i // 3) % 2 == 0 else "乙" for i in range(len(D1))], ["甲"] * len(D2)]
+    c = R.cue_speaker([D1, D2], sp)
+    assert c["切れ目"] == 8 and c["途中"] == 14 and c["切れ目で話し手が替わる割合"] == 0.5 and c["途中で話し手が替わる割合"] == 0.0 and c["分けられる割合"] == 0.75
