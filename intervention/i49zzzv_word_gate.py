@@ -176,6 +176,19 @@ def fuse(a, b):
     return -(rank_desc(a) + rank_desc(b)) / 2.0
 
 
+def fuse_abstain(a, b):
+    """順位の平均。ただし、点が 0 の行（その読み方に手掛かりが 1 つも無い行）では、その読み方を数えない（run141 で先に決めた決まり。問いと棚だけで決まる）。
+    両方に手掛かりの有る行 = 2 つの順位の平均。片方だけ = その順位。どちらも無い行 = 一番下（全部が同じ順位）。"""
+    a, b = np.asarray(a, dtype=np.float32), np.asarray(b, dtype=np.float32)
+    ra, rb = rank_desc(a), rank_desc(b)
+    ha, hb = a != 0, b != 0
+    out = np.full(len(a), float(len(a) + 1), dtype=np.float32)
+    out[ha & hb] = (ra[ha & hb] + rb[ha & hb]) / 2.0
+    out[ha & ~hb] = ra[ha & ~hb]
+    out[~ha & hb] = rb[~ha & hb]
+    return -out
+
+
 PAIR_CLASSES = ("句どうし（採点しない）", "同じ見出し語", "問いの語に項目が無い", "相方が棚の語に無い", "相方が上に来る", "相方が上に来ない")
 
 

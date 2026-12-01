@@ -564,6 +564,41 @@ def neutral_compare(state_train, neutral_sets, state_eval):
     return out
 
 
+def paraphrase_gain(state_train, add_train, evals):
+    """状態の有る文の言い換えを学びに足すと、別の言い換え（評価用。学びには入れない）が読める様に成るか（run142。研究担当の組み方 = 掲示板 #74）。
+    学びは 2 通り: 元の例だけ / 元の例 + 足す例。切り方も 2 通り: 全部の題材で学ぶ（既に知っている題材の言い換え）/ 評価の文の題材を学びから抜く。
+    → dict(行ごと=[評価の文ごとに 正解・文の長さ・切り方ごとの読みと、学びの文との一番大きい文字の重なり], まとめ={切り方: {当て方: {学び: 状態ごとの当たり と 動き}}})。文は出さない。"""
+    g_old, g_add, g_ev = ([K.grams(t) for _, t, _ in rows] for rows in (state_train, add_train, evals))
+    states = sorted({y for _, _, y in evals})
+    rows = [dict(題材の番号=None, 正解=y, 文の長さ=len(t), 読み={}, 一番大きい重なり={}) for _, t, y in evals]
+    topics = sorted({d for d, _, _ in evals})
+    summary = {}
+    for cut in ("全部の題材で学ぶ", "評価の文の題材を抜く"):
+        summary[cut] = {}
+        for i, (d, _, y) in enumerate(evals):
+            rows[i]["題材の番号"] = topics.index(d)
+            for name, use_add in (("元の例だけ", False), ("言い換えを足す", True)):
+                keep = lambda x: cut == "全部の題材で学ぶ" or x[0] != d
+                tg = [g for g, x in zip(g_old, state_train) if keep(x)] + ([g for g, x in zip(g_add, add_train) if keep(x)] if use_add else [])
+                ty = [x[2] for x in state_train if keep(x)] + ([x[2] for x in add_train if keep(x)] if use_add else [])
+                sims = [K.cos(g_ev[i], g) for g in tg]
+                j = max(range(len(sims)), key=lambda k: (sims[k], -k)) if sims else None
+                rows[i]["一番大きい重なり"][f"{cut}・{name}"] = dict(近さ=round(float(sims[j]), 3), その行の状態=ty[j], 同じ状態の行との一番大きい近さ=round(float(max([c for c, t in zip(sims, ty) if t == y], default=0.0)), 3)) if j is not None else None
+                for method in P.METHODS[1:]:
+                    got = P.guess_near(tg, ty, g_ev[i]) if method == P.METHODS[1] else P.guess_center(P.centers(tg, ty), g_ev[i])
+                    rows[i]["読み"][f"{cut}・{method}・{name}"] = got
+        for method in P.METHODS[1:]:
+            m = {}
+            for name in ("元の例だけ", "言い換えを足す"):
+                got = [r["読み"][f"{cut}・{method}・{name}"] for r in rows]
+                m[name] = dict(行=len(rows), 当たり=sum(g == r["正解"] for g, r in zip(got, rows)), 何も無いと読んだ=sum(g == NOTHING for g in got),
+                               状態ごとの当たり={st: f"{sum(g == st for g, r in zip(got, rows) if r['正解'] == st)} / {sum(r['正解'] == st for r in rows)}" for st in states})
+            b, a = ([r["読み"][f"{cut}・{method}・{n}"] for r in rows] for n in ("元の例だけ", "言い換えを足す"))
+            m["動き"] = {st: dict(読めなかったが読めた=sum(x != st and y == st for x, y, r in zip(b, a, rows) if r["正解"] == st), 読めていたが外れた=sum(x == st and y != st for x, y, r in zip(b, a, rows) if r["正解"] == st)) for st in states}
+            summary[cut][method] = m
+    return dict(行ごと=rows, まとめ=summary)
+
+
 def neutral_cost(state_train, neutral):
     """状態を変えない文を学びに足すと、元の例の読み取りがどう変わるか（題材を 1 つ抜く。元の例の行だけを採点）。
     → 当て方ごとに dict(足す前, 足した後)。それぞれ 行・当たり・「何も無い」と読み違えた行（状態の有る文を、何も無いと読んだ数）。"""

@@ -216,3 +216,22 @@ def test_neutral_compare_keeps_state_examples_common_and_splits_errors():
             s = c[m][k]["状態の有る文"]
             assert s["行"] == 6 == s["当たり"] + s["保ってしまった"] + s["取り違えた"] and None not in s["行ごと"]
             assert s["行ごと"][0::2] == ["完了"] * 3                                              # 学びに近い言い換えは、何を足しても読める
+
+
+def test_paraphrase_gain_counts_moves_per_state():
+    import json
+    import i49zzzr_cue_state as R2
+    ds = ("甲", "乙", "丙")
+    old = [(d, t, y) for d in ds for t, y in ((f"{d}の作業は全部終わったよ", "完了"), (f"{d}の作業は途中で止めたよ", "中断"))]
+    add = [(d, f"{d}の件はいったん棚上げにした", "中断") for d in ds]
+    ev = [(d, t, y) for d in ds for t, y in ((f"{d}の方はひとまず棚上げだね", "中断"), (f"{d}の作業はもう全部終わった", "完了"))]
+    r = R2.paraphrase_gain(old, add, ev)
+    assert len(r["行ごと"]) == 6 and all(set(x) == {"題材の番号", "正解", "文の長さ", "読み", "一番大きい重なり"} for x in r["行ごと"])
+    for cut in r["まとめ"]:
+        for m in r["まとめ"][cut].values():
+            assert m["元の例だけ"]["状態ごとの当たり"]["完了"] == "3 / 3" and m["言い換えを足す"]["状態ごとの当たり"]["完了"] == "3 / 3"
+            assert m["言い換えを足す"]["状態ごとの当たり"]["中断"] == "3 / 3" and m["動き"]["中断"]["読めていたが外れた"] == 0     # 「棚上げ」は、足した例にしか無い言い方
+            assert m["動き"]["中断"]["読めなかったが読めた"] == 3 - int(m["元の例だけ"]["状態ごとの当たり"]["中断"][0])
+    assert "棚上げ" not in json.dumps(r, ensure_ascii=False)
+    x = r["行ごと"][0]["一番大きい重なり"]
+    assert x["全部の題材で学ぶ・言い換えを足す"]["近さ"] > x["全部の題材で学ぶ・元の例だけ"]["近さ"] and x["全部の題材で学ぶ・言い換えを足す"]["その行の状態"] == "中断"
