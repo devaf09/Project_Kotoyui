@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 540 個。
+全部で 542 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -66,6 +66,7 @@
 | `i49zzzu_scene.py` | I49zzzu: 状況波（場面の波）を一緒に入れると、状態を保てるか。持ち主の案を、まず作り物で確かめる段。 |
 | `i49zzzv_word_gate.py` | I49zzzv: 意味の入口を、手元の語板の属性で小さく確かめる（語だけ。研究担当の組み方 = 掲示板 #52。未確定の試し）。 |
 | `i49zzzw_next.py` | I49zzzw: 人が話した話し合いで、「先を予測する」を、片寄りの無い二択で数える（研究担当の組み方 = 掲示板 #70 の Q24 (2)。未確定の試し。数えだけ）。 |
+| `i49zzzx_attr_cut.py` | I49zzzx: 人が話した話し合いの場面の切れ目を、語板の属性で、直前の窓と直後の窓を比べて拾えるか（研究担当の助言 = 掲示板 #70 の Q24 (3)。未確定の試し）。 |
 
 ### そのほか
 
@@ -239,6 +240,7 @@
 | `i49zzzu_scene_run.py` | I49zzzu: 状況波（場面の波）を一緒に入れる案を、作り物で確かめる道具（`intervention/i49zzzu_scene.py`）。本物の文は使わない。 |
 | `i49zzzv_word_gate_run.py` | I49zzzv: 意味の入口を語板の属性で確かめる道具（語だけ）。読み方は `intervention/i49zzzv_word_gate.py` の頭に書いた。 |
 | `i49zzzw_next_run.py` | I49zzzw: 人が話した話し合いで、「先を予測する」を、片寄りの無い二択の対で数える。読み方は `intervention/i49zzzw_next.py` の頭に書いた。 |
+| `i49zzzx_attr_cut_run.py` | I49zzzx: 人の話し合いの場面の切れ目を、語板の属性で直前と直後の窓を比べて拾えるか。読み方は `intervention/i49zzzx_attr_cut.py` の頭に書いた。 |
 
 ### そのほか
 
