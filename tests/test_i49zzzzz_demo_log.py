@@ -115,6 +115,12 @@ def test_alias_note_replaces_only_for_same_speaker_and_word():
     both = dict(notes[D.NOTE_TRUE]["1"], 発言=tell("板") + [(4, "錠", "NOUN", 3, "conj", "錠")])                 # 説明の発言に日誌の物が 2 種類: 自動は置き換えない
     t, _, used, info = D.read_alias(a, mem, both, D.ALIAS_COLS[1])
     assert t == R.UNDECIDABLE and used is False and info == dict(候補語=["板", "錠"], 選んだ語=[])
+    sep = dict(both, 発言=tell("板") + [(4, "錠", "NOUN", 5, "obj", "錠"), (5, "運ぶ", "VERB", 0, "ROOT", "運ぶ")])          # 日誌の物が別の文に在る: 文を絞れば 1 種類
+    assert [D.read_alias(a, mem, sep, c)[0] for c in D.ALIAS_COLS[1:]] == [R.UNDECIDABLE, "橋", "橋"]
+    far = dict(both, 発言=tell("板") + [(4, "錠", "NOUN", 5, "nmod", "錠"), (5, "箱", "NOUN", 3, "conj", "箱")])              # 同じ文に 2 種類: 係り受けが近い方だけを取る
+    assert [D.read_alias(a, mem, far, c)[0] for c in D.ALIAS_COLS[1:]] == [R.UNDECIDABLE, R.UNDECIDABLE, "橋"]
+    tie = dict(both, 発言=[(1, "渡し", "NOUN", 0, "ROOT", "渡し"), (2, "板", "NOUN", 1, "nmod", "板"), (3, "錠", "NOUN", 1, "nmod", "錠")])
+    assert D.read_alias(a, mem, tie, D.ALIAS_COLS[3])[2] is False                                               # 同点は置き換えない
     other = say("田中", "渡し", "運ぶ", "橋", "c", "A")                                             # 別の話者が同じ語を言っても、置き換えない
     assert all(D.read_alias(other, mem, notes[D.NOTE_TRUE]["1"], col)[2] is False for col in D.ALIAS_COLS)
     assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "板", "渡し", "錠", "柵"))

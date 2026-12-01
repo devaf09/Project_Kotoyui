@@ -249,7 +249,58 @@ def measure_attr(evals, mem, vocs):
 #        説明の発言に出る日誌の物（見出し語、重なりは除く）が 1 種類の時だけ置き換える。0 種類や複数の時は置き換えず、元の読み方を使う（研究担当の指定 = #116）。
 NOTE_NONE, NOTE_TRUE, NOTE_SWAP = "説明なし", "正しい説明", "交換した説明"
 NOTE_KINDS = (NOTE_NONE, NOTE_TRUE, NOTE_SWAP)
-ALIAS_COLS = ("上限（記録の対応）", "自動（説明の発言から）")
+ALIAS_COLS = ("上限（記録の対応）", "自動（説明の発言から）", "自動・呼び名の出る文だけ", "自動・係り受けが一意に最短")
+# 自動の 3 つの絞り方（研究担当の指定 = 掲示板 #118。run156 の 6 組では開発扱い）。どれも同じ語分割・同じ作業の採点。表記での救済や個別の語の特例は無い。
+#   説明の発言から      = 説明の全体に出る日誌の物が 1 種類の時だけ置き換える。
+#   呼び名の出る文だけ  = 呼び名（返事の物の内、日誌に無く説明に出ている物）が現れる文の中に出る日誌の物が 1 種類の時だけ。
+#   係り受けが一意に最短 = 同じ文の日誌の物の内、呼び名の語までの係り受けの道のりが一番短い物が 1 つに決まる時だけ。同点・道が無い・呼び名が見付からない時は置き換えない。
+# 文 = 係り受けの木（根まで辿って同じ根に着く語の集まり）。
+
+
+def _root(by, i):
+    seen = set()
+    while i in by and by[i][3] in by and by[i][3] != i and i not in seen:
+        seen.add(i)
+        i = by[i][3]
+    return i
+
+
+def _chain(by, i):
+    out = [i]
+    while by[out[-1]][3] in by and by[out[-1]][3] not in out:
+        out.append(by[out[-1]][3])
+    return out
+
+
+def _dist(by, i, j):
+    ci, cj = _chain(by, i), _chain(by, j)
+    common = [x for x in ci if x in cj]
+    return None if not common else ci.index(common[0]) + cj.index(common[0])
+
+
+def narrow(toks, hit, known, col):
+    """説明の発言の語の並びから、置き換え先の候補（見出し語、重なり無し）を絞る。→ (候補語, 選んだ語 か None)。"""
+    by = {t[0]: t for t in toks}
+    nouns = [t for t in toks if t[2] in NOUNS]
+    src = [t for t in nouns if t[1] in hit]
+    if col == ALIAS_COLS[1]:
+        cand = sorted({t[1] for t in nouns if known(t[1])})
+        return cand, (cand[0] if len(cand) == 1 else None)
+    roots = {_root(by, t[0]) for t in src}
+    same = [t for t in nouns if known(t[1]) and _root(by, t[0]) in roots]
+    cand = sorted({t[1] for t in same})
+    if col == ALIAS_COLS[2]:
+        return cand, (cand[0] if len(cand) == 1 else None)
+    best = {}
+    for t in same:
+        ds = [d for d in (_dist(by, t[0], x[0]) for x in src) if d is not None]
+        if ds:
+            best[t[1]] = min(min(ds), best.get(t[1], 10 ** 9))
+    if not best:
+        return cand, None
+    m = min(best.values())
+    top = [w for w, d in best.items() if d == m]
+    return cand, (top[0] if len(top) == 1 else None)
 SUM = "物と動作と組の和"
 
 
@@ -272,12 +323,12 @@ def alias_keys(row, mem, note, col):
     known = lambda n: any(m is not None and m["物"].get(n, 0) > 0 for m in ms)
     said = keys(note["発言"])["物"]
     hit = {n for n in rk["物"] if not known(n) and n in said}
-    cand = sorted(n for n in said if known(n))
+    cand, pick = narrow(note["発言"], hit, known, col) if hit else (sorted(n for n in said if known(n)), None)
     info["候補語"] = cand
-    if not hit or len(cand) != 1:
+    if pick is None:
         return rk, False, info
-    rk["物"] = (rk["物"] - hit) | set(cand)
-    info["選んだ語"] = cand
+    rk["物"] = (rk["物"] - hit) | {pick}
+    info["選んだ語"] = [pick]
     return rk, True, info
 
 
