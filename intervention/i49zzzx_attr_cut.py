@@ -121,6 +121,40 @@ def boundary(dialogues, speakers, reps, widths=WIDTHS):
     return out
 
 
+def cut_hits(tags, rows, widths=WIDTHS, slack=(0, 1)):
+    """1 本の並び（本の行など）で、近さが低い位置を「切れ目の数」だけ選び、人が付けた切れ目に当たった数を数える（研究担当の数え方 = 掲示板 #76: 厳密一致と、前後 1 行を許す場合を並べる。先頭の 0 は切れ目に数えない）。
+    tags = 行ごとの場面の印。rows = utter_reps の 1 対話ぶん。選ぶ数 = 測れる範囲に有る切れ目の数（正解の数を教えている。上限寄りの数え方）。
+    → [dict(読み方, 幅, 切れ目, 位置, 許す幅ごと={幅: dict(当たり, 等間隔に置いた時, でたらめの見込み)}, 分けられる割合)]。
+    当たりは、選んだ位置と切れ目を 1 対 1 で結べた数（近い順に結ぶ）。等間隔 = 同じ数を等間隔に置いた比べ役。"""
+    n, out = len(rows), []
+
+    def matched(picks, cuts, w):
+        left, hit = sorted(cuts), 0
+        for p in sorted(picks):
+            near_ = [c for c in left if abs(c - p) <= w]
+            if near_:
+                left.remove(min(near_, key=lambda c: (abs(c - p), c)))
+                hit += 1
+        return hit
+
+    for B in widths:
+        pos = list(range(B, n - B + 1))
+        cuts = [s for s in pos if tags[s] != tags[s - 1]]
+        k = len(cuts)
+        even = [pos[int((i + 0.5) * len(pos) / k)] for i in range(k)] if k else []
+        for r in READS:
+            c = np.array([near(window(rows, s - B, s), window(rows, s, s + B), r) for s in pos], dtype=np.float32)
+            picks = [pos[i] for i in np.argsort(c, kind="stable")[:k].tolist()]
+            cutset = set(cuts)
+            row = {"読み方": r, "幅": B, "切れ目": k, "位置": len(pos), "許す幅ごと": {},
+                   "分けられる割合": R._auc([-float(v) for s, v in zip(pos, c) if s in cutset], [-float(v) for s, v in zip(pos, c) if s not in cutset])}
+            for w in slack:
+                row["許す幅ごと"][str(w)] = {"当たり": matched(picks, cuts, w), "等間隔に置いた時": matched(even, cuts, w),
+                                          "でたらめの見込み": round(k * min(1.0, k * (2 * w + 1) / len(pos)), 2) if pos else None}
+            out.append(row)
+    return out
+
+
 def next_pairs(dialogues, speakers, reps, grid=((3, 3, 0), (3, 1, 0), (5, 3, 0))):
     """I49zzzw の二択の対に、同じ読み方を当てる。→ [dict(履歴の幅, 候補の幅, 先読みの距離, 種類ごと={種類: dict(対, 読み方={読み方: dict(問いごとの当たり, 対の両方当たり, 確かめの世界, 同点の問い)})})]。"""
     out = []

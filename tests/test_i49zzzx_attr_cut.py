@@ -57,3 +57,32 @@ def test_next_pairs_and_runner_hide_text():
     m = res["先を予測する二択"][0]["種類ごと"]["同じ話題の続き"]
     assert m["対"] >= 2 and m["読み方"]["属性"]["問いごとの当たり"] == 1.0 and m["読み方"]["属性"]["対の両方当たり"] == 1.0
     assert all(w not in json.dumps(res, ensure_ascii=False) for ws in TOPICS.values() for w in ws)
+
+
+def test_cut_hits_counts_exact_and_slack_and_null():
+    D, toks, SP = world()
+    reps, _ = X.utter_reps(D, toks, attr_of)
+    tags = [t for t, _ in D[0]]
+    by = {(r["読み方"], r["幅"]): r for r in X.cut_hits(tags, reps[0], widths=(1, 3))}
+    a = by[("属性", 1)]
+    assert a["切れ目"] == 5 and a["許す幅ごと"]["0"]["当たり"] == 5 and a["許す幅ごと"]["1"]["当たり"] == 5 and a["分けられる割合"] > 0.95
+    assert by[("見出し語", 1)]["分けられる割合"] == 0.5                                   # 全部の位置が同じ近さ = 何も言えない
+    assert a["許す幅ごと"]["0"]["等間隔に置いた時"] <= a["許す幅ごと"]["1"]["等間隔に置いた時"] <= 5
+    moved = tags[4:] + tags[-4:]                                                          # 印だけを半区間ずらした確かめの世界: 当たりは消える
+    null = {(r["読み方"], r["幅"]): r for r in X.cut_hits(moved, reps[0], widths=(1,))}
+    assert null[("属性", 1)]["切れ目"] == 5 and null[("属性", 1)]["許す幅ごと"]["1"]["当たり"] == 0
+
+def test_book_mode_reads_cuts_and_hides_text(tmp_path):
+    import json
+    import i49zzzx_attr_cut_run as RUN
+    D, toks, _ = world()
+    texts = [x for _, x in D[0]]
+    p = tmp_path / "cuts.tsv"
+    p.write_text("作品ID\t区間\t先頭の行\n" + "".join(f"b1\t{i}\t{8 * i}\n" for i in range(6)), encoding="utf-8")
+    starts, col = RUN.read_cuts(str(p), "b1")
+    assert starts == [0, 8, 16, 24, 32, 40] and col == "先頭の行"
+    res = RUN.run_book(texts, toks[0], starts, attr_of)
+    assert res["本文中の切れ目"] == 5 and res["区間の長さ"]["一番短い"] == 8
+    r = [x for x in res["切れ目を選ぶ"] if x["読み方"] == "属性" and x["幅"] == 1][0]
+    assert r["許す幅ごと"]["0"]["当たり"] == 5
+    assert all(w not in json.dumps(res, ensure_ascii=False) for ws in TOPICS.values() for w in ws)
