@@ -8,7 +8,10 @@ run125 で、問いと正解の行で文字が重ならない問いは、文字�
                              語ごとに 4 つに分ける: 項目が無い / 相方の候補が板に無い / 相方が k 位以内 / それより下。shift ≠ 0 なら、問い i の語で 問い i+shift の正解の行を見る（当てずっぽうの時の数）。
 語の持ち方: (見出し語, UPOS)。lines は {行の番号: 語の並び}、queries は [dict(id, row, toks)]。
 「相方」は人が付けた対ではない（問いの語と、正解の行の語の、どれかが近いかを見るだけ）。なので、ずらした時の数と必ず並べて読む。
-乱数は使わない。手で置いた物: 使う品詞（I49zzzl と同じ）、近さを cos にした事、k = 10。
+  LineAttr(lines, vocab)     段 2: 行の検索に入れる。scores(問いの語, how, weight) → 行ごとの点 = 問いの語ごとに「その行の語の内で一番近い物の近さ」を取り、平均する。
+                             how = "全部の語"（同じ見出し語が有れば 1）/ "違う語だけ"（同じ見出し語は見ない = 表記が違う語の属性だけ）。weight = "同じ重さ" / "珍しさ"（log(行の数 ÷ その見出し語を持つ行の数)。棚から数える）。
+  fuse(a, b)                 2 つの点を、順位の平均で合わせる（重みを手で置かないため。同点は悪い方）。高い方が上。
+乱数は使わない。手で置いた物: 使う品詞（I49zzzl と同じ）、近さを cos にした事、k = 10、行の点を「一番近い語の平均」にした事、合わせ方を順位の平均にした事。
 """
 from __future__ import annotations
 
@@ -115,3 +118,57 @@ def reach(queries, lines, vocab, shift=0, k=10, detail=False):
                 順位の真ん中=float(np.median(ranks)) if ranks else None, 問いの数=len(queries), 問いにだけ有る語を持つ問い=len(by_q),
                 相方が上に来る語を持つ問い=sum(any(r["cls"] == CLASSES[2] for r in v) for v in by_q.values()),
                 項目の有る語を持たない問い=sum(all(r["cls"] == CLASSES[0] for r in v) for v in by_q.values()))
+
+
+HOWS = ("全部の語", "違う語だけ")
+WEIGHTS = ("同じ重さ", "珍しさ")
+
+
+class LineAttr:
+    def __init__(self, lines, vocab):
+        self.vocab, self.keys = vocab, sorted(lines)
+        nv = len(vocab.words)
+        width = max(max((len(lines[k]) for k in self.keys), default=1), 1)
+        self.pad = np.full((len(self.keys), width), nv, dtype=np.int64)       # nv = 空き（点 -1）
+        self.lem = []
+        for r, k in enumerate(self.keys):
+            ws = list(dict.fromkeys((t[0], t[1]) for t in lines[k]))
+            self.lem.append({w[0] for w in ws})
+            ix = [vocab.ix[w] for w in ws if w in vocab.ix]
+            self.pad[r, :len(ix)] = ix
+        df = Counter(x for s in self.lem for x in s)
+        self.idf = {x: float(np.log(len(self.keys) / v)) for x, v in df.items()}
+        self.top = float(np.log(max(len(self.keys), 2)))                      # 棚に無い見出し語の珍しさ（行 1 つ分より上）
+        self.by_lem = {}
+        for w, i in vocab.ix.items():
+            self.by_lem.setdefault(w[0], []).append(i)
+
+    def scores(self, toks, how="全部の語", weight="同じ重さ"):
+        assert how in HOWS and weight in WEIGHTS
+        out, tot = np.zeros(len(self.keys), dtype=np.float32), 0.0
+        for w in dict.fromkeys((t[0], t[1]) for t in toks):
+            sc = self.vocab.near(w)
+            if sc is None and how == "違う語だけ":
+                continue
+            g = 1.0 if weight == "同じ重さ" else self.idf.get(w[0], self.top)
+            tot += g
+            if sc is None:
+                best = np.zeros(len(self.keys), dtype=np.float32)
+            else:
+                ext = np.append(sc, np.float32(-1.0))
+                ext[self.by_lem.get(w[0], [])] = -1.0                         # 同じ見出し語は、近さでは数えない
+                best = np.maximum(ext[self.pad].max(axis=1), 0.0)
+            if how == "全部の語":
+                best = np.where([w[0] in s for s in self.lem], 1.0, best)
+            out += g * best.astype(np.float32)
+        return out / tot if tot > 0 else out
+
+
+def rank_desc(sc):
+    """点 → 順位（1 が一番上。同点は悪い方）。"""
+    s = np.sort(np.asarray(sc))
+    return (len(s) - np.searchsorted(s, sc, side="left")).astype(np.float32)
+
+
+def fuse(a, b):
+    return -(rank_desc(a) + rank_desc(b)) / 2.0

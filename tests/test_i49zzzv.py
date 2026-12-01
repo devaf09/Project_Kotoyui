@@ -56,3 +56,30 @@ def test_runner_keeps_words_out_of_numbers():
     txt = json.dumps(out, ensure_ascii=False)
     assert "金入れ" not in txt and "財布" not in txt and len(ex) == 3 and out["語だけで引く"]["そのまま"]["分け"]["相方が上に来る"] == 2
     assert len(out["問いごと"]) == 3 and out["語だけで引く"]["属性を入れ替えた"]["分け"]["相方が上に来る"] == 0
+
+
+def test_line_scores_use_near_words_only_when_asked():
+    import numpy as np
+    attr = AB.AttrBase(board())
+    la = G.LineAttr(LINES, G.Vocab(LINES, attr))
+    q = QS[0]["toks"]                                     # 金入れ・歩く。正解は行 0（財布・歩く）
+    full, diff = la.scores(q, "全部の語"), la.scores(q, "違う語だけ")
+    assert int(full.argmax()) == 0 and full[0] > 0.95     # 歩く はそのまま 1、金入れ は 財布 に近い
+    assert int(diff.argmax()) in (0, 2) and diff[0] < full[0]      # 違う語だけ: 歩く は 走る（行 2）にも近い
+    assert la.scores([("何処か", "NOUN", False)], "違う語だけ").max() == 0 and la.scores([("見知らぬ", "ADJ", False)], "全部の語").argmax() == 2
+    rare = la.scores(q, "全部の語", "珍しさ")
+    assert int(rare.argmax()) == 0 and rare.shape == (15,)
+    sw = G.LineAttr(LINES, G.Vocab(LINES, attr, swap=True)).scores([("金入れ", "NOUN", False)], "違う語だけ")
+    assert int(sw.argmax()) != 0
+    assert G.rank_desc(np.asarray([0.5, 0.9, 0.5, 0.1])).tolist() == [3, 1, 3, 4] and int(np.argmax(G.fuse(np.asarray([1., 0, 0]), np.asarray([1., 0.5, 0])))) == 0
+
+
+def test_line_runner_outputs_ranks_without_words():
+    import json
+    rows = [("000001", 0, i, "".join(t[0] for t in LINES[i])) for i in range(15)]
+    table = [dict(問ID="S1", 作品ID="000001", 正解行="0", 問い="金入れを持って歩く"), dict(問ID="S2", 作品ID="000001", 正解行="1", 問い="列車で何処かへ"), dict(問ID="S3", 作品ID="000001", 正解行="5", 問い="見知らぬ")]
+    out = R.run_lines(rows, LINES, QS, table, AB.AttrBase(board()), picks=2)
+    by = {m["検索"]: m for m in out["検索"]}
+    assert len(out["検索"]) == 17 and by["属性・全部の語・同じ重さ"]["全体"]["一位"] >= 2 and by["文字 + 属性・全部の語・同じ重さ"]["全体"]["問い"] == 3
+    assert out["問いごと"][0]["順位"]["属性・全部の語・同じ重さ"] == 1 and out["問いごと"][0]["上位"]["属性・全部の語・同じ重さ"][0] == "000001:0"
+    assert "金入れ" not in json.dumps(out, ensure_ascii=False) and len(out["例"]) == 2

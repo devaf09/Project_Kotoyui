@@ -4,6 +4,7 @@
   語に切る:  python tools/i49zzzv_word_gate_run.py --lines <行の表.tsv> --q17 <問いの表.tsv> --parse <出す conllu>
              棚の行と問いの文を GiNZA（ja_ginza）で解析して conllu にする。sent_id は「行|作品ID|行の番号」「問|問ID」。
   数える:    python tools/i49zzzv_word_gate_run.py --lines <行の表.tsv> --q17 <問いの表.tsv> --conllu <上の conllu> --content <content_boards.json> --out <数.json> [--examples <例.json>] [--k 10] [--picks 6]
+  行で引く:  上の「数える」に --lines_run を足す。行の検索に入れた時の、正解の行の順位（文字 2 つ組の珍しさの数え / 属性 4 通り / 属性を入れ替えた比べ / 文字と属性を順位の平均で合わせた物）。
 出す数（--out）には、語そのものを入れない（数と問いの ID だけ）。黄金比の歩みで選んだ例（語が入る）は --examples の別のファイルに出す（リポジトリには入れない）。
 """
 from __future__ import annotations
@@ -66,6 +67,42 @@ def run(lines, queries, attr, k=10, picks=6):
     return out, ex
 
 
+def run_lines(rows, lines, queries, table, attr, picks=6):
+    """行の検索に入れる。→ 検索ごとの数、問いごとの順位と上位 3 行の番号（語は入れない）。"""
+    import numpy as np
+    import i49zzzt_books as B
+    from i49zzzt_q17_run import overlap, rank_of
+    idf = B.FlatIdf(rows)
+    la, sw = G.LineAttr(lines, G.Vocab(lines, attr)), G.LineAttr(lines, G.Vocab(lines, attr, swap=True))
+    text = {r["問ID"]: r["問い"] for r in table}
+    ov = [overlap(text[q["id"]], rows[q["row"]][3]) for q in queries]
+    med = float(np.median(ov))
+    methods = [("文字 2 つ組の数え（珍しさの重み）", lambda q: idf.scores([text[q["id"]]]))]
+    for how in G.HOWS:
+        for wt in G.WEIGHTS:
+            methods.append((f"属性・{how}・{wt}", (lambda how, wt: lambda q: la.scores(q["toks"], how, wt))(how, wt)))
+            methods.append((f"属性を入れ替えた・{how}・{wt}", (lambda how, wt: lambda q: sw.scores(q["toks"], how, wt))(how, wt)))
+            methods.append((f"文字 + 属性・{how}・{wt}", (lambda how, wt: lambda q: G.fuse(idf.scores([text[q["id"]]]), la.scores(q["toks"], how, wt)))(how, wt)))
+            methods.append((f"文字 + 属性を入れ替えた・{how}・{wt}", (lambda how, wt: lambda q: G.fuse(idf.scores([text[q["id"]]]), sw.scores(q["toks"], how, wt)))(how, wt)))
+
+    def summ(rs):
+        return dict(問い=len(rs), 一位=sum(r == 1 for r in rs), 十位以内=sum(r <= 10 for r in rs), 百位以内=sum(r <= 100 for r in rs),
+                    順位の逆数の平均=round(float(np.mean([1.0 / r for r in rs])), 4) if rs else None, 順位の真ん中=float(np.median(rs)) if rs else None)
+
+    out = dict(行の合計=len(rows), 問いの数=len(queries), 重なりの真ん中=round(med, 4), 検索=[], 問いごと=[dict(問ID=q["id"], 重なり=round(o, 3), 順位={}, 上位={}) for q, o in zip(queries, ov)])
+    for name, fn in methods:
+        ranks = []
+        for q, rec in zip(queries, out["問いごと"]):
+            sc = fn(q)
+            ranks.append(rank_of(sc, q["row"]))
+            rec["順位"][name] = ranks[-1]
+            if "入れ替えた" not in name:
+                rec["上位"][name] = [f"{rows[i][0]}:{rows[i][2]}" for i in np.argsort(-sc, kind="stable")[:3].tolist()]
+        out["検索"].append(dict(検索=name, 全体=summ(ranks), 重なりが少ない側=summ([r for r, o in zip(ranks, ov) if o <= med]), 重なりが多い側=summ([r for r, o in zip(ranks, ov) if o > med])))
+    out["例"] = [dict(問ID=out["問いごと"][i]["問ID"], 重なり=out["問いごと"][i]["重なり"], 順位=out["問いごと"][i]["順位"]) for i in golden(len(queries), picks)]
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lines", required=True)
@@ -75,6 +112,7 @@ def main():
     ap.add_argument("--content")
     ap.add_argument("--out")
     ap.add_argument("--examples")
+    ap.add_argument("--lines_run", action="store_true")
     ap.add_argument("--k", type=int, default=10)
     ap.add_argument("--picks", type=int, default=6)
     a = ap.parse_args()
@@ -83,7 +121,14 @@ def main():
         print(json.dumps(dict(解析した文=parse(rows, table, a.parse)), ensure_ascii=False))
         return
     lines, queries = load(rows, table, L.read_conllu(a.conllu))
-    out, ex = run(lines, queries, AB.AttrBase(json.load(open(a.content, encoding="utf-8"))), a.k, a.picks)
+    attr = AB.AttrBase(json.load(open(a.content, encoding="utf-8")))
+    if a.lines_run:
+        out = run_lines(rows, lines, queries, table, attr, a.picks)
+        with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(out, f, ensure_ascii=False, indent=1)
+        print(json.dumps(out["検索"], ensure_ascii=False))
+        return
+    out, ex = run(lines, queries, attr, a.k, a.picks)
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     if a.examples:
