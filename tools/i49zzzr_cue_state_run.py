@@ -37,12 +37,12 @@ def main():
     if a.neutral and a.neutral2:
         st, n1, n2, ev = [x for p in a.state_train for x in P.read_train(p)], P.read_train(a.neutral), P.read_train(a.neutral2), P.read_train(a.state_eval)
         tp = lambda rows: sorted({x[0] for x in rows})
-        res = dict(学びの表=[os.path.basename(p) for p in a.state_train], 組=dict(相づち・道具の文=os.path.basename(a.neutral), 雑談=os.path.basename(a.neutral2)),
-                   状態の有る言い換えの表=os.path.basename(a.state_eval), 元の例=len(st), 文の数=dict(相づち・道具の文=len(n1), 雑談=len(n2), 状態の有る言い換え=len(ev)),
+        res = dict(学びの表=[os.path.basename(p) for p in a.state_train], 組={"相づち・道具の文": os.path.basename(a.neutral), "雑談": os.path.basename(a.neutral2)},
+                   状態の有る言い換えの表=os.path.basename(a.state_eval), 元の例=len(st), 文の数={"相づち・道具の文": len(n1), "雑談": len(n2), "状態の有る言い換え": len(ev)},
                    題材が揃っているか=tp(n1) == tp(n2) == tp(ev) and set(tp(n1)) <= set(tp(st)), 題材の数=len(tp(n1)),
                    印が全部何も無いか=all(x[2] == R.NOTHING for x in n1 + n2), 状態の有る言い換えの正解=[x[2] for x in ev],
                    学びに無い印=sorted({x[2] for x in ev} - {x[2] for x in st}),
-                   文の長さ=dict(相づち・道具の文=[len(x[1]) for x in n1], 雑談=[len(x[1]) for x in n2], 状態の有る言い換え=[len(x[1]) for x in ev]),
+                   文の長さ={"相づち・道具の文": [len(x[1]) for x in n1], "雑談": [len(x[1]) for x in n2], "状態の有る言い換え": [len(x[1]) for x in ev]},
                    比べ=R.neutral_compare(st, {"相づち・道具の文": n1, "雑談": n2}, ev))
         json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         print(json.dumps(res, ensure_ascii=False))
