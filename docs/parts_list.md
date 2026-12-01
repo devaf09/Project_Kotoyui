@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 569 個。
+全部で 570 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -179,6 +179,7 @@
 | `fig_i49zzzy_state_order.py` | I49zzzy 段 2 の図: 状態を、語の順と掛かり方まで入れて読む（run145 = 開発用の 2 表、run146 = 新しい 18 文と 3 対）。 |
 | `fig_i49zzzy_state_words.py` | I49zzzy の図: 状態の言い換えを、文字ではなく語で読めるか（run144）。 |
 | `fig_i49zzzz_target_verb.py` | I49zzzz の図: 対象に掛かる述語と後ろの言い方から、状態を学ぶ（run147）。 |
+| `fig_i49zzzzz_alias_note.py` | I49zzzzz 段 6 の図: 本人が一度説明した呼び名を、後の返事の読みに使えるか（run156）。 |
 | `fig_i49zzzzz_attr_recover.py` | I49zzzzz 段 5 の図: 一致が消えた物を、語板の属性の近さから取り戻せるか（run155 の開発）。 |
 | `fig_i49zzzzz_demo_log.py` | I49zzzzz 段 5 の下調べの図: 実演日誌で教えた物・動作を、対の返事から読み出す（run152 の開発）。 |
 | `fig_i49zzzzz_open_question.py` | I49zzzzz 段 3 の図: 開いている問いの板を、初めての 30 会話に一度だけ当てる（run150）。 |
