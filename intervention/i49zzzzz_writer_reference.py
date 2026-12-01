@@ -51,6 +51,14 @@ def utterances(history):
     return out
 
 
+SEG = re.compile(r"[^。！？!?]*[。！？!?]+|[^。！？!?]+$")
+
+
+def segments(text):
+    """句点・疑問符・感嘆符で切った区間（終わりの記号を付けたまま）。"""
+    return [g.strip() for g in SEG.findall(text) if g.strip()]
+
+
 def last_name(text, cands):
     hits = {c: text.rfind(c) for c in cands if c in text}
     return max(hits, key=lambda c: (hits[c], len(c))) if hits else None

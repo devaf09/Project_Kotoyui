@@ -64,7 +64,8 @@ def check(rows, cards):
 def dump(rows, tab):
     """原因を見るための形だけの写し（開発用。文・語・名前は出さない）。発話ごとに:
     話 = 話し手の番号（出た順）、問 = 「？」「?」が有るか、名 = 出た候補（A/B、出た順）、手 = 学びの語と合った数、読 = その発話を Table で読んだ印（頭 1 字）、
-    呼 = 中身に他の話し手の印が出るか（その番号）、字 = 字数。"""
+    呼 = 中身に他の話し手の印が出るか（その番号）、字 = 字数、
+    節 = 句点・疑問符・感嘆符で切った区間ごとの、出た候補と、区間の終わりが「？」か（「A？」「。」「BA。」の形）。"""
     out = []
     for r in rows:
         who = []
@@ -75,7 +76,9 @@ def dump(rows, tab):
         for a, text, toks in r["発話"]:
             names = sorted(((text.find(c), "AB"[i]) for i, c in enumerate(r["候補"]) if c in text))
             st, n = tab.read(T.feats(toks))
-            us.append(dict(話=who.index(a), 問=("？" in text or "?" in text), 名="".join(x for _, x in names), 手=n, 読=st[0],
+            segs = [g for g in W.segments(text)]
+            節 = ["".join(x for _, x in sorted((g.find(c), "AB"[i]) for i, c in enumerate(r["候補"]) if c in g)) + ("？" if g[-1:] in "？?" else "。") for g in segs]
+            us.append(dict(話=who.index(a), 問=("？" in text or "?" in text), 名="".join(x for _, x in names), 節=節, 手=n, 読=st[0],
                            呼=[who.index(w) for w in who if w != a and len(w) > 1 and w in text], 字=len(text)))
         gold = "不" if r["正解対象"] == R.UNDECIDABLE else "AB"[r["候補"].index(r["正解対象"])]
         out.append(dict(ID=r["ID"], 群=r["群"], 対象=gold, 状態=r["正解状態"][0], 発話=us))
