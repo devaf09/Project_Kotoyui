@@ -246,6 +246,7 @@ def measure_attr(evals, mem, vocs):
 # 上限 = 記録の対応をそのまま使う。最後の一言の話者が記録の話者と同じで、呼び名の名詞が全部その一言に在る時だけ、物の鍵の呼び名を対応先に置き換える（足すのではない。二重に数えない）。
 # 自動 = 記録の対応は使わず、出典の発言だけを使う。最後の一言の物の内、どちらの候補の日誌にも一致が無く、同じ話者の説明の発言に出ている物を、
 #        その発言に一緒に出ている「どちらかの候補の日誌に在る物」に置き換える。語の対応表・しきい値は無い。
+#        説明の発言に出る日誌の物（見出し語、重なりは除く）が 1 種類の時だけ置き換える。0 種類や複数の時は置き換えず、元の読み方を使う（研究担当の指定 = #116）。
 NOTE_NONE, NOTE_TRUE, NOTE_SWAP = "説明なし", "正しい説明", "交換した説明"
 NOTE_KINDS = (NOTE_NONE, NOTE_TRUE, NOTE_SWAP)
 ALIAS_COLS = ("上限（記録の対応）", "自動（説明の発言から）")
@@ -253,39 +254,45 @@ SUM = "物と動作と組の和"
 
 
 def alias_keys(row, mem, note, col):
-    """→ (返事の鍵（置き換えた後）, 置き換えたか)。"""
+    """→ (返事の鍵（置き換えた後）, 置き換えたか, 記録=dict(候補語, 選んだ語)。語が入るので、記録は数える時にだけ使う)。"""
     who, _, toks = row["発話"][-1]
     rk = keys(toks)
+    info = dict(候補語=[], 選んだ語=[])
     if note is None or who != note["話者"]:
-        return rk, False
+        return rk, False, info
     if col == ALIAS_COLS[0]:
         al = set(note["呼び名"])
+        info["候補語"] = sorted(note["対応先"])
         if not al or not al <= rk["物"]:
-            return rk, False
+            return rk, False, info
         rk["物"] = (rk["物"] - al) | set(note["対応先"])
-        return rk, True
+        info["選んだ語"] = sorted(note["対応先"])
+        return rk, True, info
     ms = [mem.get(c) for c in row["候補"]]
     known = lambda n: any(m is not None and m["物"].get(n, 0) > 0 for m in ms)
     said = keys(note["発言"])["物"]
     hit = {n for n in rk["物"] if not known(n) and n in said}
-    if not hit:
-        return rk, False
-    rk["物"] = (rk["物"] - hit) | {n for n in said if known(n)}
-    return rk, True
+    cand = sorted(n for n in said if known(n))
+    info["候補語"] = cand
+    if not hit or len(cand) != 1:
+        return rk, False, info
+    rk["物"] = (rk["物"] - hit) | set(cand)
+    info["選んだ語"] = cand
+    return rk, True, info
 
 
 def read_alias(row, mem, note, col):
-    """→ (対象 / 保留, 点差, 置き換えたか)。"""
-    rk, used = alias_keys(row, mem, note, col)
+    """→ (対象 / 保留, 点差, 置き換えたか, 記録)。"""
+    rk, used, info = alias_keys(row, mem, note, col)
     a, b = row["候補"]
     d = points(rk, mem, a, SUM) - points(rk, mem, b, SUM)
-    return (a if d > 0 else (b if d < 0 else R.UNDECIDABLE)), d, used
+    return (a if d > 0 else (b if d < 0 else R.UNDECIDABLE)), d, used, info
 
 
 def measure_alias(evals, mem, notes):
     """evals = 対の行（版 A = 呼び名を再使用、版 B = 同じ動作で別の物）。notes = {条件: {対: 記録}}（説明なしは空）。→ 数だけ。"""
     out = dict(読み方ごと={}, 説明なしからの移り={}, 行ごと=[])
-    rows = {r["ID"]: {} for r in evals}
+    rows, recs = {r["ID"]: {} for r in evals}, {}
     names = {"A": "呼び名を再使用する版", "B": "同じ動作で別の物の版"}
     c3 = lambda xs: {k: sum(x == k for x in xs) for k in ("当たり", "誤対象", "保留")}
     for col in ALIAS_COLS:
@@ -299,6 +306,13 @@ def measure_alias(evals, mem, notes):
             o = {names[v]: c3([lab[r["ID"]] for r in evals if r["版"] == v]) for v in ("A", "B")}
             o["両方の版で正解した対"] = f"{sum(ok.get((k, 'A'), False) and ok.get((k, 'B'), False) for k in pairs)} / {len(pairs)}"
             o["置き換えが起きた会話"] = {names[v]: sum(rd[r["ID"]][2] for r in evals if r["版"] == v) for v in ("A", "B")}
+            if kind != NOTE_NONE:                                  # 置き換え先が、その条件の記録の対応先どおりか（再使用の版）
+                want = lambda r: sorted(notes[kind][r["対"]]["対応先"]) if r["対"] in notes.get(kind, {}) else None
+                o["置き換え先（再使用の版）"] = {"意図どおり": sum(rd[r["ID"]][2] and rd[r["ID"]][3]["選んだ語"] == want(r) for r in evals if r["版"] == "A"),
+                                       "別の物": sum(rd[r["ID"]][2] and rd[r["ID"]][3]["選んだ語"] != want(r) for r in evals if r["版"] == "A"),
+                                       "置き換えなし": sum(not rd[r["ID"]][2] for r in evals if r["版"] == "A")}
+                o["説明の発言に出た日誌の物の種類（再使用の版）"] = dict(sorted(Counter(len(rd[r["ID"]][3]["候補語"]) for r in evals if r["版"] == "A").items()))
+            recs[name] = {r["ID"]: rd[r["ID"]] for r in evals}
             out["読み方ごと"][name] = o
             if kind == NOTE_NONE:
                 base = lab
@@ -307,4 +321,4 @@ def measure_alias(evals, mem, notes):
             for r in evals:
                 rows[r["ID"]][name] = lab[r["ID"]]
     out["行ごと"] = [dict(ID=r["ID"], 対=r["対"], 版=r["版"], 答え=rows[r["ID"]]) for r in evals]
-    return out
+    return out, recs

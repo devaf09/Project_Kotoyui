@@ -108,6 +108,7 @@ def main():
     ap.add_argument("--cards")
     ap.add_argument("--conllu")
     ap.add_argument("--out")
+    ap.add_argument("--evidence", help="件ごとの候補語と選んだ語の表を書き出す先（tsv。語が入るので材料と同じ扱い。標準出力には出さない）")
     a = ap.parse_args()
     notes = read_tsv(a.notes)
     assert len({r["対"] for r in notes}) == len(notes), "説明の表の対が重なっている"
@@ -128,8 +129,21 @@ def main():
     _, auto, m2 = DR.entries(logs, T.read_conllu(a.log_conllu))
     mem = D.memory(auto)
     nt, names, m3 = build(notes, T.read_conllu(a.notes_conllu))
+    got, recs = D.measure_alias(ev, mem, nt)
+    first = {}
+    for r in ev:
+        first.setdefault(r["対"], r["候補"][0])                                  # 候補の並びの 1 番目が甲（版 A の正解）か
+    gold_a = {r["対"]: r["正解対象"] for r in ev if r["版"] == "A"}
     res = dict(conllu_に無い文=missing + m2 + m3, 会話=len(ev), 日誌=len(logs), 版ごとの会話={v: sum(r["版"] == v for r in ev) for v in sorted({r["版"] for r in ev})},
-               作業ごとの日誌の数=sorted({m["日誌"] for m in mem.values()}), 資料の確かめ=material(ev, mem, nt, names), **D.measure_alias(ev, mem, nt))
+               作業ごとの日誌の数=sorted({m["日誌"] for m in mem.values()}), 候補の並びの先頭が甲の対=sum(first[k] == gold_a.get(k) for k in first),
+               資料の確かめ=material(ev, mem, nt, names), **got)
+    if a.evidence:
+        with open(a.evidence, "w", encoding="utf-8", newline="\n") as f:
+            f.write("読み方\tID\t対\t版\t正解\t選んだ作業\t点差\t置き換えた\t候補語\t選んだ語\n")
+            for name, rd in recs.items():
+                for r in ev:
+                    t, d, used, info = rd[r["ID"]]
+                    f.write("\t".join(str(v) for v in (name, r["ID"], r["対"], r["版"], r["正解対象"], t, d, used, "・".join(info["候補語"]), "・".join(info["選んだ語"]))) + "\n")
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
     print(json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
