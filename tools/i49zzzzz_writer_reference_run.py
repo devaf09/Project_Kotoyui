@@ -1,0 +1,129 @@
+"""I49zzzzz 段 2（run149）: 別の書き手の会話で、対象の受け渡しを見る。読み方は `intervention/i49zzzzz_writer_reference.py` の頭に書いた。
+
+3 つの使い方:
+  形を見る:  python tools/i49zzzzz_writer_reference_run.py --writers <会話の表 …> --cards <場面の表> --check
+             群の数・ラベルの種類・発話の数だけを出す（採点しない）。
+  語に切る:  … --parse <出す conllu>   履歴を丸ごと（履|ID）と、発話ごとの中身（発|ID|k）を GiNZA で解析する。conllu は材料と同じ扱い。
+  数える:    … --train <run147 の学びの表> --train_gold <run147 の正解の対応の表> --train_conllu <run147 の conllu> --conllu <上の conllu> --out <数.json>
+表: 会話 = ID / 履歴 / 照会対象。場面 = カード / 場面 / 作業A / 作業B / 最終返答の対象 / 最終返答が伝える状態 / 最後に名が出る作業 / 間に入る発話。ID = カード。
+予測に使うのは、履歴と、候補（作業A・作業B の名前）と、状態を読む試験では照会対象だけ。場面のその他の列は採点と群分けにだけ使う。出すのは数だけ。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from collections import Counter
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intervention"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import i49zzzz_target_verb as T  # noqa: E402
+import i49zzzzz_task_reference as R  # noqa: E402
+import i49zzzzz_writer_reference as W  # noqa: E402
+from i49zzzz_target_verb_run import read_tsv  # noqa: E402
+
+
+def resolve(v, card):
+    """「A」「作業A」や名前そのものを、作業の名前に直す。どちらでもなければ None。"""
+    v = (v or "").strip()
+    a, b = card["作業A"], card["作業B"]
+    if v in (a, "A", "作業A", "Ａ"):
+        return a
+    if v in (b, "B", "作業B", "Ｂ"):
+        return b
+    return None
+
+
+def load(writers, cards):
+    cs = {c["カード"]: c for c in cards}
+    out = []
+    for path in writers:
+        for r in read_tsv(path):
+            c = cs[r["ID"]]
+            tgt, last = resolve(c["最終返答の対象"], c), resolve(c["最後に名が出る作業"], c)
+            mid = "割り込み" if "割り込み" in c["間に入る発話"] else ("相づち" if "相づち" in c["間に入る発話"] else c["間に入る発話"])
+            group = "不明" if tgt is None else f"{mid}・{'一致' if last == tgt else '不一致'}"
+            out.append(dict(ID=r["ID"], 履歴=r["履歴"], 照会対象=r["照会対象"], 候補=[c["作業A"], c["作業B"]], 群=group,
+                            正解対象=tgt if tgt else R.UNDECIDABLE, 正解状態=c["最終返答が伝える状態"] if tgt else R.UNDECIDABLE,
+                            発話=[(a, b, []) for a, b in W.utterances(r["履歴"])]))
+    assert len({r["ID"] for r in out}) == len(out), "会話の ID が重なっている"
+    return out
+
+
+def check(rows, cards):
+    return dict(会話=len(rows), 場面=len(cards), 群=dict(sorted(Counter(r["群"] for r in rows).items())),
+                正解状態=dict(sorted(Counter(r["正解状態"] for r in rows).items())), 発話の数=dict(sorted(Counter(len(r["発話"]) for r in rows).items())),
+                印の無い発話=sum(a == "" for r in rows for a, _, _ in r["発話"]), 話し手の数=dict(sorted(Counter(len({a for a, _, _ in r["発話"]}) for r in rows).items())),
+                最後の発話が尋ねる側=sum(r["発話"][-1][0] == r["発話"][0][0] for r in rows),
+                間に入る発話の値=dict(sorted(Counter(c["間に入る発話"] for c in cards).items())), 最終返答の対象の値の形=dict(sorted(Counter(
+                    "名前" if c["最終返答の対象"] in (c["作業A"], c["作業B"]) else ("印" if resolve(c["最終返答の対象"], c) else "他") for c in cards).items())))
+
+
+def parse(rows, path):
+    import spacy
+    nlp = spacy.load("ja_ginza")
+    ids, texts = [], []
+    for r in rows:
+        ids.append(f"履|{r['ID']}")
+        texts.append(r["履歴"])
+        for k, (_, b, _) in enumerate(r["発話"], 1):
+            ids.append(f"発|{r['ID']}|{k}")
+            texts.append(b)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        for s, doc in zip(ids, nlp.pipe(texts)):
+            f.write(f"# sent_id = {s}\n")
+            for i, t in enumerate(doc, 1):
+                head = 0 if t.head.i == t.i else t.head.i + 1
+                f.write("\t".join([str(i), t.text, t.lemma_, t.pos_, t.tag_, "_", str(head), t.dep_, "_", "_"]) + "\n")
+            f.write("\n")
+    return len(ids)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--writers", nargs="+", required=True)
+    ap.add_argument("--cards", required=True)
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--train")
+    ap.add_argument("--train_gold")
+    ap.add_argument("--train_conllu")
+    ap.add_argument("--parse")
+    ap.add_argument("--conllu")
+    ap.add_argument("--out")
+    a = ap.parse_args()
+    cards = read_tsv(a.cards)
+    ev = load(a.writers, cards)
+    if a.check:
+        print(json.dumps(check(ev, cards), ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+        return
+    if a.parse:
+        print(json.dumps({"語に切った文": parse(ev, a.parse)}, ensure_ascii=False))
+        return
+    tg = {g["ID"]: g for g in read_tsv(a.train_gold)}
+    tsents = T.read_conllu(a.train_conllu)
+    train, missing = [], 0
+    for r in read_tsv(a.train):
+        sid = f"表|{r['ID']}"
+        missing += sid not in tsents
+        train.append(dict(状態=tg[r["ID"]]["状態"], 言い方の語=tsents.get(sid, [])))
+    sents = T.read_conllu(a.conllu)
+    for r in ev:
+        missing += f"履|{r['ID']}" not in sents
+        r["履歴の語"] = sents.get(f"履|{r['ID']}", [])
+        us = []
+        for k, (who, text, _) in enumerate(r["発話"], 1):
+            sid = f"発|{r['ID']}|{k}"
+            missing += sid not in sents
+            us.append((who, text, sents.get(sid, [])))
+        r["発話"] = us
+    res = dict(conllu_に無い文=missing, 学びの表=os.path.basename(a.train), 会話の表=[os.path.basename(p) for p in a.writers], 場面の表=os.path.basename(a.cards),
+               群=dict(sorted(Counter(r["群"] for r in ev).items())), **W.measure(train, ev))
+    with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(res, f, ensure_ascii=False, indent=1)
+    slim = {k: v for k, v in res.items() if k != "行ごと"}
+    print(json.dumps(slim, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

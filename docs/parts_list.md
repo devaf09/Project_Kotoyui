@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 557 個。
+全部で 559 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -71,6 +71,7 @@
 | `i49zzzy_state_words.py` | I49zzzy: 状態（中断・完了・進行中 など）の言い換えを、文字ではなく語で読めるか（run142 の続き。未確定の試し）。 |
 | `i49zzzz_target_verb.py` | I49zzzz: 対象に掛かる述語と、その後ろの言い方から、状態を学ぶ（研究担当と持ち主の案 (b) = 掲示板 #81。未確定の試し）。 |
 | `i49zzzzz_task_reference.py` | I49zzzzz: 状態の読み方を run147 のまま固定し、対象の受け渡しだけを変えて読む（研究担当の案と表 = 掲示板 #83。未確定の試し）。 |
+| `i49zzzzz_writer_reference.py` | I49zzzzz 段 2: 別の書き手の会話で、相づち・割り込みを挟んでも対象を受け渡せるか（run149。研究担当の案と場面の指定 = 掲示板 #85。未確定の試し）。 |
 
 ### そのほか
 
@@ -256,6 +257,7 @@
 | `i49zzzy_state_words_run.py` | I49zzzy: 状態の言い換えを、語で読めるか。読み方は `intervention/i49zzzy_state_words.py` の頭に書いた。 |
 | `i49zzzz_target_verb_run.py` | I49zzzz: 対象に掛かる述語と後ろの言い方から、状態を学ぶ。読み方は `intervention/i49zzzz_target_verb.py` の頭に書いた。 |
 | `i49zzzzz_task_reference_run.py` | I49zzzzz: run147 の状態の読み方を固定し、対象の受け渡しだけを変えて読む。読み方は `intervention/i49zzzzz_task_reference.py` の頭に書いた。 |
+| `i49zzzzz_writer_reference_run.py` | I49zzzzz 段 2（run149）: 別の書き手の会話で、対象の受け渡しを見る。読み方は `intervention/i49zzzzz_writer_reference.py` の頭に書いた。 |
 
 ### そのほか
 
