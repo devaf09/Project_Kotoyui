@@ -52,3 +52,11 @@ def test_measure_counts_only():
     assert s["両方の版で正解した対"] == "0 / 2" and s["点差が動かなかった対"] == 2 and s["返事の鍵が日誌に有った会話"] == 1
     assert res["経験"]["上限"]["作業ごとの日誌の数"] == {1: 4}
     assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "板", "回す", "渡す", "薪"))   # 「鍵」は出力の見出しの語なので見ない
+
+
+def test_agree_holds_unless_noun_and_verb_both_support():
+    rows, mem = world()
+    assert D.read(rows[0], mem, D.AGREE)[0] == "橋"                                           # 物も動作も橋の日誌にだけ有る
+    half = mk("h", "1", "A", "橋", "門", "板", "片付ける", "橋")                              # 物は橋だけ、動作は両方の日誌に有る: 和は橋を選ぶが、揃わないので保留
+    assert D.read(half, mem, "物と動作と組の和")[0] == "橋" and D.read(half, mem, D.AGREE)[0] == R.UNDECIDABLE
+    assert D.read(rows[2], mem, D.AGREE)[0] == R.UNDECIDABLE
