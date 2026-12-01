@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 551 個。
+全部で 554 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -69,6 +69,7 @@
 | `i49zzzx_attr_cut.py` | I49zzzx: 人が話した話し合いの場面の切れ目を、語板の属性で、直前の窓と直後の窓を比べて拾えるか（研究担当の助言 = 掲示板 #70 の Q24 (3)。未確定の試し）。 |
 | `i49zzzy_state_order.py` | I49zzzy 段 2: 状態を、語の順と掛かり方まで入れて読む（研究担当の案 = 掲示板 #78。未確定の試し）。 |
 | `i49zzzy_state_words.py` | I49zzzy: 状態（中断・完了・進行中 など）の言い換えを、文字ではなく語で読めるか（run142 の続き。未確定の試し）。 |
+| `i49zzzz_target_verb.py` | I49zzzz: 対象に掛かる述語と、その後ろの言い方から、状態を学ぶ（研究担当と持ち主の案 (b) = 掲示板 #81。未確定の試し）。 |
 
 ### そのほか
 
@@ -173,6 +174,7 @@
 | `fig_i49zzzx_book_cuts.py` | I49zzzx の図: 1 冊の本の行で、人が付けた場面の切れ目を拾えるか（run143）。 |
 | `fig_i49zzzy_state_order.py` | I49zzzy 段 2 の図: 状態を、語の順と掛かり方まで入れて読む（run145 = 開発用の 2 表、run146 = 新しい 18 文と 3 対）。 |
 | `fig_i49zzzy_state_words.py` | I49zzzy の図: 状態の言い換えを、文字ではなく語で読めるか（run144）。 |
+| `fig_i49zzzz_target_verb.py` | I49zzzz の図: 対象に掛かる述語と後ろの言い方から、状態を学ぶ（run147）。 |
 | `i49b_read_long.py` | I49b: 物差し 6 の小さな試し。長い文章（青空文庫）を器（I49a の Vessel）に 1 文ずつ読ませ、読み進むうちの変化を数える（数えだけ）。 |
 | `i49c_read_words.py` | I49c の読み手: 文章を 1 語ずつ渡す（持ち主の案「文章の渡しを単語ごとに」「ループが次の単語を自発的に読み込む」、未確定）。 |
 | `i49d_assoc.py` | I49d の下ごしらえ: 連想の口と、語ごとの印（持ち主の案「連想は指揮者の前で、属性の向きが近い物同士をもつ」「入れ物に過去形・現在進行形等の印をいれる」、未確定）。 |
@@ -250,6 +252,7 @@
 | `i49zzzw_next_run.py` | I49zzzw: 人が話した話し合いで、「先を予測する」を、片寄りの無い二択の対で数える。読み方は `intervention/i49zzzw_next.py` の頭に書いた。 |
 | `i49zzzx_attr_cut_run.py` | I49zzzx: 人の話し合いの場面の切れ目を、語板の属性で直前と直後の窓を比べて拾えるか。読み方は `intervention/i49zzzx_attr_cut.py` の頭に書いた。 |
 | `i49zzzy_state_words_run.py` | I49zzzy: 状態の言い換えを、語で読めるか。読み方は `intervention/i49zzzy_state_words.py` の頭に書いた。 |
+| `i49zzzz_target_verb_run.py` | I49zzzz: 対象に掛かる述語と後ろの言い方から、状態を学ぶ。読み方は `intervention/i49zzzz_target_verb.py` の頭に書いた。 |
 
 ### そのほか
 
