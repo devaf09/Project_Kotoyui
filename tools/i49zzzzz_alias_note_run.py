@@ -199,7 +199,9 @@ def main():
             return
         if a.wave:
             got, _ = D.measure_wave(ev, mem, meta, want, {k: sorted(v["呼び名"]) for k, v in names.items()})
-            res = dict(conllu_に無い文=missing + m2 + m3, 会話=len(ev), 日誌=len(logs), 場面=len(names), **got)
+            chk = {"名前から名詞が取れた場面": sum(all(v[c] for c in ("呼び名", "日誌の呼び名", "交換先")) for v in names.values()),
+                   "最後の一言に呼び名の名詞が在る会話": sum(bool(names[meta[r["ID"]]["場面"]]["呼び名"]) and names[meta[r["ID"]]["場面"]]["呼び名"] <= D.keys(r["発話"][-1][2])["物"] for r in ev)}
+            res = dict(conllu_に無い文=missing + m2 + m3, 会話=len(ev), 日誌=len(logs), 場面=len(names), 資料の確かめ=chk, **got)
             text = json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
             if a.out:
                 with open(a.out, "w", encoding="utf-8", newline="\n") as f:
