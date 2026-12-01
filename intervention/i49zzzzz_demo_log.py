@@ -422,12 +422,15 @@ def find_note(row, mem, mode):
         out["選んだ発言"], out["選んだ物"] = k, pick_of(t)
         return out
     ok = []
+    out["該当発言の様子"] = {}                                      # 番号 → (治める述語たち, 外したか, その発言から選べる物)。開発で原因を見る用（語が入る）
     for k, t in cands:
         by = {x[0]: x for x in t}
-        if all(_governor(by, x) not in actions for x in t if x[2] in NOUNS and x[1] in hit):
-            p = pick_of(t)
-            if p is not None:
-                ok.append((k, p))
+        govs = [_governor(by, x) for x in t if x[2] in NOUNS and x[1] in hit]
+        drop = any(g in actions for g in govs)
+        p = pick_of(t)
+        out["該当発言の様子"][k] = (govs, drop, p)
+        if not drop and p is not None:
+            ok.append((k, p))
     if ok and len({p for _, p in ok}) == 1:
         out["選んだ発言"], out["選んだ物"] = ok[-1]
     return out
@@ -471,6 +474,21 @@ def measure_found(evals, mem, gold, want):
                                          選択なし=sum(sel(r) is None for r in A),
                                          意図と違う物に置き換えた=sum(obj(r) is not None and not right(r) for r in A)),
                     "同じ動作で別の物の版": dict(c3([lab[r["ID"]] for r in B]), 置き換えが起きた=sum(obj(r) is not None for r in B))}
+            if mode == FIND_MODES[1]:                              # 本物の説明・単なる言及が、見分けでどう扱われたか（再使用の版）
+                def state(r, key):
+                    k = gold[r["ID"]][key]
+                    if k is None:
+                        return None
+                    v = rd[r["ID"]][2].get("該当発言の様子", {}).get(k)
+                    if v is None:
+                        return "該当発言に成らない（拾う語が出ていない）"
+                    govs, drop, p = v
+                    if drop:
+                        return "外した（教わった動作が治める）"
+                    kind = "治める述語が無い" if all(g is None for g in govs) else "治める述語は教わっていない動作"
+                    return f"通した（{kind}）・" + ("物を選べた" if p is not None else "物を選べない")
+                for key, name in (("本物", "本物の説明の扱い"), ("言及", "単なる言及の扱い")):
+                    o[c]["呼び名を再使用する版"][name] = dict(sorted(Counter(x for x in (state(r, key) for r in A) if x is not None).items()))
         out["読み方ごと"][mode] = o
         for r in evals:
             rows[r["ID"]][mode] = lab[r["ID"]]

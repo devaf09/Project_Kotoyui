@@ -163,5 +163,7 @@ def test_find_note_prefers_naming_over_work_mention():
     b = pick["言及だけ"]["呼び名を再使用する版"]
     assert b["選択なし"] == 1 and b["単なる言及から対応を作った"] == 0 and b["保留"] == 1 and near["言及だけ"]["呼び名を再使用する版"]["誤対象"] == 1
     assert pick["説明と言及"]["同じ動作で別の物の版"] == {"当たり": 1, "誤対象": 0, "保留": 0, "置き換えが起きた": 0}
-    assert recs[D.FIND_MODES[1]]["a1"][2] == dict(拾った語=["渡し"], 該当発言=[1, 2], 選んだ発言=1, 選んだ物="板")
+    info = recs[D.FIND_MODES[1]]["a1"][2]
+    assert {k: info[k] for k in ("拾った語", "該当発言", "選んだ発言", "選んだ物")} == dict(拾った語=["渡し"], 該当発言=[1, 2], 選んだ発言=1, 選んだ物="板")
+    assert a["本物の説明の扱い"] == {"通した（治める述語が無い）・物を選べた": 1} and a["単なる言及の扱い"] == {"外した（教わった動作が治める）": 1}
     assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "板", "渡し", "錠", "柵"))

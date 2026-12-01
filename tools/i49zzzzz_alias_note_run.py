@@ -140,12 +140,13 @@ def main():
                    発話の数=sorted({len(r["発話"]) for r in ev}), **got)
         if a.evidence:
             with open(a.evidence, "w", encoding="utf-8", newline="\n") as f:
-                f.write("読み方\tID\t対\t版\t条件\t正解\t選んだ作業\t点差\t拾った語\t該当発言\t選んだ発言\t本物の発言\t言及の発言\t選んだ物\n")
+                f.write("読み方\tID\t対\t版\t条件\t正解\t選んだ作業\t点差\t拾った語\t該当発言\t選んだ発言\t本物の発言\t言及の発言\t選んだ物\t該当発言の様子（番号:治める述語:外したか:選べる物）\n")
                 for name, rd in recs.items():
                     for r in ev:
                         t, d, info = rd[r["ID"]]
                         g = gold[r["ID"]]
-                        f.write("\t".join(str(v) for v in (name, r["ID"], r["対"], r["版"], g["条件"], r["正解対象"], t, d, "・".join(info["拾った語"]), "・".join(map(str, info["該当発言"])), info["選んだ発言"], g["本物"], g["言及"], info["選んだ物"])) + "\n")
+                        f.write("\t".join(str(v) for v in (name, r["ID"], r["対"], r["版"], g["条件"], r["正解対象"], t, d, "・".join(info["拾った語"]), "・".join(map(str, info["該当発言"])), info["選んだ発言"], g["本物"], g["言及"], info["選んだ物"],
+                                                             " ／ ".join(f"{k}:{'・'.join(str(x) for x in v[0])}:{v[1]}:{v[2]}" for k, v in info.get("該当発言の様子", {}).items()))) + "\n")
         with open(a.out, "w", encoding="utf-8", newline="\n") as f:
             json.dump(res, f, ensure_ascii=False, indent=1)
         print(json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
