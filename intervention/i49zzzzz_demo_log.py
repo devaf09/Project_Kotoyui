@@ -84,6 +84,25 @@ def read(row, mem, kind, relabel=None):
     return (a if d > 0 else (b if d < 0 else R.UNDECIDABLE)), d, (pa + pb) > 0
 
 
+def matched(row, mem, task):
+    """返事の鍵の内、その作業の日誌に有る物。→ dict(物=[…], 動作=[…], 組=[…])（語そのもの。数える時は長さだけを出す）。"""
+    rk = keys(row["発話"][-1][2])
+    m = mem.get(task)
+    return {p: sorted(x if isinstance(x, str) else "＋".join(x) for x in rk[p] if m is not None and m[p].get(x, 0) > 0) for p in ("物", "動作", "組")}
+
+
+def evidence(evals, mem, kind="物と動作と組の和"):
+    """根拠の語の表（語が入るので、材料と同じ扱い。リポジトリや外には出さない）。→ [dict(ID, 対, 版, 判定, 点差, 候補 1 と一致, 候補 2 と一致)]。"""
+    out = []
+    for r in evals:
+        t, d, _ = read(r, mem, kind)
+        a, b = r["候補"]
+        j = "保留" if t in R.HOLDS else ("当たり" if t == r["正解対象"] else "誤対象")
+        fmt = lambda c: " ".join(f"{p}:{'・'.join(v)}" for p, v in matched(r, mem, c).items() if v)
+        out.append({"ID": r["ID"], "対": r["対"], "版": r["版"], "判定": j, "選んだ作業": "" if t in R.HOLDS else t, "点差": d, "候補 1": a, "候補 1 と一致": fmt(a), "候補 2": b, "候補 2 と一致": fmt(b)})
+    return out
+
+
 def rotation(evals):
     """対照の作業札: 各作業 → 次の対の同じ位置の作業。"""
     order = []
@@ -133,4 +152,6 @@ def measure(evals, mems):
     bal = {name: {"作業": len(tasks), "日誌の有る作業": sum(t in mem for t in tasks), "作業ごとの日誌の数": dict(sorted(Counter(mem[t]["日誌"] for t in tasks if t in mem).items())),
                   "鍵の種類（物・動作・組）": [sum(len(mem[t][p]) for t in tasks if t in mem) for p in ("物", "動作", "組")]} for name, mem in mems.items()}
     return dict(読み方ごと={m: dict(ps[m], **extra[m]) for m in got}, 経験=bal, 会話=len(evals),
-                行ごと=[dict(ID=r["ID"], 対=r["対"], 版=r["版"], 答え=rows[r["ID"]]) for r in evals])
+                行ごと=[dict(ID=r["ID"], 対=r["対"], 版=r["版"], 答え=rows[r["ID"]],
+                           一致した鍵の数={name: {("正しい側" if c == r["正解対象"] else ("候補" if r["正解対象"] == R.UNDECIDABLE else "もう一方")) + ("" if r["正解対象"] != R.UNDECIDABLE else f" {i + 1}"):
+                                                  [len(v) for v in matched(r, mem, c).values()] for i, c in enumerate(r["候補"])} for name, mem in mems.items()}) for r in evals])

@@ -51,6 +51,9 @@ def test_measure_counts_only():
     s = res["読み方ごと"]["上限・組だけ・" + D.SWAP]
     assert s["両方の版で正解した対"] == "0 / 2" and s["点差が動かなかった対"] == 2 and s["返事の鍵が日誌に有った会話"] == 1
     assert res["経験"]["上限"]["作業ごとの日誌の数"] == {1: 4}
+    assert res["行ごと"][0]["一致した鍵の数"]["上限"] == {"正しい側": [1, 1, 1], "もう一方": [0, 0, 0]}
+    e = D.evidence(rows, mem)
+    assert e[0]["判定"] == "当たり" and "板" in e[0]["候補 1 と一致"] and e[0]["候補 2 と一致"] == "" and e[2]["判定"] == "保留"
     assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "板", "回す", "渡す", "薪"))   # 「鍵」は出力の見出しの語なので見ない
 
 

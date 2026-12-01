@@ -5,6 +5,7 @@
              日誌の本文（sent_id = 日|ID）と、書き添えた句（sent_id = 句|ID|k、k は 1 始まり）を GiNZA（ja_ginza）で解析する。conllu は材料と同じ扱い。
   数える:    python tools/i49zzzzz_demo_log_run.py --log <日誌の表 …> --log_conllu <上の conllu> --writers <会話の表 …> --cards <場面の表> --conllu <会話の conllu> --out <数.json>
 表: 日誌 = ID / 作業 / 本文 / 句（「；」区切りの短い句。「物を動作する」の形）。会話と場面の表は run151 と同じ形（対・版の列が有る物）。
+根拠の語の表: 数える時の引数に --evidence <出す tsv> を足す。主の読み方（日誌の本文・和）の判定・点差・候補ごとに一致した鍵を書き出す（語が入るので PC・掲示板の中だけ）。
 予測に使うのは、会話の最終発話と、候補（2 つの作業の名前）と、日誌だけ。版・正解は採点にだけ使う。出すのは数だけ。
 """
 from __future__ import annotations
@@ -69,6 +70,7 @@ def main():
     ap.add_argument("--cards")
     ap.add_argument("--conllu")
     ap.add_argument("--out")
+    ap.add_argument("--evidence", help="根拠の語の表を書き出す先（tsv。語が入るので材料と同じ扱い。標準出力には出さない）")
     a = ap.parse_args()
     logs = [r for p in a.log for r in read_tsv(p)]
     assert len({r["ID"] for r in logs}) == len(logs), "日誌の ID が重なっている"
@@ -90,6 +92,12 @@ def main():
     res = dict(conllu_に無い文=missing + m2, 会話の表=[os.path.basename(p) for p in a.writers], 日誌の表=[os.path.basename(p) for p in a.log], 日誌=len(logs),
                会話の候補に無い作業の日誌=sum(r["作業"] not in tasks for r in logs), 日誌の本文の字数={"最小": min(len(r["本文"]) for r in logs), "最大": max(len(r["本文"]) for r in logs)},
                **D.measure(ev, {"上限（書き添えた句）": D.memory(up), "自動（日誌の本文）": D.memory(auto)}))
+    if a.evidence:
+        ev_rows = D.evidence(ev, D.memory(auto))
+        with open(a.evidence, "w", encoding="utf-8", newline="\n") as f:
+            f.write("\t".join(ev_rows[0]) + "\n")
+            for x in ev_rows:
+                f.write("\t".join(str(v) for v in x.values()) + "\n")
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
     print(json.dumps({k: v for k, v in res.items() if k != "行ごと"}, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
