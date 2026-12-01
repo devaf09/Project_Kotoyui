@@ -63,3 +63,33 @@ def test_agree_holds_unless_noun_and_verb_both_support():
     half = mk("h", "1", "A", "橋", "門", "板", "片付ける", "橋")                              # 物は橋だけ、動作は両方の日誌に有る: 和は橋を選ぶが、揃わないので保留
     assert D.read(half, mem, "物と動作と組の和")[0] == "橋" and D.read(half, mem, D.AGREE)[0] == R.UNDECIDABLE
     assert D.read(rows[2], mem, D.AGREE)[0] == R.UNDECIDABLE
+
+
+class FakeAttr:
+    """語 → 向き。板と鍵は近く、苗と薪は別の向き。"""
+    V = {"板": [1, 0, 0], "木材": [0.9, 0.1, 0], "鍵": [0, 1, 0], "錠前": [0.1, 0.9, 0], "道具": [0.5, 0.5, 0.1], "苗": [0, 0, 1], "薪": [0.3, 0, 0.7]}
+
+    def of(self, w):
+        import numpy as np
+        v = self.V.get(w[0] if isinstance(w, tuple) else w)
+        return None if v is None else np.asarray(v, dtype=np.float32)
+
+
+def test_attr_points_recover_a_renamed_object():
+    import i49zzzv_word_gate as G
+    rows, mem = world()
+    lines = {t: [(w, D.POS_N) for w in sorted(mem[t]["物"])] for t in sorted(mem)}
+    voc = G.Vocab(lines, FakeAttr())
+    para = mk("x", "1", "A", "橋", "門", "木材", "運ぶ", "橋")                                # 板 → 木材。完全一致は無い
+    assert D.read(para, mem, "物と動作と組の和")[0] == R.UNDECIDABLE
+    t, d, recs = D.read_attr(para, mem, voc)
+    assert t == "橋" and d == 1 and recs[0]["近い語"][0] == "板" and recs[0]["加点先"] == "橋"
+    assert D.attr_points(rows[0], mem, voc) == (0, [])                                       # 完全一致が有る物は対象にしない
+    none = mk("y", "1", "A", "橋", "門", "雲", "運ぶ", "橋")                                  # 語板に無い語: 加点しない
+    assert D.read_attr(none, mem, voc)[0] == R.UNDECIDABLE and D.attr_points(none, mem, voc)[1][0]["板に有る"] is False
+    ev = [dict(para, ID="p1A"), dict(mk("p1B", "1", "B", "橋", "門", "錠前", "運ぶ", "門")), dict(mk("p1C", "1", "両方", "橋", "門", "雲", "運ぶ", None))]
+    res, _ = D.measure_attr(ev, mem, {D.ATTR: voc})
+    assert res["読み方ごと"]["基準（和）"]["片側に決まる会話"] == {"当たり": 0, "誤対象": 0, "保留": 2}
+    assert res["読み方ごと"][D.ATTR]["片側に決まる会話"] == {"当たり": 2, "誤対象": 0, "保留": 0} and res["読み方ごと"][D.ATTR]["両方の版で正解した対"] == "1 / 1"
+    assert res["基準からの移り"][D.ATTR]["片側に決まる会話"] == {"保留 → 当たり": 2} and res["物の内訳"][D.ATTR]["語板に無い"] == 1
+    assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "木材", "錠前", "薪"))

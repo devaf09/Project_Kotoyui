@@ -155,3 +155,86 @@ def measure(evals, mems):
                 行ごと=[dict(ID=r["ID"], 対=r["対"], 版=r["版"], 答え=rows[r["ID"]],
                            一致した鍵の数={name: {("正しい側" if c == r["正解対象"] else ("候補" if r["正解対象"] == R.UNDECIDABLE else "もう一方")) + ("" if r["正解対象"] != R.UNDECIDABLE else f" {i + 1}"):
                                                   [len(v) for v in matched(r, mem, c).values()] for i, c in enumerate(r["候補"])} for name, mem in mems.items()}) for r in evals])
+
+
+# ---- 一致が消えた物を、語板の属性の近さから取り戻す（研究担当の案 = 掲示板 #112。開発の試し） ----
+# 日誌・動作・組・和の重みは変えない。物の完全一致もそのまま。
+# 返事の物の内、どちらの候補の日誌にも完全一致しなかった物だけを対象にして、候補ごとに「その作業の日誌の物の内で一番近い語」と近さを 1 つずつ取る。
+# 換算（測る前に固定）: 近さが大きい方の候補に 1 点（日誌 1 つの一致と同じ重さ）。語板に無い語、候補の日誌の物が語板に 1 つも無い時、同点の時は、加点しない。
+# 正解の側や「消えた例」の印は使わない。対照 = 語と属性の向きの対応を、同じ語彙の中で入れ替える（乱数は使わず、決まった並べ替えを複数）。
+ATTR = "和＋物の属性"
+POS_N = "NOUN"
+
+
+def attr_points(row, mem, voc):
+    """→ (点差の加点（候補 1 − 候補 2）, 記録=[dict(語, 板に有る, 近い語=(候補 1, 候補 2), 近さ=(…), 加点先 か None)])。"""
+    rk = keys(row["発話"][-1][2])
+    a, b = row["候補"]
+    ma, mb = mem.get(a), mem.get(b)
+    add, recs = 0, []
+    if ma is None or mb is None:
+        return 0, recs
+    for n in sorted(rk["物"]):
+        if ma["物"].get(n, 0) > 0 or mb["物"].get(n, 0) > 0:
+            continue                                               # 完全一致が有る物は従来どおり
+        sims = voc.near((n, POS_N))
+        rec = dict(語=n, 板に有る=sims is not None, 近い語=(None, None), 近さ=(None, None), 加点先=None)
+        if sims is not None:
+            best = []
+            for m in (ma, mb):
+                idx = [(float(sims[voc.ix[(w, POS_N)]]), w) for w in sorted(m["物"]) if (w, POS_N) in voc.ix]
+                best.append(max(idx) if idx else None)
+            if all(x is not None for x in best):
+                rec["近い語"], rec["近さ"] = (best[0][1], best[1][1]), (round(best[0][0], 4), round(best[1][0], 4))
+                if abs(best[0][0] - best[1][0]) > 1e-6:
+                    rec["加点先"] = a if best[0][0] > best[1][0] else b
+                    add += 1 if rec["加点先"] == a else -1
+        recs.append(rec)
+    return add, recs
+
+
+def read_attr(row, mem, voc):
+    """和の点差に、属性の加点を足して選ぶ。→ (対象 / 保留, 点差, 記録)。"""
+    _, d, _ = read(row, mem, "物と動作と組の和")
+    add, recs = attr_points(row, mem, voc)
+    d += add
+    a, b = row["候補"]
+    return (a if d > 0 else (b if d < 0 else R.UNDECIDABLE)), d, recs
+
+
+def label(t, gold):
+    return "保留" if t in R.HOLDS else ("当たり" if t == gold else "誤対象")
+
+
+def measure_attr(evals, mem, vocs):
+    """vocs = {名前: 語板の語彙}（初めの 1 つが本物、残りは入れ替えの対照）。→ 数だけ。基準 = 今の和。"""
+    import i49zzzzz_outside_link as L
+    base = {r["ID"]: read(r, mem, "物と動作と組の和")[0] for r in evals}
+    got, recs = {"基準（和）": base}, {}
+    for name, voc in vocs.items():
+        rd = {r["ID"]: read_attr(r, mem, voc) for r in evals}
+        got[name] = {i: x[0] for i, x in rd.items()}
+        recs[name] = {i: x[2] for i, x in rd.items()}
+    clear = [r for r in evals if r["正解対象"] != R.UNDECIDABLE]
+    amb = [r for r in evals if r["正解対象"] == R.UNDECIDABLE]
+    out = dict(読み方ごと={}, 基準からの移り={}, 物の内訳={})
+    ps = L.pair_score(evals, got)
+    for m, tg in got.items():
+        c = Counter(label(tg[r["ID"]], r["正解対象"]) for r in clear)
+        out["読み方ごと"][m] = {"片側に決まる会話": {k: c.get(k, 0) for k in ("当たり", "誤対象", "保留")}, "両方の版で正解した対": ps[m]["両方の版で正解した対"],
+                             "どちらにも合う会話": {"保留": sum(tg[r["ID"]] in R.HOLDS for r in amb), "断定": sum(tg[r["ID"]] not in R.HOLDS for r in amb)}}
+        if m != "基準（和）":
+            mv = Counter(f"{label(base[r['ID']], r['正解対象'])} → {label(tg[r['ID']], r['正解対象'])}" for r in clear if base[r["ID"]] != tg[r["ID"]])
+            mv2 = Counter(("保留 → 断定" if base[r["ID"]] in R.HOLDS else "断定 → 保留" if tg[r["ID"]] in R.HOLDS else "断定の向きが替わった") for r in amb if base[r["ID"]] != tg[r["ID"]])
+            out["基準からの移り"][m] = {"片側に決まる会話": dict(sorted(mv.items())), "どちらにも合う会話": dict(sorted(mv2.items()))}
+            xs = [x for r in evals for x in recs[m][r["ID"]]]
+            out["物の内訳"][m] = {"完全一致の無い返事の物": len(xs), "語板に無い": sum(not x["板に有る"] for x in xs),
+                               "候補の日誌の物が語板に無くて比べられない": sum(x["板に有る"] and x["近さ"][0] is None for x in xs),
+                               "同点で加点せず": sum(x["近さ"][0] is not None and x["加点先"] is None for x in xs), "加点した": sum(x["加点先"] is not None for x in xs),
+                               "加点が正しい側（片側に決まる会話）": sum(x["加点先"] == r["正解対象"] for r in clear for x in recs[m][r["ID"]] if x["加点先"] is not None),
+                               "加点がもう一方（片側に決まる会話）": sum(x["加点先"] != r["正解対象"] for r in clear for x in recs[m][r["ID"]] if x["加点先"] is not None)}
+    first = next(iter(vocs))
+    out["行ごと"] = [dict(ID=r["ID"], 対=r["対"], 版=r["版"], 答え={m: label(got[m][r["ID"]], r["正解対象"]) for m in got},
+                      属性の加点=[("正しい側" if x["加点先"] == r["正解対象"] else "候補" if r["正解対象"] == R.UNDECIDABLE else "もう一方") if x["加点先"] is not None else ("加点なし" if x["板に有る"] else "語板に無い")
+                              for x in recs[first][r["ID"]]]) for r in evals]
+    return out, recs[first]
