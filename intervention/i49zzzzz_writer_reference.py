@@ -186,15 +186,12 @@ def board_miss(row, b):
 CONTENT = ("NOUN", "PROPN", "VERB", "ADJ", "ADV")
 
 
-def touch_scores(row):
-    """手触りの語（run151 の下調べ。run149・run150 の会話を開発用に使う）。最終発話の語と、候補ごとの語の重なり。→ {候補: (名前の点, 近くの点)}。
-    名前の点 = 候補の名前を作る語の見出し語が最終発話に出る数 + 候補の名前の 2 字の並びが最終発話の文字に出る数。
-    近くの点 = 最終発話より前で、その候補だけが出る区間の内容語（名詞・動詞・形容詞・副詞の見出し語。名前の語は除く）の内、
-               もう一方の候補の区間には出ず、最終発話に出る語の数。"""
+def clusters(row):
+    """最終発話より前の発話から、候補ごとの語の集まり。→ ({候補: dict(名前={(見出し語, 品詞)}, 近く={…})}, 最終発話の内容語の並び)。
+    名前 = 候補の名前を作る内容語。近く = その候補だけが出る区間の内容語（名前の語は除く）。2 つの候補が並ぶ区間の語は、どちらにも入れない。"""
     us, cands = row["発話"], row["候補"]
-    fin_text, fin_toks = us[-1][1], us[-1][2]
-    F = {t[1] for t in fin_toks if t[2] in CONTENT}
-    name_lem, near = {c: set() for c in cands}, {c: set() for c in cands}
+    fin = [(t[1], t[2]) for t in us[-1][2] if t[2] in CONTENT]
+    out = {c: dict(名前=set(), 近く=set()) for c in cands}
     for who, text, toks in us[:-1]:
         flat = "".join(text.split())
         spans, k = [], 0
@@ -211,18 +208,73 @@ def touch_scores(row):
             inside = [c for c in cands if c in g]
             for c in inside:
                 tt = T.target_tokens(seg, c)
-                name_lem[c] |= {t[1] for t in tt if t[2] in CONTENT}
+                out[c]["名前"] |= {(t[1], t[2]) for t in tt if t[2] in CONTENT}
                 if len(inside) == 1:
                     ids = {t[0] for t in tt}
-                    near[c] |= {t[1] for t in seg if t[2] in CONTENT and t[0] not in ids}
+                    out[c]["近く"] |= {(t[1], t[2]) for t in seg if t[2] in CONTENT and t[0] not in ids}
+    return out, fin
+
+
+def touch_scores(row):
+    """手触りの語（run149・run150 の会話を開発用に使う下調べ）。最終発話の語と、候補ごとの語の重なり。→ {候補: (名前の点, 近くの点)}。
+    名前の点 = 候補の名前を作る語の見出し語が最終発話に出る数 + 候補の名前の 2 字の並びが最終発話の文字に出る数。
+    近くの点 = 最終発話より前で、その候補だけが出る区間の内容語の内、もう一方の候補の区間には出ず、最終発話に出る語の数。"""
+    cl, fin = clusters(row)
+    cands, fin_text = row["候補"], row["発話"][-1][1]
+    F = {w for w, _ in fin}
+    name = {c: {w for w, _ in cl[c]["名前"]} for c in cands}
+    near = {c: {w for w, _ in cl[c]["近く"]} for c in cands}
     out = {}
     for c in cands:
         o = [x for x in cands if x != c]
         other_near = set().union(*(near[x] for x in o)) if o else set()
-        other_name = set().union(*(name_lem[x] for x in o)) if o else set()
+        other_name = set().union(*(name[x] for x in o)) if o else set()
         grams = {c[i:i + 2] for i in range(len(c) - 1)}
-        out[c] = (len(F & (name_lem[c] - other_name)) + sum(g in fin_text for g in grams), len(F & (near[c] - other_near - name_lem[c])))
+        out[c] = (len(F & (name[c] - other_name)) + sum(g in fin_text for g in grams), len(F & (near[c] - other_near - name[c])))
     return out
+
+
+def touch_kind(row):
+    """手触りの手掛かりが、片方だけ / 両方 / どちらにも無し（名前と近くの語を合わせた点で）。"""
+    sc = [a + b for a, b in touch_scores(row).values()]
+    n = sum(x > 0 for x in sc)
+    return "片方だけ" if n == 1 else ("両方" if n > 1 else "どちらにも無し")
+
+
+def attr_scores(row, voc):
+    """語板の属性の近さ（研究担当の案 (ii) = #96）。候補ごとに、最終発話の内容語それぞれについて「その候補の語（名前と近くの語）の内で一番近い物の近さ」を取り、平均する。
+    両方の候補の集まりに有る語は、どちらからも外す。最終発話の語の内、候補の名前の語と同じ物は外す。
+    → ({候補: 点 か None}, dict(最終発話の語, 板に有る最終発話の語, 候補の語, 板に有る候補の語))。voc = i49zzzv_word_gate.Vocab（swap=True なら入れ替えの対照）。"""
+    cl, fin = clusters(row)
+    cands = row["候補"]
+    words = {c: cl[c]["名前"] | cl[c]["近く"] for c in cands}
+    both = set.intersection(*words.values()) if len(cands) > 1 else set()
+    names = set().union(*(cl[c]["名前"] for c in cands))
+    fin = [w for w in dict.fromkeys(fin) if w not in names]
+    fin_in = [w for w in fin if w in voc.ix]
+    out, n_all, n_in = {}, 0, 0
+    for c in cands:
+        mine = [w for w in sorted(words[c] - both)]
+        have = [w for w in mine if w in voc.ix]
+        n_all += len(mine)
+        n_in += len(have)
+        if not fin_in or not have:
+            out[c] = None
+            continue
+        idx = [voc.ix[w] for w in have]
+        out[c] = float(sum(max(float(voc.near(w)[i]) for i in idx) for w in fin_in) / len(fin_in))
+    return out, dict(最終発話の語=len(fin), 板に有る最終発話の語=len(fin_in), 候補の語=n_all, 板に有る候補の語=n_in)
+
+
+def attr_pick(row, voc, pool=None):
+    """→ 対象 / 手掛かり無し / 同点。pool を渡すと、その候補の中だけで比べる。"""
+    sc, _ = attr_scores(row, voc)
+    sc = {c: v for c, v in sc.items() if v is not None and (pool is None or c in pool)}
+    if len(sc) < 2:
+        return T.NO_CLUE
+    top = max(sc.values())
+    best = [c for c in sc if abs(sc[c] - top) < 1e-9]
+    return best[0] if len(best) == 1 else T.TIE
 
 
 def touch_pick(row, use_near):
@@ -269,6 +321,71 @@ def pick_target(row, method):
                 return T.NO_CLUE, None
             return h, (None if h == R.UNDECIDABLE else k)
     return T.NO_CLUE, None
+
+
+ATTR_METHODS = ("属性の近さ", "属性の近さ・入れ替えの対照", "板で残った問いを属性で選ぶ", "同・入れ替えの対照", "手触りが無い時だけ属性")
+
+
+def attr_targets(r, voc, swp):
+    """語板を使う読み方の、対象（run151 の下調べ）。"""
+    b = board_run(r, **BOARDS[BOARD_HOLD])
+    pool = sorted({c for q_ in b["残り"] for c in q_["候補"]})
+
+    def after_board(v):
+        if b["対象"] != R.UNDECIDABLE or len(pool) < 2:
+            return b["対象"]
+        got = attr_pick(r, v, pool)
+        return got if got not in R.HOLDS else R.UNDECIDABLE
+    t = touch_pick(r, True)[0]
+    return {"属性の近さ": attr_pick(r, voc), "属性の近さ・入れ替えの対照": attr_pick(r, swp), "板で残った問いを属性で選ぶ": after_board(voc), "同・入れ替えの対照": after_board(swp),
+            "手触りが無い時だけ属性": t if t not in R.HOLDS else attr_pick(r, voc)}
+
+
+def measure_attr(evals, voc, swp):
+    """→ dict(読み方ごと={群: 当たり・誤対象・保留}, 対, 手触りの診断, 語板に有る割合, 主の板からの動き)。数だけ。"""
+    gs = []
+    for r in evals:
+        if r["群"] not in gs:
+            gs.append(r["群"])
+    gs.sort(key=lambda g: g == "不明")
+    got = {r["ID"]: attr_targets(r, voc, swp) for r in evals}
+    base = {r["ID"]: board_pick(r, **BOARDS[BOARD_HOLD])[0] for r in evals}
+    out = dict(読み方ごと={}, 手触りの診断={}, 主の板からの動き={})
+    solv = [r for r in evals if r["正解対象"] != R.UNDECIDABLE]
+    unk = [r for r in evals if r["正解対象"] == R.UNDECIDABLE]
+    for m in ATTR_METHODS:
+        e = {}
+        for g in gs:
+            rs = [r for r in evals if r["群"] == g]
+            xs = [got[r["ID"]][m] for r in rs]
+            e[g] = {"会話": len(rs), "当たり": sum(x == r["正解対象"] or (x in R.HOLDS and r["正解対象"] == R.UNDECIDABLE) for x, r in zip(xs, rs)),
+                    "誤対象": sum(x not in R.HOLDS and x != r["正解対象"] for x, r in zip(xs, rs)), "保留": sum(x in R.HOLDS for x in xs)}
+        e["対"] = {"解ける会話の当たり": f"{sum(got[r['ID']][m] == r['正解対象'] for r in solv)} / {len(solv)}",
+                   "解ける会話で誤って保留": f"{sum(got[r['ID']][m] in R.HOLDS for r in solv)} / {len(solv)}",
+                   "不明で保留できた": f"{sum(got[r['ID']][m] in R.HOLDS for r in unk)} / {len(unk)}"}
+        out["読み方ごと"][m] = e
+        if m in ("板で残った問いを属性で選ぶ", "同・入れ替えの対照"):
+            mv = Counter()
+            for r in evals:
+                b0, b1, g = base[r["ID"]], got[r["ID"]][m], r["正解対象"]
+                if b0 == b1:
+                    continue
+                kind = "不明" if g == R.UNDECIDABLE else ("過剰保留" if b0 in R.HOLDS else "誤対象")
+                mv[f"{kind} → {'当たり' if b1 == g else ('保留' if b1 in R.HOLDS else '誤対象')}"] += 1
+            out["主の板からの動き"][m] = dict(sorted(mv.items()))
+    for g in gs:
+        rs = [r for r in evals if r["群"] == g]
+        d = Counter(touch_kind(r) for r in rs)
+        one = [r for r in rs if touch_kind(r) == "片方だけ"]
+        d["片方だけの内、正解の側"] = sum(touch_pick(r, True)[0] == r["正解対象"] for r in one)
+        out["手触りの診断"][g] = dict(sorted(d.items()))
+    cov = Counter()
+    for r in evals:
+        for k, v in attr_scores(r, voc)[1].items():
+            cov[k] += v
+    out["語板に有る割合"] = dict(cov)
+    out["属性で比べられた会話"] = sum(all(v is not None for v in attr_scores(r, voc)[0].values()) for r in evals)
+    return out
 
 
 def measure(train, evals):

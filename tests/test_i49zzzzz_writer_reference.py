@@ -138,3 +138,32 @@ def test_touch_scores_and_mix():
     assert sc[x] == (0, 1) and sc[y] == (0, 0)                                                  # 「塗る」が、橋の問いの近くと最終発話に出る
     assert W.touch_pick(row, True)[0] == x and W.touch_pick(row, False)[0] == T.NO_CLUE
     assert W.pick_target(row, "板と手触り")[0] == x and W.pick_target(row, W.BOARD_HOLD)[0] == R.UNDECIDABLE
+
+
+class FakeAttr:
+    """作り物の語板: 語ごとに 3 次元の向き。"""
+    V = {"橋": (1, 0, 0), "塗る": (1, 0.1, 0), "刷毛": (0.9, 0, 0.1), "門": (0, 1, 0), "鍵": (0, 1, 0.1), "回す": (0.1, 0.9, 0)}
+
+    def of(self, w):
+        import numpy as np
+        v = self.V.get(w[0])
+        return None if v is None else np.asarray(v, dtype=np.float32)
+
+
+def test_attr_pick_and_measure():
+    import i49zzzv_word_gate as G
+    x, y = "橋", "門"
+
+    def mk(i, group, last, gold):
+        us = [("佐藤", q([x, "は", "？"])), ("田中", q([y, "は", "？"])), ("鈴木", [(1, last, "NOUN", 2, "obj", last), (2, "まだ", "ADV", 0, "ROOT", "まだ")])]
+        r = conv(i, group, us, [x, y], gold, "進行中")
+        return r
+    rows = [mk("a1", "新", "刷毛", x), mk("a2", "新", "鍵", y), mk("a3", "不明", "机", None)]
+    lines = {i: [(t[1], t[2]) for _, _, toks in r["発話"] for t in toks if t[2] in W.CONTENT] for i, r in enumerate(rows)}
+    voc, swp = G.Vocab(lines, FakeAttr()), G.Vocab(lines, FakeAttr(), swap=True)
+    assert W.attr_pick(rows[0], voc) == x and W.attr_pick(rows[1], voc) == y and W.attr_pick(rows[2], voc) == T.NO_CLUE
+    res = W.measure_attr(rows, voc, swp)
+    m = res["読み方ごと"]["板で残った問いを属性で選ぶ"]
+    assert m["新"]["当たり"] == 2 and m["不明"]["保留"] == 1 and res["主の板からの動き"]["板で残った問いを属性で選ぶ"] == {"過剰保留 → 当たり": 2}
+    assert res["手触りの診断"]["新"]["どちらにも無し"] == 2
+    assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "刷毛"))
