@@ -66,3 +66,11 @@ def test_runner_load_and_check(tmp_path):
     assert [r["群"] for r in rows] == ["割り込み・不一致", "不明"] and rows[1]["正解状態"] == R.UNDECIDABLE and rows[0]["正解対象"] == "橋"
     c = RUN.check(rows, cards)
     assert c["発話の数"] == {2: 1, 3: 1} and c["印の無い発話"] == 0
+
+
+def test_dump_has_no_text():
+    import i49zzzzz_writer_reference_run as RUN
+    tab = T.Table([(T.feats(t["言い方の語"]), t["状態"]) for t in train()])
+    d = RUN.dump(world(), tab)
+    assert d[1]["発話"][1]["名"] == "B" and d[1]["対象"] == "A" and d[3]["対象"] == "不"
+    assert all(w not in json.dumps(d, ensure_ascii=False) for w in ("橋", "門", "直す"))

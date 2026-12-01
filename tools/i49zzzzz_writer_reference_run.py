@@ -4,6 +4,7 @@
   形を見る:  python tools/i49zzzzz_writer_reference_run.py --writers <会話の表 …> --cards <場面の表> --check
              群の数・ラベルの種類・発話の数だけを出す（採点しない）。
   語に切る:  … --parse <出す conllu>   履歴を丸ごと（履|ID）と、発話ごとの中身（発|ID|k）を GiNZA で解析する。conllu は材料と同じ扱い。
+  形の写し:  数える時の引数に --dump を足す。発話ごとの形（話し手の番号・「？」の有無・出た候補・学びの語と合った数）だけを出す（開発用）。
   数える:    … --train <run147 の学びの表> --train_gold <run147 の正解の対応の表> --train_conllu <run147 の conllu> --conllu <上の conllu> --out <数.json>
 表: 会話 = ID / 履歴 / 照会対象。場面 = カード / 場面 / 作業A / 作業B / 最終返答の対象 / 最終返答が伝える状態 / 最後に名が出る作業 / 間に入る発話。ID = カード。
 予測に使うのは、履歴と、候補（作業A・作業B の名前）と、状態を読む試験では照会対象だけ。場面のその他の列は採点と群分けにだけ使う。出すのは数だけ。
@@ -60,6 +61,27 @@ def check(rows, cards):
                     "名前" if c["最終返答の対象"] in (c["作業A"], c["作業B"]) else ("印" if resolve(c["最終返答の対象"], c) else "他") for c in cards).items())))
 
 
+def dump(rows, tab):
+    """原因を見るための形だけの写し（開発用。文・語・名前は出さない）。発話ごとに:
+    話 = 話し手の番号（出た順）、問 = 「？」「?」が有るか、名 = 出た候補（A/B、出た順）、手 = 学びの語と合った数、読 = その発話を Table で読んだ印（頭 1 字）、
+    呼 = 中身に他の話し手の印が出るか（その番号）、字 = 字数。"""
+    out = []
+    for r in rows:
+        who = []
+        for a, _, _ in r["発話"]:
+            if a not in who:
+                who.append(a)
+        us = []
+        for a, text, toks in r["発話"]:
+            names = sorted(((text.find(c), "AB"[i]) for i, c in enumerate(r["候補"]) if c in text))
+            st, n = tab.read(T.feats(toks))
+            us.append(dict(話=who.index(a), 問=("？" in text or "?" in text), 名="".join(x for _, x in names), 手=n, 読=st[0],
+                           呼=[who.index(w) for w in who if w != a and len(w) > 1 and w in text], 字=len(text)))
+        gold = "不" if r["正解対象"] == R.UNDECIDABLE else "AB"[r["候補"].index(r["正解対象"])]
+        out.append(dict(ID=r["ID"], 群=r["群"], 対象=gold, 状態=r["正解状態"][0], 発話=us))
+    return out
+
+
 def parse(rows, path):
     import spacy
     nlp = spacy.load("ja_ginza")
@@ -91,6 +113,7 @@ def main():
     ap.add_argument("--parse")
     ap.add_argument("--conllu")
     ap.add_argument("--out")
+    ap.add_argument("--dump", action="store_true")
     a = ap.parse_args()
     cards = read_tsv(a.cards)
     ev = load(a.writers, cards)
@@ -117,6 +140,10 @@ def main():
             missing += sid not in sents
             us.append((who, text, sents.get(sid, [])))
         r["発話"] = us
+    if a.dump:
+        tab = T.Table([(T.feats(t["言い方の語"]), t["状態"]) for t in train])
+        print(json.dumps(dump(ev, tab), ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+        return
     res = dict(conllu_に無い文=missing, 学びの表=os.path.basename(a.train), 会話の表=[os.path.basename(p) for p in a.writers], 場面の表=os.path.basename(a.cards),
                群=dict(sorted(Counter(r["群"] for r in ev).items())), **W.measure(train, ev))
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
