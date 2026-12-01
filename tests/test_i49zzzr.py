@@ -184,3 +184,16 @@ def test_neutral_lines_keep_state_only_after_learning_them():
     for m in c:
         assert c[m]["足す前"]["行"] == 6 and c[m]["足した後"]["行"] == 6 and c[m]["足す前"]["何も無いと読み違えた"] == 0
         assert c[m]["足した後"]["当たり"] >= c[m]["足す前"]["当たり"] - 1
+
+
+def test_neutral_control_relabels_without_adding_lines():
+    import i49zzzr_cue_state as R2
+    old = [(d, t, y) for d in ("甲", "乙", "丙") for t, y in ((f"{d}の作業は全部終わったよ", "完了"), (f"{d}の作業は途中で止めたよ", "中断"),
+                                                              (f"{d}の所へ今から向かっている", "進行中"), (f"{d}の所にもう着いたよ", "到着"))]
+    neu = [(d, t, "何も無い") for d in ("甲", "乙", "丙") for t in ("うん、そうなんだね", f"この{d}の道具は使いやすいね")]
+    c = R2.neutral_control(old, neu)
+    assert c == R2.neutral_control(old, neu)                                             # 乱数を使わない
+    for m in c:
+        assert c[m]["行"] == 6 and c[m]["付け替えた数の平均"] == 4.0 and len(c[m]["行ごと"]) == 6
+    assert R2.neutral_control(old, neu[:2])["一番近い行"]["付け替えた数の平均"] == 0.0      # 他の題材に足す文が無ければ、付け替えない
+    assert R2.neutral_control(old, neu[:2])["一番近い行"]["残った"] == 0

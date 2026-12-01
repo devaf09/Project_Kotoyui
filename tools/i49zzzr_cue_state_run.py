@@ -35,7 +35,7 @@ def main():
         st, ne = [x for p in a.state_train for x in P.read_train(p)], P.read_train(a.neutral)
         res = dict(学びの表=[os.path.basename(p) for p in a.state_train], 状態を変えない文の表=os.path.basename(a.neutral), 元の例=len(st), 状態を変えない文=len(ne),
                    文の長さ=[len(t) for _, t, _ in ne], 題材の数=len({x[0] for x in ne}), 元の例の何も無い=sum(y == R.NOTHING for _, _, y in st),
-                   状態が残るか=R.neutral_keep(st, ne), 確かめの世界=R.neutral_keep(st, ne, mixed=True), 元の例への響き=R.neutral_cost(st, ne))
+                   状態が残るか=R.neutral_keep(st, ne), 確かめの世界=R.neutral_keep(st, ne, mixed=True), 比べ役_印だけ付け替える=R.neutral_control(st, ne), 元の例への響き=R.neutral_cost(st, ne))
         json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         print(json.dumps(res, ensure_ascii=False))
         return

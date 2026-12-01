@@ -492,6 +492,35 @@ def neutral_keep(state_train, neutral, mixed=False):
     return out
 
 
+def neutral_control(state_train, neutral):
+    """run131 の比べ役の作り直し（run135）。「状態を変えない文を足すと残る」のは、その文の言い方を学んだからか、「何も無い」の例が増えただけか。
+    足す文を、同じ数の、長さの近い、状態の有る別の文に替える: 学びの元の例（他の題材）の内、状態の有る行を、足すはずだった文と長さが一番近い順に 1 つずつ選び、印だけ「何も無い」に付け替える
+    （行は増やさない。同じ文が 2 つの印で並ぶのを避けるため）。「何も無い」の例の数は run131 の「足す」と同じに成るが、言い方は相づちではない。
+    → 当て方ごとに dict(行, 残った, 付け替えた数の平均, 行ごと)。乱数は使わない（長さが同じなら、表の先の行）。"""
+    out = {}
+    g_old = [K.grams(t) for _, t, _ in state_train]
+    g_new = [K.grams(t) for _, t, _ in neutral]
+    for method in P.METHODS[1:]:
+        read, moved = [], []
+        for i, (d, _, _) in enumerate(neutral):
+            idx = [j for j, x in enumerate(state_train) if x[0] != d]
+            ys = {j: state_train[j][2] for j in idx}
+            pool = [j for j in idx if ys[j] != NOTHING]
+            n = 0
+            for dd, t, _ in neutral:
+                if dd == d or not pool:
+                    continue
+                j = min(pool, key=lambda k: (abs(len(state_train[k][1]) - len(t)), k))
+                pool.remove(j)
+                ys[j] = NOTHING
+                n += 1
+            tg, ty = [g_old[j] for j in idx], [ys[j] for j in idx]
+            read.append(P.guess_near(tg, ty, g_new[i]) if method == P.METHODS[1] else P.guess_center(P.centers(tg, ty), g_new[i]))
+            moved.append(n)
+        out[method] = dict(行=len(read), 残った=sum(y == NOTHING for y in read), 付け替えた数の平均=round(sum(moved) / max(len(moved), 1), 2), 行ごと=read)
+    return out
+
+
 def neutral_cost(state_train, neutral):
     """状態を変えない文を学びに足すと、元の例の読み取りがどう変わるか（題材を 1 つ抜く。元の例の行だけを採点）。
     → 当て方ごとに dict(足す前, 足した後)。それぞれ 行・当たり・「何も無い」と読み違えた行（状態の有る文を、何も無いと読んだ数）。"""
