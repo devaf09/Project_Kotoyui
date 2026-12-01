@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 572 個。
+全部で 573 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -188,6 +188,7 @@
 | `fig_i49zzzzz_paraphrase.py` | I49zzzzz 段 5 の図: 最後の一言を別の書き手が言い直すと、日誌で教えた関係はまだ使えるか（run154）。 |
 | `fig_i49zzzzz_speakers.py` | I49zzzzz 段 6 の図: 同じ呼び名を 2 人が別々の意味で説明した時、話者を区別して使えるか（run162）。 |
 | `fig_i49zzzzz_task_reference.py` | I49zzzzz の図: 状態の読み方を固定し、対象の受け渡しだけを変えて読む（run148）。 |
+| `fig_i49zzzzz_wave_read.py` | I49zzzzz 段 7 の段 0 の図: 正しい経験を渡したまま、話者と呼び名を波で結んで読み出す（run163、run162 の 24 会話。開発）。 |
 | `fig_i49zzzzz_writer_reference.py` | I49zzzzz 段 2 の図: 別の書き手の会話で、対象の受け渡しを見る（run149）。 |
 | `i49b_read_long.py` | I49b: 物差し 6 の小さな試し。長い文章（青空文庫）を器（I49a の Vessel）に 1 文ずつ読ませ、読み進むうちの変化を数える（数えだけ）。 |
 | `i49c_read_words.py` | I49c の読み手: 文章を 1 語ずつ渡す（持ち主の案「文章の渡しを単語ごとに」「ループが次の単語を自発的に読み込む」、未確定）。 |
