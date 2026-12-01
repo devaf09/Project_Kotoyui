@@ -17,7 +17,7 @@ from matplotlib import font_manager  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 MEMS = (("自動（日誌の本文）", "日誌の本文から"), ("上限（書き添えた句）", "書き添えた句から"))
-KINDS = (("物と動作と組の和", "物＋動作＋組"), ("物だけ", "物だけ"), ("動作だけ", "動作だけ"), ("組だけ", "組だけ"))
+KINDS = (("物と動作と組の和", "和"), ("物だけ", "物"), ("動作だけ", "動作"), ("組だけ", "組"))
 SWAP = "作業札の入れ替え"
 
 
@@ -26,6 +26,8 @@ def main():
     ap.add_argument("--numbers", default=os.path.join(ROOT, "docs", "numbers", "i49zzzzz_demo_log.json"))
     ap.add_argument("--key", default="run152_開発（")
     ap.add_argument("--title", default="run152（開発）: run151 の 6 対に、作業ごと 4 つの短い日誌を経験として渡す。run151 では、どの読み方も 0 / 6 だった")
+    ap.add_argument("--pairs", type=int, default=6)
+    ap.add_argument("--agree", action="store_true", help="追加の比較（和を物と動作が揃って支える時だけ）も並べる")
     ap.add_argument("--out", default=os.path.join(ROOT, "docs", "images", "i49zzzzz_demo_log.png"))
     a = ap.parse_args()
     f = os.environ.get("KOTOYUI_FONT")
@@ -34,7 +36,10 @@ def main():
         plt.rcParams["font.family"] = font_manager.FontProperties(fname=f).get_name()
     plt.rcParams["axes.unicode_minus"] = False
     d = json.load(open(a.numbers, encoding="utf-8"))
-    d = next(v for k, v in d.items() if k.startswith(a.key))["読み方ごと"]
+    d = (d[a.key] if a.key in d else next(v for k, v in d.items() if k.startswith(a.key)))["読み方ごと"]
+    global KINDS
+    if a.agree:
+        KINDS = KINDS + (("和を物と動作が揃って支える時だけ", "和が\n揃った時"),)
     labs = [ks for _ in MEMS for _, ks in KINDS]
     names = [f"{m}・{k}" for m, _ in MEMS for k, _ in KINDS]
 
@@ -42,7 +47,7 @@ def main():
         return int(str(d[n][key]).split(" / ")[0])
     x = list(range(len(names)))
     fig, axes = plt.subplots(1, 2, figsize=(14.2, 5.0), sharey=True)
-    for ax, key, title in ((axes[0], "両方の版で正解した対", "両方の版で正解した対（6 対中）"), (axes[1], "どちらにも合う版で保留できた", "どちらにも合う版で保留できた（6 会話中）")):
+    for ax, key, title in ((axes[0], "両方の版で正解した対", f"両方の版で正解した対（{a.pairs} 対中）。和 = 物＋動作＋組"), (axes[1], "どちらにも合う版で保留できた", f"どちらにも合う版で保留できた（{a.pairs} 会話中）")):
         real = [num(n, key) for n in names]
         swap = [num(f"{n}・{SWAP}", key) for n in names]
         ax.bar([v - 0.2 for v in x], real, 0.38, color="#5b4a8a", label="日誌を正しい作業に結ぶ")
@@ -50,14 +55,14 @@ def main():
         for v, r, s in zip(x, real, swap):
             ax.text(v - 0.2, r + 0.1, str(r), ha="center", fontsize=9)
             ax.text(v + 0.2, s + 0.1, str(s), ha="center", fontsize=9)
-        ax.axhline(6, color="gray", lw=0.8, ls=":")
-        ax.axvline(3.5, color="#bbb", lw=0.8)
+        ax.axhline(a.pairs, color="gray", lw=0.8, ls=":")
+        ax.axvline(len(KINDS) - 0.5, color="#bbb", lw=0.8)
         ax.set_xticks(x)
         ax.set_xticklabels(labs, fontsize=8.5)
         for i, (_, ms) in enumerate(MEMS):
-            ax.text(1.5 + 4 * i, -1.05, f"経験 = {ms}", ha="center", fontsize=9.5)
-        ax.set_ylim(0, 7.6)
-        ax.set_yticks(range(0, 7, 2))
+            ax.text((len(KINDS) - 1) / 2 + len(KINDS) * i, -0.17 * (a.pairs + 1.6), f"経験 = {ms}", ha="center", fontsize=9.5)
+        ax.set_ylim(0, a.pairs + 1.6)
+        ax.set_yticks(range(0, a.pairs + 1, 2))
         ax.set_title(title, fontsize=10)
         ax.legend(fontsize=8, frameon=False, loc="upper right", ncol=2)
     fig.suptitle(a.title, fontsize=10.5)
