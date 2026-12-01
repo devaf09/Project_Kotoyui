@@ -1,0 +1,139 @@
+"""I49zzzzz 段 6（run156）: 本人が一度説明した呼び名を、後の返事の読みに使えるか（研究担当の案 = 掲示板 #114）。読み方は `intervention/i49zzzzz_demo_log.py` の `measure_alias` の上に書いた。
+
+2 つの使い方:
+  語に切る:  python tools/i49zzzzz_alias_note_run.py --notes <説明の表> --parse <出す conllu>
+             出典の発言（説|対|正）、対応先だけを替えた発言（説|対|換。発言の中の「日誌の呼び名」を「交換先」に機械的に置き換える）、4 つの名前（名|対|呼・元・換・別）を GiNZA で解析する。
+  数える:    python tools/i49zzzzz_alias_note_run.py --notes <説明の表> --notes_conllu <上の conllu> --log <日誌の表 …> --log_conllu <日誌の conllu>
+             --writers <会話の表 …> --cards <場面の表> --conllu <会話の conllu> --out <数.json>
+表: 説明 = 対 / 話者 / 呼び名 / 日誌の呼び名 / 交換先 / 別の物 / 出典の発言。話者は会話の表の印と同じ字。日誌・会話・場面の表は run153 と同じ形（版は A = 呼び名を再使用、B = 同じ動作で別の物）。
+予測に使うのは、会話の最終発話とその話者・候補・日誌・条件ごとの説明の記録だけ。版・正解・「別の物」は採点と資料の確かめにだけ使う。出すのは数だけ。conllu と表は材料と同じ扱い。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intervention"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import i49zzzz_target_verb as T  # noqa: E402
+import i49zzzzz_demo_log as D  # noqa: E402
+import i49zzzzz_demo_log_run as DR  # noqa: E402
+import i49zzzzz_writer_reference_run as RUN  # noqa: E402
+from i49zzzz_target_verb_run import read_tsv  # noqa: E402
+
+NAMES = (("呼", "呼び名"), ("元", "日誌の呼び名"), ("換", "交換先"), ("別", "別の物"))
+
+
+def sentences(notes):
+    """→ [(sent_id, 文)]。交換した発言は、出典の発言の中の日誌の呼び名を交換先に置き換えた物。"""
+    out = []
+    for r in notes:
+        assert r["日誌の呼び名"] in r["出典の発言"], "出典の発言に、日誌の呼び名がその表記で入っていない"
+        out.append((f"説|{r['対']}|正", r["出典の発言"]))
+        out.append((f"説|{r['対']}|換", r["出典の発言"].replace(r["日誌の呼び名"], r["交換先"])))
+        out += [(f"名|{r['対']}|{k}", r[col]) for k, col in NAMES]
+    return out
+
+
+def parse(notes, path):
+    import spacy
+    nlp = spacy.load("ja_ginza")
+    ss = sentences(notes)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        for (s, _), doc in zip(ss, nlp.pipe([t for _, t in ss])):
+            f.write(f"# sent_id = {s}\n")
+            for i, t in enumerate(doc, 1):
+                head = 0 if t.head.i == t.i else t.head.i + 1
+                f.write("\t".join([str(i), t.text, t.lemma_, t.pos_, t.tag_, "_", str(head), t.dep_, "_", "_"]) + "\n")
+            f.write("\n")
+    return len(ss)
+
+
+def build(notes, sents):
+    """→ ({条件: {対: 記録}}, {対: {名前の種類: 名詞の見出し語の集まり}}, conllu に無い文の数)。"""
+    nouns = lambda sid: D.keys(sents.get(sid, []))["物"]
+    out, names, missing = {D.NOTE_TRUE: {}, D.NOTE_SWAP: {}}, {}, 0
+    for r in notes:
+        k = r["対"]
+        missing += sum(f"{h}|{k}|{x}" not in sents for h, x in (("説", "正"), ("説", "換"), ("名", "呼"), ("名", "元"), ("名", "換"), ("名", "別")))
+        names[k] = {col: nouns(f"名|{k}|{x}") for x, col in NAMES}
+        out[D.NOTE_TRUE][k] = dict(話者=r["話者"].strip(), 呼び名=names[k]["呼び名"], 対応先=names[k]["日誌の呼び名"], 発言=sents.get(f"説|{k}|正", []))
+        out[D.NOTE_SWAP][k] = dict(話者=r["話者"].strip(), 呼び名=names[k]["呼び名"], 対応先=names[k]["交換先"], 発言=sents.get(f"説|{k}|換", []))
+    return out, names, missing
+
+
+def material(evals, mem, notes, names):
+    """資料の確かめ（数だけ）。甲 = 版 A の正解の作業、乙 = 版 B の正解の作業。"""
+    by = {(r["対"], r["版"]): r for r in evals}
+    pairs = sorted(names)
+    has = lambda task, ws: bool(ws) and all(mem.get(task, {"物": {}})["物"].get(w, 0) > 0 for w in ws)
+    anyw = lambda ws: any(m["物"].get(w, 0) > 0 for m in mem.values() for w in ws)
+    c = dict.fromkeys(("名前から名詞が取れた対", "日誌の呼び名が甲の日誌に在る", "呼び名がどの日誌にも無い", "交換先が乙の日誌に在る", "交換先が甲の日誌に無い", "別の物が乙の日誌に在る",
+                       "再使用の版の一言に呼び名が在る", "再使用の版の一言に日誌の呼び名が無い", "別の物の版の一言に別の物が在る", "別の物の版の一言に呼び名が無い",
+                       "最後の話者が記録の話者と同じ（再使用の版）", "最後の話者が記録の話者と同じ（別の物の版）", "説明の発言に呼び名と日誌の呼び名が両方在る", "交換した発言に呼び名と交換先が両方在る"), 0)
+    for k in pairs:
+        if (k, "A") not in by or (k, "B") not in by:
+            continue
+        a, b, n = by[(k, "A")], by[(k, "B")], names[k]
+        ka, kb = D.keys(a["発話"][-1][2])["物"], D.keys(b["発話"][-1][2])["物"]
+        who = notes[D.NOTE_TRUE][k]["話者"]
+        st, ss = D.keys(notes[D.NOTE_TRUE][k]["発言"])["物"], D.keys(notes[D.NOTE_SWAP][k]["発言"])["物"]
+        c["名前から名詞が取れた対"] += all(n.values())
+        c["日誌の呼び名が甲の日誌に在る"] += has(a["正解対象"], n["日誌の呼び名"])
+        c["呼び名がどの日誌にも無い"] += bool(n["呼び名"]) and not anyw(n["呼び名"])
+        c["交換先が乙の日誌に在る"] += has(b["正解対象"], n["交換先"])
+        c["交換先が甲の日誌に無い"] += bool(n["交換先"]) and not any(mem.get(a["正解対象"], {"物": {}})["物"].get(w, 0) > 0 for w in n["交換先"])
+        c["別の物が乙の日誌に在る"] += has(b["正解対象"], n["別の物"])
+        c["再使用の版の一言に呼び名が在る"] += bool(n["呼び名"]) and n["呼び名"] <= ka
+        c["再使用の版の一言に日誌の呼び名が無い"] += not (n["日誌の呼び名"] and n["日誌の呼び名"] <= ka)
+        c["別の物の版の一言に別の物が在る"] += bool(n["別の物"]) and n["別の物"] <= kb
+        c["別の物の版の一言に呼び名が無い"] += not (n["呼び名"] and n["呼び名"] <= kb)
+        c["最後の話者が記録の話者と同じ（再使用の版）"] += a["発話"][-1][0] == who
+        c["最後の話者が記録の話者と同じ（別の物の版）"] += b["発話"][-1][0] == who
+        c["説明の発言に呼び名と日誌の呼び名が両方在る"] += bool(n["呼び名"]) and bool(n["日誌の呼び名"]) and (n["呼び名"] | n["日誌の呼び名"]) <= st
+        c["交換した発言に呼び名と交換先が両方在る"] += bool(n["呼び名"]) and bool(n["交換先"]) and (n["呼び名"] | n["交換先"]) <= ss
+    return dict(対=len(pairs), **c)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--notes", required=True)
+    ap.add_argument("--parse")
+    ap.add_argument("--notes_conllu")
+    ap.add_argument("--log", nargs="+")
+    ap.add_argument("--log_conllu")
+    ap.add_argument("--writers", nargs="+")
+    ap.add_argument("--cards")
+    ap.add_argument("--conllu")
+    ap.add_argument("--out")
+    a = ap.parse_args()
+    notes = read_tsv(a.notes)
+    assert len({r["対"] for r in notes}) == len(notes), "説明の表の対が重なっている"
+    if a.parse:
+        print(json.dumps({"語に切った文": parse(notes, a.parse)}, ensure_ascii=False))
+        return
+    logs = [r for p in a.log for r in read_tsv(p)]
+    ev = RUN.load(a.writers, read_tsv(a.cards))
+    sents = T.read_conllu(a.conllu)
+    missing = 0
+    for r in ev:
+        us = []
+        for k, (who, text, _) in enumerate(r["発話"], 1):
+            sid = f"発|{r['ID']}|{k}"
+            missing += sid not in sents
+            us.append((who, text, sents.get(sid, [])))
+        r["発話"] = us
+    _, auto, m2 = DR.entries(logs, T.read_conllu(a.log_conllu))
+    mem = D.memory(auto)
+    nt, names, m3 = build(notes, T.read_conllu(a.notes_conllu))
+    res = dict(conllu_に無い文=missing + m2 + m3, 会話=len(ev), 日誌=len(logs), 版ごとの会話={v: sum(r["版"] == v for r in ev) for v in sorted({r["版"] for r in ev})},
+               作業ごとの日誌の数=sorted({m["日誌"] for m in mem.values()}), 資料の確かめ=material(ev, mem, nt, names), **D.measure_alias(ev, mem, nt))
+    with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(res, f, ensure_ascii=False, indent=1)
+    print(json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

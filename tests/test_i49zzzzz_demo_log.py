@@ -93,3 +93,39 @@ def test_attr_points_recover_a_renamed_object():
     assert res["読み方ごと"][D.ATTR]["片側に決まる会話"] == {"当たり": 2, "誤対象": 0, "保留": 0} and res["読み方ごと"][D.ATTR]["両方の版で正解した対"] == "1 / 1"
     assert res["基準からの移り"][D.ATTR]["片側に決まる会話"] == {"保留 → 当たり": 2} and res["物の内訳"][D.ATTR]["語板に無い"] == 1
     assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "木材", "錠前", "薪"))
+
+
+def test_alias_note_replaces_only_for_same_speaker_and_word():
+    say = lambda who, noun, verb, gold, i, ver: dict(conv(i, f"{ver} 版", [("佐藤", q(["橋", "は", "？"])), ("田中", q(["門", "は", "？"])), (who, phrase(noun, verb))], ["橋", "門"], gold, "完了"), 対="1", 版=ver)
+    mem = D.memory([{"作業": "橋", "語の並びたち": [phrase("板", "運ぶ")]}, {"作業": "門", "語の並びたち": [phrase("錠", "運ぶ"), phrase("柵", "運ぶ")]}])
+    a, b = say("鈴木", "渡し", "運ぶ", "橋", "a", "A"), say("鈴木", "柵", "運ぶ", "門", "b", "B")
+    tell = lambda tgt: [(1, "渡し", "NOUN", 3, "nsubj", "渡し"), (2, "は", "ADP", 1, "case", "は"), (3, tgt, "NOUN", 0, "ROOT", tgt)]
+    note = lambda tgt: {"1": dict(話者="鈴木", 呼び名={"渡し"}, 対応先={tgt}, 発言=tell(tgt))}
+    notes = {D.NOTE_TRUE: note("板"), D.NOTE_SWAP: note("錠")}
+    res = D.measure_alias([a, b], mem, notes)
+    for col in D.ALIAS_COLS:
+        g = lambda kind: res["読み方ごと"][f"{col}・{kind}"]
+        assert g(D.NOTE_NONE)["呼び名を再使用する版"] == {"当たり": 0, "誤対象": 0, "保留": 1}          # 呼び名は日誌に無い。動作は両方に在るので点差 0
+        assert g(D.NOTE_TRUE)["呼び名を再使用する版"]["当たり"] == 1 and g(D.NOTE_SWAP)["呼び名を再使用する版"]["誤対象"] == 1
+        assert all(g(k)["同じ動作で別の物の版"] == {"当たり": 1, "誤対象": 0, "保留": 0} for k in D.NOTE_KINDS)   # 別の物は、説明で動かない
+        assert g(D.NOTE_TRUE)["両方の版で正解した対"] == "1 / 1" and g(D.NOTE_TRUE)["置き換えが起きた会話"] == {"呼び名を再使用する版": 1, "同じ動作で別の物の版": 0}
+        assert res["説明なしからの移り"][f"{col}・{D.NOTE_TRUE}"]["呼び名を再使用する版"] == {"保留 → 当たり": 1}
+    other = say("田中", "渡し", "運ぶ", "橋", "c", "A")                                             # 別の話者が同じ語を言っても、置き換えない
+    assert all(D.read_alias(other, mem, notes[D.NOTE_TRUE]["1"], col)[2] is False for col in D.ALIAS_COLS)
+    assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "板", "渡し", "錠", "柵"))
+
+
+def test_alias_note_tool_builds_notes_and_checks_material():
+    import i49zzzzz_alias_note_run as A
+    row = {"対": "1", "話者": "鈴", "呼び名": "渡し", "日誌の呼び名": "板", "交換先": "錠", "別の物": "柵", "出典の発言": "渡しは板だ"}
+    ss = dict(A.sentences([row]))
+    assert ss["説|1|換"] == "渡しは錠だ" and ss["名|1|別"] == "柵" and len(ss) == 6
+    one = lambda w: [(1, w, "NOUN", 0, "ROOT", w)]
+    two = lambda x, y: [(1, x, "NOUN", 3, "nsubj", x), (2, "は", "ADP", 1, "case", "は"), (3, y, "NOUN", 0, "ROOT", y)]
+    sents = {"説|1|正": two("渡し", "板"), "説|1|換": two("渡し", "錠"), "名|1|呼": one("渡し"), "名|1|元": one("板"), "名|1|換": one("錠"), "名|1|別": one("柵")}
+    nt, names, missing = A.build([row], sents)
+    assert missing == 0 and nt[D.NOTE_SWAP]["1"]["対応先"] == {"錠"} and nt[D.NOTE_TRUE]["1"]["話者"] == "鈴"
+    say = lambda noun, gold, i, ver: dict(conv(i, f"{ver} 版", [("佐", q(["橋", "は", "？"])), ("鈴", phrase(noun, "運ぶ"))], ["橋", "門"], gold, "完了"), 対="1", 版=ver)
+    mem = D.memory([{"作業": "橋", "語の並びたち": [phrase("板", "運ぶ")]}, {"作業": "門", "語の並びたち": [phrase("錠", "運ぶ"), phrase("柵", "運ぶ")]}])
+    c = A.material([say("渡し", "橋", "a", "A"), say("柵", "門", "b", "B")], mem, nt, names)
+    assert c["対"] == 1 and all(v == 1 for k, v in c.items() if k != "対")

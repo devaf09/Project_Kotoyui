@@ -238,3 +238,73 @@ def measure_attr(evals, mem, vocs):
                       属性の加点=[("正しい側" if x["加点先"] == r["正解対象"] else "候補" if r["正解対象"] == R.UNDECIDABLE else "もう一方") if x["加点先"] is not None else ("加点なし" if x["板に有る"] else "語板に無い")
                               for x in recs[first][r["ID"]]]) for r in evals]
     return out, recs[first]
+
+
+# ---- 本人が一度説明した呼び名を、後の返事の読みに使う（研究担当の案 = 掲示板 #114。run156） ----
+# 日誌・動作・組・和の重みは変えない。会話は 3 つの条件で同じ物。替えるのは説明の記録だけ: 説明なし / 正しい説明 / 対応先だけ他の物に替えた説明。
+# 記録（note）= dict(話者, 呼び名=名詞の見出し語の集まり, 対応先=名詞の見出し語の集まり, 発言=出典の発言の語の並び)。正解の作業や後の答えは入れない。
+# 上限 = 記録の対応をそのまま使う。最後の一言の話者が記録の話者と同じで、呼び名の名詞が全部その一言に在る時だけ、物の鍵の呼び名を対応先に置き換える（足すのではない。二重に数えない）。
+# 自動 = 記録の対応は使わず、出典の発言だけを使う。最後の一言の物の内、どちらの候補の日誌にも一致が無く、同じ話者の説明の発言に出ている物を、
+#        その発言に一緒に出ている「どちらかの候補の日誌に在る物」に置き換える。語の対応表・しきい値は無い。
+NOTE_NONE, NOTE_TRUE, NOTE_SWAP = "説明なし", "正しい説明", "交換した説明"
+NOTE_KINDS = (NOTE_NONE, NOTE_TRUE, NOTE_SWAP)
+ALIAS_COLS = ("上限（記録の対応）", "自動（説明の発言から）")
+SUM = "物と動作と組の和"
+
+
+def alias_keys(row, mem, note, col):
+    """→ (返事の鍵（置き換えた後）, 置き換えたか)。"""
+    who, _, toks = row["発話"][-1]
+    rk = keys(toks)
+    if note is None or who != note["話者"]:
+        return rk, False
+    if col == ALIAS_COLS[0]:
+        al = set(note["呼び名"])
+        if not al or not al <= rk["物"]:
+            return rk, False
+        rk["物"] = (rk["物"] - al) | set(note["対応先"])
+        return rk, True
+    ms = [mem.get(c) for c in row["候補"]]
+    known = lambda n: any(m is not None and m["物"].get(n, 0) > 0 for m in ms)
+    said = keys(note["発言"])["物"]
+    hit = {n for n in rk["物"] if not known(n) and n in said}
+    if not hit:
+        return rk, False
+    rk["物"] = (rk["物"] - hit) | {n for n in said if known(n)}
+    return rk, True
+
+
+def read_alias(row, mem, note, col):
+    """→ (対象 / 保留, 点差, 置き換えたか)。"""
+    rk, used = alias_keys(row, mem, note, col)
+    a, b = row["候補"]
+    d = points(rk, mem, a, SUM) - points(rk, mem, b, SUM)
+    return (a if d > 0 else (b if d < 0 else R.UNDECIDABLE)), d, used
+
+
+def measure_alias(evals, mem, notes):
+    """evals = 対の行（版 A = 呼び名を再使用、版 B = 同じ動作で別の物）。notes = {条件: {対: 記録}}（説明なしは空）。→ 数だけ。"""
+    out = dict(読み方ごと={}, 説明なしからの移り={}, 行ごと=[])
+    rows = {r["ID"]: {} for r in evals}
+    names = {"A": "呼び名を再使用する版", "B": "同じ動作で別の物の版"}
+    c3 = lambda xs: {k: sum(x == k for x in xs) for k in ("当たり", "誤対象", "保留")}
+    for col in ALIAS_COLS:
+        base = None
+        for kind in NOTE_KINDS:
+            rd = {r["ID"]: read_alias(r, mem, notes.get(kind, {}).get(r["対"]), col) for r in evals}
+            lab = {r["ID"]: label(rd[r["ID"]][0], r["正解対象"]) for r in evals}
+            name = f"{col}・{kind}"
+            pairs = sorted({r["対"] for r in evals})
+            ok = {(r["対"], r["版"]): lab[r["ID"]] == "当たり" for r in evals}
+            o = {names[v]: c3([lab[r["ID"]] for r in evals if r["版"] == v]) for v in ("A", "B")}
+            o["両方の版で正解した対"] = f"{sum(ok.get((k, 'A'), False) and ok.get((k, 'B'), False) for k in pairs)} / {len(pairs)}"
+            o["置き換えが起きた会話"] = {names[v]: sum(rd[r["ID"]][2] for r in evals if r["版"] == v) for v in ("A", "B")}
+            out["読み方ごと"][name] = o
+            if kind == NOTE_NONE:
+                base = lab
+            else:
+                out["説明なしからの移り"][name] = {names[v]: dict(sorted(Counter(f"{base[r['ID']]} → {lab[r['ID']]}" for r in evals if r["版"] == v and base[r["ID"]] != lab[r["ID"]]).items())) for v in ("A", "B")}
+            for r in evals:
+                rows[r["ID"]][name] = lab[r["ID"]]
+    out["行ごと"] = [dict(ID=r["ID"], 対=r["対"], 版=r["版"], 答え=rows[r["ID"]]) for r in evals]
+    return out
