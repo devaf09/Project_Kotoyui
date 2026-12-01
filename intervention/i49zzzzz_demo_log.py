@@ -1,0 +1,127 @@
+"""I49zzzzz 段 5 の下調べ: 短い実演日誌で教えた「物・動作 → 作業」を、返事から読み出せるか（研究担当の案 = 掲示板 #102。未確定の試し）。
+
+run151 で、人は最後の一言の物や動作から、どちらの作業への答えかを全部読めたが、今の部品は一つも対として読めなかった。
+「知識そのものが無い」のか「有っても読み出せない」のかを分けるために、プロジェクトの中で書いた短い日誌（作業の名前と、そこで触る物・する動作・結果）を経験として渡す。
+これは「教えた関係を使えるか」の診断で、自然な会話から自力で覚えた証拠ではない。
+
+経験の 2 つの版（同じ読み出しで比べる）:
+  上限 = 日誌の書き手が書き添えた短い句（「物を動作する」）から鍵を取る。 自動 = 日誌の本文そのものから鍵を取る。
+鍵（どちらの版も同じ取り方）:
+  物 = 名詞の見出し語。 動作 = 述語（VERB・ADJ）の見出し語。 組 = (名詞, 述語) の係り受け（名詞が述語に掛かる、または述語が連体修飾で名詞に掛かる）。
+  作業ごとに、鍵 → その鍵が出た日誌の数、をためる。
+読み出し:
+  返事（最終発話）から同じ取り方で鍵を取り、候補ごとに「返事の鍵が、その作業の日誌に出た数」を足す。
+  点差 = 候補 1 の点 − 候補 2 の点。正なら候補 1、負なら候補 2、0 なら保留。しきい値は置かない。
+  両方の作業の日誌に同じだけ出る物や動作は、点差に効かない（作業ごとの日誌の数をそろえる前提）。
+  種類: 物だけ / 動作だけ / 組だけ / 物と動作と組の和。
+対照: 作業札の入れ替え = 各作業に、次の対の同じ位置の作業の日誌を結ぶ。関係の無い日誌なので、点差はほぼ 0（保留）になるはず。
+
+手で置いた物: 鍵の取り方、日誌の数で数える事（出た回数ではなく）、和の重み（全部 1）。照合は見出し語が同じ時だけ（言い換えは拾わない）。
+"""
+from __future__ import annotations
+
+from collections import Counter
+
+import i49zzzzz_task_reference as R
+
+NOUNS = ("NOUN", "PROPN")
+PRED = ("VERB", "ADJ")
+KINDS = ("物だけ", "動作だけ", "組だけ", "物と動作と組の和")
+PARTS = {"物だけ": ("物",), "動作だけ": ("動作",), "組だけ": ("組",), "物と動作と組の和": ("物", "動作", "組")}
+SWAP = "作業札の入れ替え"
+
+
+def keys(toks):
+    """語の並び [(番号, 見出し語, UPOS, 掛かる先, 掛かり方, 表の形)] → dict(物, 動作, 組)。"""
+    by = {t[0]: t for t in toks}
+    out = dict(物={t[1] for t in toks if t[2] in NOUNS}, 動作={t[1] for t in toks if t[2] in PRED}, 組=set())
+    for t in toks:
+        h = by.get(t[3])
+        if h is None or h[0] == t[0]:
+            continue
+        if t[2] in NOUNS and h[2] in PRED:
+            out["組"].add((t[1], h[1]))
+        elif t[2] in PRED and t[4].lower().startswith("acl") and h[2] in NOUNS:
+            out["組"].add((h[1], t[1]))
+    return out
+
+
+def memory(entries):
+    """entries = [dict(作業, 語の並びたち=[語の並び, …])]（1 つの日誌 = 1 つの entry）。→ {作業: dict(物=Counter, 動作=Counter, 組=Counter, 日誌=数)}。"""
+    mem = {}
+    for e in entries:
+        m = mem.setdefault(e["作業"], dict(物=Counter(), 動作=Counter(), 組=Counter(), 日誌=0))
+        m["日誌"] += 1
+        got = dict(物=set(), 動作=set(), 組=set())
+        for toks in e["語の並びたち"]:
+            for k, v in keys(toks).items():
+                got[k] |= v
+        for k, v in got.items():
+            m[k].update(v)
+    return mem
+
+
+def points(rk, mem, task, kind):
+    m = mem.get(task)
+    return 0 if m is None else sum(m[p].get(x, 0) for p in PARTS[kind] for x in rk[p])
+
+
+def read(row, mem, kind, relabel=None):
+    """→ (対象 / 保留, 点差（候補の並びの 1 番目 − 2 番目）, 返事の鍵がどちらかの作業の日誌に有ったか)。relabel = {作業: 日誌を借りる作業}（対照）。"""
+    rk = keys(row["発話"][-1][2])
+    a, b = row["候補"]
+    pa, pb = (points(rk, mem, (relabel or {}).get(c, c), kind) for c in (a, b))
+    d = pa - pb
+    return (a if d > 0 else (b if d < 0 else R.UNDECIDABLE)), d, (pa + pb) > 0
+
+
+def rotation(evals):
+    """対照の作業札: 各作業 → 次の対の同じ位置の作業。"""
+    order = []
+    for r in evals:
+        if r["対"] not in [k for k, _ in order]:
+            order.append((r["対"], tuple(r["候補"])))
+    n = len(order)
+    return {c: order[(i + 1) % n][1][j] for i, (_, cs) in enumerate(order) for j, c in enumerate(cs)} if n > 1 else {}
+
+
+def flips(evals, reads):
+    """reads = {ID: (対象, 点差, 有ったか)}。対ごとに、A 版と B 版で点差がどう動いたか。"""
+    by = {(r["対"], r["版"]): r for r in evals}
+    pairs = sorted({r["対"] for r in evals})
+    out = Counter()
+    for k in pairs:
+        a, b = by[(k, "A")], by[(k, "B")]
+        sa = reads[a["ID"]][1] * (1 if a["候補"][0] == a["正解対象"] else -1)        # A 版の正解の側を正にそろえる
+        sb = reads[b["ID"]][1] * (1 if b["候補"][0] == a["正解対象"] else -1)        # 同じ向きで B 版を見る（B 版の正解は負の側）
+        if sa > 0 and sb < 0:
+            out["点差の符号が正しく替わった対"] += 1
+        elif sa < 0 and sb > 0:
+            out["点差の符号が逆に替わった対"] += 1
+        elif sa != sb:
+            out["符号は替わらないが点差が動いた対"] += 1
+        else:
+            out["点差が動かなかった対"] += 1
+    return {k: out.get(k, 0) for k in ("点差の符号が正しく替わった対", "点差の符号が逆に替わった対", "符号は替わらないが点差が動いた対", "点差が動かなかった対")}
+
+
+def measure(evals, mems):
+    """evals = 対の検証の行（対・版・候補・正解対象・発話）。mems = {経験の版の名前: memory}。→ 数だけ。"""
+    import i49zzzzz_outside_link as L
+    rot = rotation(evals)
+    got, extra, rows = {}, {}, {r["ID"]: {} for r in evals}
+    for name, mem in mems.items():
+        for kind in KINDS:
+            for label, rl in ((f"{name}・{kind}", None), (f"{name}・{kind}・{SWAP}", rot)):
+                rd = {r["ID"]: read(r, mem, kind, rl) for r in evals}
+                got[label] = {i: x[0] for i, x in rd.items()}
+                extra[label] = dict(flips(evals, rd), 返事の鍵が日誌に有った会話=sum(x[2] for x in rd.values()))
+                for r in evals:
+                    x = rd[r["ID"]][0]
+                    rows[r["ID"]][label] = "保留" if x in R.HOLDS else ("当たり" if x == r["正解対象"] else "誤対象")
+    ps = L.pair_score(evals, got)
+    tasks = sorted({c for r in evals for c in r["候補"]})
+    bal = {name: {"作業": len(tasks), "日誌の有る作業": sum(t in mem for t in tasks), "作業ごとの日誌の数": dict(sorted(Counter(mem[t]["日誌"] for t in tasks if t in mem).items())),
+                  "鍵の種類（物・動作・組）": [sum(len(mem[t][p]) for t in tasks if t in mem) for p in ("物", "動作", "組")]} for name, mem in mems.items()}
+    return dict(読み方ごと={m: dict(ps[m], **extra[m]) for m in got}, 経験=bal, 会話=len(evals),
+                行ごと=[dict(ID=r["ID"], 対=r["対"], 版=r["版"], 答え=rows[r["ID"]]) for r in evals])
