@@ -184,3 +184,54 @@ def test_neutral_lines_keep_state_only_after_learning_them():
     for m in c:
         assert c[m]["足す前"]["行"] == 6 and c[m]["足した後"]["行"] == 6 and c[m]["足す前"]["何も無いと読み違えた"] == 0
         assert c[m]["足した後"]["当たり"] >= c[m]["足す前"]["当たり"] - 1
+
+
+def test_neutral_control_relabels_without_adding_lines():
+    import i49zzzr_cue_state as R2
+    old = [(d, t, y) for d in ("甲", "乙", "丙") for t, y in ((f"{d}の作業は全部終わったよ", "完了"), (f"{d}の作業は途中で止めたよ", "中断"),
+                                                              (f"{d}の所へ今から向かっている", "進行中"), (f"{d}の所にもう着いたよ", "到着"))]
+    neu = [(d, t, "何も無い") for d in ("甲", "乙", "丙") for t in ("うん、そうなんだね", f"この{d}の道具は使いやすいね")]
+    c = R2.neutral_control(old, neu)
+    assert c == R2.neutral_control(old, neu)                                             # 乱数を使わない
+    for m in c:
+        assert c[m]["行"] == 6 and c[m]["付け替えた数の平均"] == 4.0 and len(c[m]["行ごと"]) == 6
+    assert R2.neutral_control(old, neu[:2])["一番近い行"]["付け替えた数の平均"] == 0.0      # 他の題材に足す文が無ければ、付け替えない
+    assert R2.neutral_control(old, neu[:2])["一番近い行"]["残った"] == 0
+
+
+def test_neutral_compare_keeps_state_examples_common_and_splits_errors():
+    import i49zzzr_cue_state as R2
+    ds = ("甲", "乙", "丙")
+    old = [(d, t, y) for d in ds for t, y in ((f"{d}の作業は全部終わったよ", "完了"), (f"{d}の作業は途中で止めたよ", "中断"))]
+    n1 = [(d, t, "何も無い") for d in ds for t in ("うん、そうなんだね", f"この{d}の道具は使いやすいね")]
+    n2 = [(d, t, "何も無い") for d in ds for t in ("今日は雨が降りそうだなあ", "もうすぐお昼の時間だなあ")]
+    ev = [(d, t, y) for d in ds for t, y in ((f"{d}の作業はもう全部終わった", "完了"), ("ぜんぜん関係の無い言い方", "中断"))]
+    c = R2.neutral_compare(old, {"相づち": n1, "雑談": n2}, ev)
+    for m in c:
+        assert list(c[m]) == ["元の例だけ", "相づちを足す", "雑談を足す"]
+        assert c[m]["元の例だけ"]["足した数の平均"] == 0.0 and c[m]["相づちを足す"]["足した数の平均"] == 4.0 == c[m]["雑談を足す"]["足した数の平均"]
+        assert c[m]["元の例だけ"]["状態を変えない文"]["相づち"]["保った"] == 0                 # 「何も無い」の例が無ければ、保てない
+        assert c[m]["相づちを足す"]["状態を変えない文"]["相づち"]["保った"] == 6 and c[m]["雑談を足す"]["状態を変えない文"]["雑談"]["保った"] == 6
+        for k in c[m]:
+            s = c[m][k]["状態の有る文"]
+            assert s["行"] == 6 == s["当たり"] + s["保ってしまった"] + s["取り違えた"] and None not in s["行ごと"]
+            assert s["行ごと"][0::2] == ["完了"] * 3                                              # 学びに近い言い換えは、何を足しても読める
+
+
+def test_paraphrase_gain_counts_moves_per_state():
+    import json
+    import i49zzzr_cue_state as R2
+    ds = ("甲", "乙", "丙")
+    old = [(d, t, y) for d in ds for t, y in ((f"{d}の作業は全部終わったよ", "完了"), (f"{d}の作業は途中で止めたよ", "中断"))]
+    add = [(d, f"{d}の件はいったん棚上げにした", "中断") for d in ds]
+    ev = [(d, t, y) for d in ds for t, y in ((f"{d}の方はひとまず棚上げだね", "中断"), (f"{d}の作業はもう全部終わった", "完了"))]
+    r = R2.paraphrase_gain(old, add, ev)
+    assert len(r["行ごと"]) == 6 and all(set(x) == {"題材の番号", "正解", "文の長さ", "読み", "一番大きい重なり"} for x in r["行ごと"])
+    for cut in r["まとめ"]:
+        for m in r["まとめ"][cut].values():
+            assert m["元の例だけ"]["状態ごとの当たり"]["完了"] == "3 / 3" and m["言い換えを足す"]["状態ごとの当たり"]["完了"] == "3 / 3"
+            assert m["言い換えを足す"]["状態ごとの当たり"]["中断"] == "3 / 3" and m["動き"]["中断"]["読めていたが外れた"] == 0     # 「棚上げ」は、足した例にしか無い言い方
+            assert m["動き"]["中断"]["読めなかったが読めた"] == 3 - int(m["元の例だけ"]["状態ごとの当たり"]["中断"][0])
+    assert "棚上げ" not in json.dumps(r, ensure_ascii=False)
+    x = r["行ごと"][0]["一番大きい重なり"]
+    assert x["全部の題材で学ぶ・言い換えを足す"]["近さ"] > x["全部の題材で学ぶ・元の例だけ"]["近さ"] and x["全部の題材で学ぶ・言い換えを足す"]["その行の状態"] == "中断"

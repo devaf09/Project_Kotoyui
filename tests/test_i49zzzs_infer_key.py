@@ -49,3 +49,16 @@ def test_runner_reads_tables_and_hides_text(tmp_path):
     assert len(stories) == 1 and ids[0] == ("q1", [1, 2, 3, 4, 5])
     res = R.run(stories, ids, ["文字の波", "文字の数え"], picks=2)
     assert res["行の数"] == 5 and len(res["例"]) == 2 and res["例"][0]["問"] == "q1" and "値札" not in json.dumps(res, ensure_ascii=False)
+
+
+def test_return_distance_buckets_and_history_only_table(tmp_path):
+    m = K.measure([EASY], "文字の数え")
+    g = m["戻りの距離ごと"]
+    assert [g[k]["行"] for k in g] == [0, 2, 0] and g["2〜3 行前"]["当たり"] == 2          # 値札 → 掃除 → 値札 → 掃除: どちらも 2 行前に戻る
+    p = tmp_path / "long.tsv"
+    p.write_text("問\t条件\t役\t行\t文\n" + "".join(f"L1\t-\t履歴\t{i}\t{r['文']}\n" for i, r in enumerate(EASY, 1)), encoding="utf-8")
+    qs = R.read_history(str(p))
+    assert len(qs) == 1 and len(qs[0]["履歴"]) == 5 and qs[0]["履歴"][0]["文"] == EASY[0]["文"]
+    aux = {("L1", "履歴", i): {"作業ID": r["作業"], "作業の状態": r["状態"]} for i, r in enumerate(EASY, 1)}
+    stories, ids = R.stories_of(qs, aux)
+    assert len(stories[0]) == 5 and R.run(stories, ids, ["文字の数え"], picks=2)["鍵ごと"][0]["再言及の見分け"] == 1.0

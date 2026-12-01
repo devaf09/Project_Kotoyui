@@ -100,3 +100,18 @@ def test_pair_reach_scores_single_words_and_keeps_counts():
     assert G.pair_reach(pairs, G.Vocab(LINES, attr, swap=True), k=1)["一位"] == 0
     out = R.run_pairs(LINES, [dict(問ID=p["id"]) for p in pairs], {f"対|{p['id']}|問": p["q"] for p in pairs} | {f"対|{p['id']}|本": p["t"] for p in pairs}, attr, k=1)
     assert out["そのまま"]["一位"] == 2 and len(out["対ごと"]) == 6 and "財布" not in str(out)
+
+
+def test_fuse_abstain_ignores_a_side_without_any_cue():
+    import numpy as np
+    a = np.asarray([0.0, 0.9, 0.5, 0.0, 0.0], dtype=np.float32)        # 行 0 は、文字の手掛かりが無い
+    b = np.asarray([0.9, 0.1, 0.0, 0.0, 0.2], dtype=np.float32)        # 行 0 は、属性では一位
+    f = G.fuse_abstain(a, b)
+    assert int(np.argmax(f)) == 0 and int(np.argmax(G.fuse(a, b))) == 1                       # 順位の平均では行 1 が勝つ。決まりを入れると、行 0 が勝つ
+    assert f[3] == -6.0 and f[2] == -2.0 and f[4] == -G.rank_desc(b)[4]                       # どちらも無い行は一番下。片方だけの行は、その順位
+    rows = [("000001", 0, i, "".join(t[0] for t in LINES[i])) for i in range(15)]
+    table = [dict(問ID=q["id"], 作品ID="000001", 正解行=str(q["row"]), 問い="金入れを持って歩く") for q in QS]
+    out = R.run_lines(rows, LINES, QS, table, AB.AttrBase(board()), picks=2, abstain=True)
+    names = [m["検索"] for m in out["検索"]]
+    assert sum("無い側は数えない" in n for n in names) == 3 and "決まりの働き" in out and "手掛かり" in out["問いごと"][0]
+    assert "金入れ" not in __import__("json").dumps(out, ensure_ascii=False)

@@ -70,7 +70,7 @@ def run(lines, queries, attr, k=10, picks=6):
     return out, ex
 
 
-def run_lines(rows, lines, queries, table, attr, picks=6):
+def run_lines(rows, lines, queries, table, attr, picks=6, abstain=False):
     """行の検索に入れる。→ 検索ごとの数、問いごとの順位と上位 3 行の番号（語は入れない）。"""
     import numpy as np
     import i49zzzt_books as B
@@ -91,6 +91,11 @@ def run_lines(rows, lines, queries, table, attr, picks=6):
             methods.append((f"属性を入れ替えた・{how}・{wt}", (lambda how, wt: lambda q: sw.scores(q["toks"], how, wt))(how, wt)))
             methods.append((f"文字 + 属性・{how}・{wt}", (lambda how, wt: lambda q: G.fuse(idf.scores([text[q["id"]]]), la.scores(q["toks"], how, wt)))(how, wt)))
             methods.append((f"文字 + 属性を入れ替えた・{how}・{wt}", (lambda how, wt: lambda q: G.fuse(idf.scores([text[q["id"]]]), sw.scores(q["toks"], how, wt)))(how, wt)))
+    if abstain:                                                 # run141: 先に決めた合わせ方 1 つ（手掛かりの無い側は数えない）。珍しさの重みだけ
+        ch = lambda q: idf.scores([text[q["id"]]])
+        methods.append(("文字 + 見出し語・珍しさ・無い側は数えない", lambda q: G.fuse_abstain(ch(q), la.scores(q["toks"], "同じ見出し語だけ", "珍しさ"))))
+        methods.append(("文字 + 属性・全部の語・珍しさ・無い側は数えない", lambda q: G.fuse_abstain(ch(q), la.scores(q["toks"], "全部の語", "珍しさ"))))
+        methods.append(("文字 + 属性を入れ替えた・全部の語・珍しさ・無い側は数えない", lambda q: G.fuse_abstain(ch(q), sw.scores(q["toks"], "全部の語", "珍しさ"))))
 
     def summ(rs):
         return dict(問い=len(rs), 一位=sum(r == 1 for r in rs), 十位以内=sum(r <= 10 for r in rs), 百位以内=sum(r <= 100 for r in rs),
@@ -106,6 +111,15 @@ def run_lines(rows, lines, queries, table, attr, picks=6):
             if "入れ替えた" not in name:
                 rec["上位"][name] = [f"{rows[i][0]}:{rows[i][2]}" for i in np.argsort(-sc, kind="stable")[:3].tolist()]
         out["検索"].append(dict(検索=name, 全体=summ(ranks), 重なりが少ない側=summ([r for r, o in zip(ranks, ov) if o <= med]), 重なりが多い側=summ([r for r, o in zip(ranks, ov) if o > med])))
+    if abstain:                                                 # 決まりが何問・何行で働いたか（問いと棚だけで数えられる物）
+        for q, rec in zip(queries, out["問いごと"]):
+            c, a_ = idf.scores([text[q["id"]]]), la.scores(q["toks"], "全部の語", "珍しさ")
+            rec["手掛かり"] = dict(文字の点が_0_の行=int(np.sum(c == 0)), 属性の点が_0_の行=int(np.sum(a_ == 0)), どちらも_0_の行=int(np.sum((c == 0) & (a_ == 0))),
+                                 文字の点が全部同じ=bool(np.all(c == c[0])), 属性の点が全部同じ=bool(np.all(a_ == a_[0])), 正解の行の文字の点が_0=bool(c[q["row"]] == 0), 正解の行の属性の点が_0=bool(a_[q["row"]] == 0))
+        hs = [r["手掛かり"] for r in out["問いごと"]]
+        out["決まりの働き"] = dict(文字の点が全部同じ問い=sum(h["文字の点が全部同じ"] for h in hs), 属性の点が全部同じ問い=sum(h["属性の点が全部同じ"] for h in hs),
+                                文字の点が_0_の行の平均=round(float(np.mean([h["文字の点が_0_の行"] for h in hs])), 1), 属性の点が_0_の行の平均=round(float(np.mean([h["属性の点が_0_の行"] for h in hs])), 1),
+                                どちらも_0_の行の平均=round(float(np.mean([h["どちらも_0_の行"] for h in hs])), 1), 正解の行の文字の点が_0_の問い=sum(h["正解の行の文字の点が_0"] for h in hs), 正解の行の属性の点が_0_の問い=sum(h["正解の行の属性の点が_0"] for h in hs))
     out["例"] = [dict(問ID=out["問いごと"][i]["問ID"], 重なり=out["問いごと"][i]["重なり"], 順位=out["問いごと"][i]["順位"]) for i in golden(len(queries), picks)]
     return out
 
@@ -130,6 +144,7 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--examples")
     ap.add_argument("--lines_run", action="store_true")
+    ap.add_argument("--abstain", action="store_true", help="run141: 合わせ方「手掛かりの無い側は数えない」の 3 本を足し、決まりが働いた数も出す（--lines_run と一緒に使う）")
     ap.add_argument("--pairs")
     ap.add_argument("--pairs_conllu")
     ap.add_argument("--k", type=int, default=10)
@@ -161,7 +176,7 @@ def main():
         print(json.dumps(out, ensure_ascii=False))
         return
     if a.lines_run:
-        out = run_lines(rows, lines, queries, table, attr, a.picks)
+        out = run_lines(rows, lines, queries, table, attr, a.picks, a.abstain)
         with open(a.out, "w", encoding="utf-8", newline="\n") as f:
             json.dump(out, f, ensure_ascii=False, indent=1)
         print(json.dumps(out["検索"], ensure_ascii=False))
