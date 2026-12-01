@@ -153,8 +153,8 @@ def measure(train, evals):
                      保留=dict(Counter(g for g in got if g in HOLDS)), 外れの分け=dict(Counter(kind(i, m) for i in ids if kind(i, m) != "当たり")),
                      読みの行き先=dict(sorted(Counter(f"{rows[i]['r']['正解']} → {rows[i]['読み'][m]}" for i in ids).items())))
             if c == "対応不明":
-                e = dict(聞き返し・保留できた=sum(g in HOLDS for g in got), 状態を返した=sum(g not in HOLDS for g in got), 保留=e["保留"],
-                         読みの行き先=e["読みの行き先"])
+                e = {"聞き返し・保留できた": sum(g in HOLDS for g in got), "状態を返した": sum(g not in HOLDS for g in got), "保留": e["保留"],
+                     "読みの行き先": e["読みの行き先"]}
             if c in EXPLICIT:
                 dropped = kept = both_wrong = 0
                 for i in ids:
