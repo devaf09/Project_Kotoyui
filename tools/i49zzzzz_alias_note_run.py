@@ -5,7 +5,7 @@
              出典の発言（説|対|正）、対応先だけを替えた発言（説|対|換。発言の中の「日誌の呼び名」を「交換先」に機械的に置き換える）、4 つの名前（名|対|呼・元・換・別）を GiNZA で解析する。
   数える:    python tools/i49zzzzz_alias_note_run.py --notes <説明の表> --notes_conllu <上の conllu> --log <日誌の表 …> --log_conllu <日誌の conllu>
              --writers <会話の表 …> --cards <場面の表> --conllu <会話の conllu> --out <数.json>
-表: 説明 = 対 / 話者 / 呼び名 / 日誌の呼び名 / 交換先 / 別の物 / 出典の発言。話者は会話の表の印と同じ字。日誌・会話・場面の表は run153 と同じ形（版は A = 呼び名を再使用、B = 同じ動作で別の物）。
+表: 説明 = 対 / 話者 / 呼び名 / 日誌の呼び名 / 交換先 / 別の物 / 出典の発言（任意で 型。集計を分けるだけ）。話者は会話の表の印と同じ字。日誌・会話・場面の表は run153 と同じ形（版は A = 呼び名を再使用、B = 同じ動作で別の物）。
 予測に使うのは、会話の最終発話とその話者・候補・日誌・条件ごとの説明の記録だけ。版・正解・「別の物」は採点と資料の確かめにだけ使う。出すのは数だけ。conllu と表は材料と同じ扱い。
 """
 from __future__ import annotations
@@ -129,7 +129,8 @@ def main():
     _, auto, m2 = DR.entries(logs, T.read_conllu(a.log_conllu))
     mem = D.memory(auto)
     nt, names, m3 = build(notes, T.read_conllu(a.notes_conllu))
-    got, recs = D.measure_alias(ev, mem, nt)
+    groups = {r["対"]: r["型"].strip() for r in notes if (r.get("型") or "").strip()}                  # 説明の型（任意の列。集計を分けるだけで、読みには使わない）
+    got, recs = D.measure_alias(ev, mem, nt, groups or None)
     first = {}
     for r in ev:
         first.setdefault(r["対"], r["候補"][0])                                  # 候補の並びの 1 番目が甲（版 A の正解）か

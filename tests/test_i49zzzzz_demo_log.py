@@ -121,6 +121,8 @@ def test_alias_note_replaces_only_for_same_speaker_and_word():
     assert [D.read_alias(a, mem, far, c)[0] for c in D.ALIAS_COLS[1:]] == [R.UNDECIDABLE, R.UNDECIDABLE, "橋"]
     tie = dict(both, 発言=[(1, "渡し", "NOUN", 0, "ROOT", "渡し"), (2, "板", "NOUN", 1, "nmod", "板"), (3, "錠", "NOUN", 1, "nmod", "錠")])
     assert D.read_alias(a, mem, tie, D.ALIAS_COLS[3])[2] is False                                               # 同点は置き換えない
+    grp = D.measure_alias([a, b], mem, notes, {"1": "同じ文"})[0]["読み方ごと"][f"{D.ALIAS_COLS[3]}・{D.NOTE_TRUE}"]["説明の型ごと（再使用の版）"]
+    assert grp == {"同じ文": {"当たり": 1, "誤対象": 0, "保留": 0, "意図どおりの置き換え": 1, "別の物への置き換え": 0}}
     other = say("田中", "渡し", "運ぶ", "橋", "c", "A")                                             # 別の話者が同じ語を言っても、置き換えない
     assert all(D.read_alias(other, mem, notes[D.NOTE_TRUE]["1"], col)[2] is False for col in D.ALIAS_COLS)
     assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "板", "渡し", "錠", "柵"))

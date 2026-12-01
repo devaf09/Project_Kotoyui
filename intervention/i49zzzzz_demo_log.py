@@ -340,7 +340,7 @@ def read_alias(row, mem, note, col):
     return (a if d > 0 else (b if d < 0 else R.UNDECIDABLE)), d, used, info
 
 
-def measure_alias(evals, mem, notes):
+def measure_alias(evals, mem, notes, groups=None):
     """evals = 対の行（版 A = 呼び名を再使用、版 B = 同じ動作で別の物）。notes = {条件: {対: 記録}}（説明なしは空）。→ 数だけ。"""
     out = dict(読み方ごと={}, 説明なしからの移り={}, 行ごと=[])
     rows, recs = {r["ID"]: {} for r in evals}, {}
@@ -362,6 +362,11 @@ def measure_alias(evals, mem, notes):
                 o["置き換え先（再使用の版）"] = {"意図どおり": sum(rd[r["ID"]][2] and rd[r["ID"]][3]["選んだ語"] == want(r) for r in evals if r["版"] == "A"),
                                        "別の物": sum(rd[r["ID"]][2] and rd[r["ID"]][3]["選んだ語"] != want(r) for r in evals if r["版"] == "A"),
                                        "置き換えなし": sum(not rd[r["ID"]][2] for r in evals if r["版"] == "A")}
+                if groups:                                         # 説明の型（対ごと）で分けた、再使用の版の答えと置き換え先
+                    o["説明の型ごと（再使用の版）"] = {g: dict(c3([lab[r["ID"]] for r in evals if r["版"] == "A" and groups.get(r["対"]) == g]),
+                                                   意図どおりの置き換え=sum(rd[r["ID"]][2] and rd[r["ID"]][3]["選んだ語"] == want(r) for r in evals if r["版"] == "A" and groups.get(r["対"]) == g),
+                                                   別の物への置き換え=sum(rd[r["ID"]][2] and rd[r["ID"]][3]["選んだ語"] != want(r) for r in evals if r["版"] == "A" and groups.get(r["対"]) == g))
+                                           for g in sorted(set(groups.values()))}
                 o["説明の発言に出た日誌の物の種類（再使用の版）"] = dict(sorted(Counter(len(rd[r["ID"]][3]["候補語"]) for r in evals if r["版"] == "A").items()))
             recs[name] = {r["ID"]: rd[r["ID"]] for r in evals}
             out["読み方ごと"][name] = o
