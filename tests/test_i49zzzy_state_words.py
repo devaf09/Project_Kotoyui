@@ -61,3 +61,65 @@ def test_conllu_reader_keeps_function_words(tmp_path):
     p = tmp_path / "a.conllu"
     p.write_text("# sent_id = t.tsv|0\n1\t畑\t畑\tNOUN\t_\t_\t3\tobj\t_\t_\n2\tを\tを\tADP\t_\t_\t1\tcase\t_\t_\n3\t止めた\t止める\tVERB\t_\t_\t0\tROOT\t_\t_\n4\t。\t。\tPUNCT\t_\t_\t3\tpunct\t_\t_\n\n", encoding="utf-8")
     assert Y.read_conllu(str(p)) == {"t.tsv|0": [("畑", "NOUN"), ("を", "ADP"), ("止める", "VERB")]}
+
+
+# ---- 段 2: 語の順と掛かり方 ----
+import i49zzzy_state_order as O  # noqa: E402
+
+
+def sent(words):
+    """words = [(見出し語, UPOS, 掛かる先, 掛かり方)]（番号は並びの順、1 始まり）。"""
+    return [(i + 1, w, u, h, d, w) for i, (w, u, h, d) in enumerate(words)]
+
+
+def mk(topic, target, state, words):
+    return {"題材": topic, "対象": target, "文": "".join(w for w, _, _, _ in words), "状態": state, "語": sent(words), "対": ""}
+
+
+def order_world():
+    # 完了 = 述語 + た、進行中 = 述語 + て + いる、未完の中断 = 述語 + て + いる + ない … 語の数えでは「て・いる」が重なる
+    done = lambda t, n, v: mk(t, n, "完了", [(n, "NOUN", 3, "obj"), ("を", "ADP", 1, "case"), (v, "VERB", 0, "ROOT"), ("た", "AUX", 3, "aux")])
+    going = lambda t, n, v: mk(t, n, "進行中", [(n, "NOUN", 3, "obj"), ("を", "ADP", 1, "case"), (v, "VERB", 0, "ROOT"), ("て", "SCONJ", 3, "mark"), ("いる", "AUX", 3, "aux")])
+    tr = [f(t, n, v) for f in (done, going) for t, n, v in (("a", "畑", "耕す"), ("b", "舟", "塗る"), ("c", "窯", "焚く"))]
+    ev = [done("d", "橋", "直す"), going("d", "橋", "直す")]
+    return tr, ev
+
+
+def test_chain_reads_state_when_verbs_and_nouns_are_new():
+    tr, ev = order_world()
+    res = O.measure(tr, ev)
+    by = {r["読み方"]: r for r in res["まとめ"]}
+    assert by["述語と後ろに付く語"]["当たり"] == 2 and by["述語と後ろに付く語"]["同点の行"] == 0
+    assert by["見出し語・全部の語"]["当たり"] == 2                      # ここでは「た」「て・いる」の数えでも読める
+    assert res["学びに無い語の割合"] > 0 and len(res["行ごと"]) == 2
+    assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("耕す", "直す", "橋"))
+
+
+def test_target_read_separates_role_swapped_pair():
+    # 「A をやめて B に入った / B をやめて A に戻った」: 語はほぼ同じで、A の状態が逆
+    def s(first, second, state, target):
+        return mk("x", target, state, [(first, "NOUN", 3, "obj"), ("を", "ADP", 1, "case"), ("やめる", "VERB", 7, "advcl"), ("て", "SCONJ", 3, "mark"),
+                                       (second, "NOUN", 7, "obl"), ("に", "ADP", 5, "case"), ("入る", "VERB", 0, "ROOT"), ("た", "AUX", 7, "aux")])
+    tr = [s("畑", "昼", "中断", "畑"), s("昼", "舟", "進行中", "舟"), s("窯", "茶", "中断", "窯"), s("茶", "橋", "進行中", "橋")]
+    pair = [("p1", s("点検", "休憩", "中断", "点検"), s("休憩", "点検", "進行中", "点検"))]
+    by = {r["読み方"]: r for r in O.measure_pairs(tr, pair)}
+    assert by["対象に掛かる述語"]["両方当たり"] == 1 and by["対象に掛かる述語"]["対象が見つからない文"] == 0
+    assert by["述語と後ろに付く語"]["同じ状態と読んだ対"] == 1          # 対象を見ない読み方は、2 文を同じに読む
+    assert O.target_preds(pair[0][1]["語"], "点検") == {3} and O.target_preds(pair[0][2]["語"], "点検") == {7}
+
+
+def test_order_runner_reads_tables(tmp_path):
+    import i49zzzy_state_words_run as RUN
+    tr, ev = order_world()
+    def table(path, rows, pair=False):
+        head = "対ID\t照会対象\t文\t状態\n" if pair else "題材\t対象\t文\t状態\n"
+        path.write_text(head + "".join(f"{('p1' if pair else r['題材'])}\t{r['対象']}\t{r['文']}\t{r['状態']}\n" for r in rows), encoding="utf-8")
+    table(tmp_path / "tr.tsv", tr)
+    table(tmp_path / "pr.tsv", ev, pair=True)
+    with open(tmp_path / "x.conllu", "w", encoding="utf-8") as f:
+        for name, rows in (("tr.tsv", tr), ("pr.tsv", ev)):
+            for i, r in enumerate(rows):
+                f.write(f"# sent_id = {name}|{i}\n" + "".join(f"{t[0]}\t{t[5]}\t{t[1]}\t{t[2]}\t_\t_\t{t[3]}\t{t[4]}\t_\t_\n" for t in r["語"]) + "\n")
+    sents = O.read_conllu(str(tmp_path / "x.conllu"))
+    rows, missing = RUN.load_full([str(tmp_path / "pr.tsv")], sents)
+    assert missing == 0 and rows[0]["対"] == "p1" and rows[0]["対象"] == "橋" and rows[0]["語"][2][1] == "直す"
