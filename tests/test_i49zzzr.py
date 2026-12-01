@@ -197,3 +197,22 @@ def test_neutral_control_relabels_without_adding_lines():
         assert c[m]["行"] == 6 and c[m]["付け替えた数の平均"] == 4.0 and len(c[m]["行ごと"]) == 6
     assert R2.neutral_control(old, neu[:2])["一番近い行"]["付け替えた数の平均"] == 0.0      # 他の題材に足す文が無ければ、付け替えない
     assert R2.neutral_control(old, neu[:2])["一番近い行"]["残った"] == 0
+
+
+def test_neutral_compare_keeps_state_examples_common_and_splits_errors():
+    import i49zzzr_cue_state as R2
+    ds = ("甲", "乙", "丙")
+    old = [(d, t, y) for d in ds for t, y in ((f"{d}の作業は全部終わったよ", "完了"), (f"{d}の作業は途中で止めたよ", "中断"))]
+    n1 = [(d, t, "何も無い") for d in ds for t in ("うん、そうなんだね", f"この{d}の道具は使いやすいね")]
+    n2 = [(d, t, "何も無い") for d in ds for t in ("今日は雨が降りそうだなあ", "もうすぐお昼の時間だなあ")]
+    ev = [(d, t, y) for d in ds for t, y in ((f"{d}の作業はもう全部終わった", "完了"), ("ぜんぜん関係の無い言い方", "中断"))]
+    c = R2.neutral_compare(old, {"相づち": n1, "雑談": n2}, ev)
+    for m in c:
+        assert list(c[m]) == ["元の例だけ", "相づちを足す", "雑談を足す"]
+        assert c[m]["元の例だけ"]["足した数の平均"] == 0.0 and c[m]["相づちを足す"]["足した数の平均"] == 4.0 == c[m]["雑談を足す"]["足した数の平均"]
+        assert c[m]["元の例だけ"]["状態を変えない文"]["相づち"]["保った"] == 0                 # 「何も無い」の例が無ければ、保てない
+        assert c[m]["相づちを足す"]["状態を変えない文"]["相づち"]["保った"] == 6 and c[m]["雑談を足す"]["状態を変えない文"]["雑談"]["保った"] == 6
+        for k in c[m]:
+            s = c[m][k]["状態の有る文"]
+            assert s["行"] == 6 == s["当たり"] + s["保ってしまった"] + s["取り違えた"] and None not in s["行ごと"]
+            assert s["行ごと"][0::2] == ["完了"] * 3                                              # 学びに近い言い換えは、何を足しても読める

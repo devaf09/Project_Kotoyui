@@ -521,6 +521,49 @@ def neutral_control(state_train, neutral):
     return out
 
 
+def neutral_compare(state_train, neutral_sets, state_eval):
+    """状態を変えない文を学びに足す時、言い方の違う 2 組で比べる（run136。研究担当の組み方 = 掲示板 #66）。
+    neutral_sets: {名前: [(題材, 文, 「何も無い」)]}（例: 相づち・道具の文 / 雑談）。state_eval: 学びに入れない、状態の有る言い換え [(題材, 文, 状態)]。
+    題材を 1 つずつ抜く。学びの状態の例（他の題材の state_train）は、どの条件でも同じ。条件 = 元の例だけ / 元の例 + 組 1 つ（他の題材の分）。
+    どの条件にも、抜いた題材の、全部の組の文と、状態の有る言い換えを同じ様に出す。
+    → 当て方ごと・条件ごとに dict(足した数の平均, 状態を変えない文={組: dict(行, 保った, 行ごと)}, 状態の有る文=dict(行, 当たり, 保ってしまった, 取り違えた, 行ごと))。
+    保った = 「何も無い」と読んだ（覚えた状態が残る）。保ってしまった = 状態の有る文を「何も無い」と読んだ。取り違えた = 別の状態と読んだ。文は出さない。"""
+    out = {}
+    g_old = [K.grams(t) for _, t, _ in state_train]
+    g_set = {nm: [K.grams(t) for _, t, _ in rows] for nm, rows in neutral_sets.items()}
+    g_ev = [K.grams(t) for _, t, _ in state_eval]
+    topics = sorted({x[0] for rows in neutral_sets.values() for x in rows} | {x[0] for x in state_eval})
+    conds = [("元の例だけ", None)] + [(f"{nm}を足す", nm) for nm in neutral_sets]
+    for method in P.METHODS[1:]:
+        res = {}
+        for cname, use in conds:
+            neu = {nm: [None] * len(rows) for nm, rows in neutral_sets.items()}
+            ev, added = [None] * len(state_eval), []
+            for d in topics:
+                tg = [g for g, x in zip(g_old, state_train) if x[0] != d]
+                ty = [x[2] for x in state_train if x[0] != d]
+                if use is not None:
+                    tg = tg + [g for g, x in zip(g_set[use], neutral_sets[use]) if x[0] != d]
+                    ty = ty + [x[2] for x in neutral_sets[use] if x[0] != d]
+                added.append(len(ty) - sum(x[0] != d for x in state_train))
+                cen = None if method == P.METHODS[1] else P.centers(tg, ty)
+                read = (lambda g: P.guess_near(tg, ty, g)) if cen is None else (lambda g: P.guess_center(cen, g))
+                for nm, rows in neutral_sets.items():
+                    for i, x in enumerate(rows):
+                        if x[0] == d:
+                            neu[nm][i] = read(g_set[nm][i])
+                for i, x in enumerate(state_eval):
+                    if x[0] == d:
+                        ev[i] = read(g_ev[i])
+            gold = [x[2] for x in state_eval]
+            res[cname] = dict(足した数の平均=round(sum(added) / max(len(added), 1), 2),
+                              状態を変えない文={nm: dict(行=len(r), 保った=sum(y == NOTHING for y in r), 行ごと=r) for nm, r in neu.items()},
+                              状態の有る文=dict(行=len(ev), 当たり=sum(y == t for y, t in zip(ev, gold)), 保ってしまった=sum(y == NOTHING for y in ev),
+                                           取り違えた=sum(y != t and y != NOTHING for y, t in zip(ev, gold)), 行ごと=ev))
+        out[method] = res
+    return out
+
+
 def neutral_cost(state_train, neutral):
     """状態を変えない文を学びに足すと、元の例の読み取りがどう変わるか（題材を 1 つ抜く。元の例の行だけを採点）。
     → 当て方ごとに dict(足す前, 足した後)。それぞれ 行・当たり・「何も無い」と読み違えた行（状態の有る文を、何も無いと読んだ数）。"""
