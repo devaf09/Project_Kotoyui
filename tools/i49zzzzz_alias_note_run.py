@@ -161,6 +161,7 @@ def main():
     ap.add_argument("--samples_conllu", help="見本の説明の conllu")
     ap.add_argument("--speakers", help="話者を区別できるかの試し（#129）。表 = ID / 場面 / 順 / 役（甲・乙・第三者）。説明の表は 対 = 場面、日誌の呼び名 = 甲の物、交換先 = 乙の物。--samples と一緒に使う")
     ap.add_argument("--diagnose", help="原因を見る会話の ID（「,」区切り。--gold・--samples と一緒に使う）。語の表を --evidence の先に書き、標準出力には最初に外れた条件だけを出す")
+    ap.add_argument("--wave", action="store_true", help="段 0（#138）: 正しい経験を渡したまま、話者限定 / 限定だけ外す / 話者と呼び名を波で結んで読み出す / 波と経験の物を入れ替えた対照 を比べる。--speakers と一緒に使う")
     ap.add_argument("--evidence", help="件ごとの候補語と選んだ語の表を書き出す先（tsv。語が入るので材料と同じ扱い。標準出力には出さない）")
     a = ap.parse_args()
     notes = read_tsv(a.notes)
@@ -195,6 +196,15 @@ def main():
             wid = {r["ID"]: want[meta[r["ID"]]["場面"]].get(meta[r["ID"]]["役"], []) for r in ev}
             res = diagnose([r for r in ev if gold[r["ID"]]["本物"]], mem, gold, names, paths, ids, a.evidence, wid)
             print(json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+            return
+        if a.wave:
+            got, _ = D.measure_wave(ev, mem, meta, want, {k: sorted(v["呼び名"]) for k, v in names.items()})
+            res = dict(conllu_に無い文=missing + m2 + m3, 会話=len(ev), 日誌=len(logs), 場面=len(names), **got)
+            text = json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+            if a.out:
+                with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text)
+            print(text)
             return
         got, recs = D.measure_speakers(ev, mem, meta, want, {k: sorted(v["呼び名"]) for k, v in names.items()}, paths)
         last = {r["ID"]: r["発話"][-1] for r in ev}

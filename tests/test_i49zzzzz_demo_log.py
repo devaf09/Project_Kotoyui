@@ -228,3 +228,34 @@ def test_speakers_keep_their_own_meaning_of_a_shared_name():
     assert anyone["甲か乙が言う版"]["使った対応"]["置き換えなし"] == 4 and anyone["第三者が言う版"]["使った対応"]["置き換えなし"] == 2     # 話者を見ないと 2 つの説明が食い違い、誰にも使えない
     assert ref["甲か乙が言う版"]["使った対応"]["本人の対応"] == 4 and ref["第三者が言う版"]["使った対応"]["置き換えなし"] == 2
     assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "板", "渡し", "錠"))
+
+
+def test_wave_readout_given_true_experiences():
+    tell = lambda tgt: [(1, "渡し", "NOUN", 3, "nsubj", "渡し"), (2, "は", "ADP", 1, "case", "は"), (3, tgt, "NOUN", 0, "ROOT", tgt)]
+    mem = D.memory([{"作業": "橋", "語の並びたち": [phrase("板", "運ぶ")]}, {"作業": "門", "語の並びたち": [phrase("錠", "運ぶ")]}])
+    rows, meta = [], {}
+    for o in ("甲先", "乙先"):
+        first, second = (("甲", tell("板")), ("乙", tell("錠"))) if o == "甲先" else (("乙", tell("錠")), ("甲", tell("板")))
+        for who, role, gold in (("甲", "甲", "橋"), ("乙", "乙", "門"), ("丙", "第三者", None)):
+            us = [first, second, ("問", q(["橋", "は", "？"])), (who, phrase("渡し", "運ぶ"))]
+            rows.append(dict(conv(f"{o}{who}", "版", us, ["橋", "門"], gold, "完了"), 対="1", 版="A"))
+            meta[f"{o}{who}"] = dict(場面="1", 順=o, 役=role)
+    res, _ = D.measure_wave(rows, mem, meta, {"1": {"甲": ["板"], "乙": ["錠"]}}, {"1": ["渡し"]}, dims=256)
+    own, anyone, wave, swap = (res["読み方ごと"][m] for m in D.WAVE_MODES)
+    assert own["甲か乙が言う版"]["使った対応"]["本人の対応"] == 4 and own["第三者が言う版"]["使った対応"]["置き換えなし"] == 2
+    assert anyone["甲か乙が言う版"]["使った対応"]["置き換えなし"] == 4                                  # 2 つの経験が食い違い、誰にも使えない
+    assert wave["甲か乙が言う版"]["使った対応"]["本人の対応"] == 4 and wave["話者だけを替えた両版で、正しい物に切り替わった（場面 × 順）"] == "2 / 2"
+    assert swap["甲か乙が言う版"]["使った対応"]["他人の対応"] == 4
+    assert swap["入れ替えで動いた先（甲か乙が言う版）"] == {"甲 → 乙の経験": 2, "乙 → 甲の経験": 2}
+    g = wave["点差の大きさ"]
+    assert g["甲か乙が言う版"]["一番小さい"] > 0.9 and g["第三者が言う版"]["一番大きい"] < 0.3              # 本人は差が 2 近く、第三者は混線の分だけ
+    third = [r["点"][D.WAVE_MODES[2]] for r in res["行ごと"] if r["役"] == "第三者"]
+    assert len(third) == 2 and len({json.dumps(t, sort_keys=True) for t in third}) == 1                   # 説明の順を替えても同じ波（足す順に依らない）
+    assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "板", "渡し", "錠"))
+
+
+def test_wave_pick_does_not_read_without_the_name():
+    exps = {"甲": ("甲", frozenset({"渡し"}), frozenset({"板"})), "乙": ("乙", frozenset({"渡し"}), frozenset({"錠"}))}
+    assert D.wave_pick(exps, "甲", {"板"}, 64) == (None, {})
+    pick, sc = D.wave_pick(exps, "乙", {"渡し"}, 64)
+    assert pick == "乙" and sc["乙"] > sc["甲"]
