@@ -124,13 +124,8 @@ def name_of(min_raw):
     return f"係り受け・生の件数 {min_raw} 以上"
 
 
-def measure(evals, cnt):
-    """evals = W.measure と同じ形（群・正解対象は採点にだけ使う）。→ 数だけ。"""
-    gs = []
-    for r in evals:
-        if r["群"] not in gs:
-            gs.append(r["群"])
-    gs.sort(key=lambda g: g == "不明")
+def targets(evals, cnt):
+    """→ ({読み方: {ID: 対象}}, {読み方: {ID: judge の結果}}, 候補の名詞, 入れ替えの表, 主の板の対象)。"""
     nouns = sorted({w for r in evals for ws in parts(r)[0].values() for w in ws})
     swp = partners(cnt, nouns)
     newest = {r["ID"]: W.board_pick(r, **W.BOARDS[W.BOARD])[0] for r in evals}
@@ -145,6 +140,17 @@ def measure(evals, cnt):
         got[m + "・名詞を入れ替えた対照"] = {i: x["対象"] for i, x in js.items()}
         got[m + "・同じ会話でだけ答える比べ役"] = {i: (newest[i] if x["対象"] not in R.HOLDS else R.UNDECIDABLE) for i, x in j.items()}
         got[m + "・主の板が保留した時だけ"] = {i: (base[i] if base[i] not in R.HOLDS else x["対象"]) for i, x in j.items()}
+    return got, diag, nouns, swp, base
+
+
+def measure(evals, cnt):
+    """evals = W.measure と同じ形（群・正解対象は採点にだけ使う）。→ 数だけ。"""
+    gs = []
+    for r in evals:
+        if r["群"] not in gs:
+            gs.append(r["群"])
+    gs.sort(key=lambda g: g == "不明")
+    got, diag, nouns, swp, base = targets(evals, cnt)
     solv = [r for r in evals if r["正解対象"] != R.UNDECIDABLE]
     unk = [r for r in evals if r["正解対象"] == R.UNDECIDABLE]
     out = dict(読み方ごと={}, 診断={}, 主の板からの動き={})
@@ -187,4 +193,27 @@ def measure(evals, cnt):
                  "比べた組": len(ps), "生の件数が 1 以上の組": sum(a >= 1 for a, _ in ps), "生の件数が 2 以上の組": sum(a >= 2 for a, _ in ps),
                  "比が 1 を超えた組": sum(b for _, b in ps), "生の件数の合計": sum(a for a, _ in ps)}
     out["外の文"] = {"文": cnt["文"], "組の合計": cnt["全"], "名詞の種類": len(cnt["名"]), "述語の種類": len(cnt["述"])}
+    return out
+
+
+def pair_score(evals, got):
+    """対の検証（run151）。evals の行は 対（場面の番号）と 版（A / B / 両方）を持つ。同じ対の 3 つの版は、最後の一言だけが違う。
+    got = {読み方: {ID: 対象}}。→ {読み方: 数}。主の数 = A 版と B 版の両方で正解した対の数。"""
+    pairs = sorted({r["対"] for r in evals})
+    by = {(r["対"], r["版"]): r for r in evals}
+    out = {}
+    for m, tg in got.items():
+        def ok(k, v):
+            r = by[(k, v)]
+            return tg[r["ID"]] == r["正解対象"]
+        def held(k, v):
+            return tg[by[(k, v)]["ID"]] in R.HOLDS
+        ab = [(k, v) for k in pairs for v in ("A", "B")]
+        out[m] = {"両方の版で正解した対": f"{sum(ok(k, 'A') and ok(k, 'B') for k in pairs)} / {len(pairs)}",
+                  "片方の版だけ正解した対": sum(ok(k, "A") != ok(k, "B") for k in pairs),
+                  "A 版と B 版で同じ答えを返した対": sum(tg[by[(k, 'A')]["ID"]] == tg[by[(k, 'B')]["ID"]] for k in pairs),
+                  "その内、どちらも保留": sum(held(k, "A") and held(k, "B") for k in pairs),
+                  "3 つの版で全部同じ答えの対": sum(len({tg[by[(k, v)]["ID"]] for v in ("A", "B", "両方")}) == 1 for k in pairs),
+                  "A 版・B 版の会話": {"当たり": sum(ok(*x) for x in ab), "誤対象": sum(not ok(*x) and not held(*x) for x in ab), "保留": sum(held(*x) for x in ab), "会話": len(ab)},
+                  "どちらにも合う版で保留できた": f"{sum(held(k, '両方') for k in pairs)} / {len(pairs)}"}
     return out

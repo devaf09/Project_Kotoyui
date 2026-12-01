@@ -69,3 +69,21 @@ def test_measure_counts_only():
     assert res["主の板からの動き"][L.name_of(1) + "・主の板が保留した時だけ"] == {"不明 → 誤対象": 1, "過剰保留 → 当たり": 2}
     assert res["分母"]["係り受けを測れた会話（観測不足でない）"] == 5 and res["分母"]["候補の名詞"] == 2
     assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "渡る", "閉める"))
+
+
+def test_pair_score_and_card_view():
+    import i49zzzzz_writer_reference_run as RUN
+    rows = []
+    for k, (va, vb) in enumerate((("渡る", "閉める"), ("見る", "閉める")), 1):
+        for v, verb, gold in (("A", va, "橋"), ("B", vb, "門"), ("両方", "見る", None)):
+            rows.append(dict(mk(f"p{k}{v}", "不明" if gold is None else f"{v} 版", verb, gold), 対=str(k), 版=v))
+    c = L.count(corpus(), ["渡る", "閉める", "見る"])
+    got = {"係": L.targets(rows, c)[0][L.name_of(1)], "いつも橋": {r["ID"]: "橋" for r in rows}}
+    res = L.pair_score(rows, got)
+    assert res["係"]["両方の版で正解した対"] == "1 / 2" and res["係"]["片方の版だけ正解した対"] == 1 and res["係"]["どちらにも合う版で保留できた"] == "2 / 2"
+    assert res["いつも橋"]["両方の版で正解した対"] == "0 / 2" and res["いつも橋"]["A 版と B 版で同じ答えを返した対"] == 2 and res["いつも橋"]["どちらにも合う版で保留できた"] == "0 / 2"
+    assert res["いつも橋"]["A 版・B 版の会話"] == {"当たり": 2, "誤対象": 2, "保留": 0, "会話": 4}
+    card = {"カード": "p1A", "古い問いの対象": "橋", "もう一つの作業": "門", "間の発話": "対", "最終返答の対象": "門", "最終返答の状態": "完了", "対": "1", "版": "B"}
+    v = RUN.card_view(card)
+    assert v["群"] == "B 版" and v["対象"] == "門" and v["対"] == "1"
+    assert RUN.card_view(dict(card, 最終返答の対象="特定不能", 版="両方"))["群"] == "不明"
