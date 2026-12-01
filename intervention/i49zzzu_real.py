@@ -56,8 +56,11 @@ def _golden(n, k):
 
 
 def _auc(a, b):
-    a, b = np.asarray(a, dtype=np.float32)[:, None], np.asarray(b, dtype=np.float32)[None, :]
-    return float(np.mean((a > b) + 0.5 * (a == b)))
+    """a の値が b の値より上に来る割合（同点は半分）。並べ替えて数える（組の数が多くても、表を作らない）。"""
+    a, b = np.sort(np.asarray(a, dtype=np.float64)), np.sort(np.asarray(b, dtype=np.float64))
+    below = np.searchsorted(b, a, side="left")
+    ties = np.searchsorted(b, a, side="right") - below
+    return float((below.sum() + 0.5 * ties.sum()) / (len(a) * len(b)))
 
 
 def _idf(rows):

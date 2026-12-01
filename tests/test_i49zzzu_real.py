@@ -42,3 +42,7 @@ def test_run_tool_shapes():
     res = X.run(_rows(3, 4, 12), (2, 3), 512, 30, 20)
     assert len(res["鍵どうしの近さ"]) == 2 and len(res["章を当てる"]) == 2 and len(res["結んで引く"]) == 2
     assert set(res["結んで引く"][0]["結果"]) >= {"場面無し（平らな検索）", "別の章の鍵"}
+
+
+def test_auc_counts_ties_as_half():
+    assert R._auc([3, 2], [1, 2]) == (2 + 1.5) / 4 and R._auc([1], [1]) == 0.5 and R._auc([5, 6], [1, 2, 3]) == 1.0
