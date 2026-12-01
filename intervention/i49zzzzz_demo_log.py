@@ -603,6 +603,7 @@ def measure_speakers(evals, mem, meta, want, alias, paths):
 #   記号の番号 = 全部の記号を字の順に並べた番号、波の作りの 3 乗（I49zzzs のまま）。
 WAVE_MODES = ("同じ話者に限る", "話者を見ない", "波で読み出す（話者と呼び名を結ぶ）", "対照: 波と経験の物を入れ替える")
 WAVE_DIMS = 1024
+WAVE_FLOOR = 0.5     # 案 (a) の境目: 一つの経験の大きさ 1 と混線 1 / √次元 の間（作りから置いた値。研究担当と決めるまで既定では使わない）
 
 
 def experiences(evals, meta, want, alias):
@@ -622,7 +623,7 @@ def _wave_of(syms, table, W):
     return v
 
 
-def wave_pick(exps, who, said, dims=WAVE_DIMS, swap=False, symbols=None):
+def wave_pick(exps, who, said, dims=WAVE_DIMS, swap=False, symbols=None, floor=None):
     """exps = {役: (話者, 呼び名, 物)}。who = 最後の話者、said = 返事の物の見出し語。→ (選んだ役 か None, {役: 点})。
     swap なら、記憶に書く時だけ 甲 と 乙 の物を入れ替える（対照）。呼び名が返事に無ければ読まない。"""
     roles = sorted(exps)
@@ -639,6 +640,8 @@ def wave_pick(exps, who, said, dims=WAVE_DIMS, swap=False, symbols=None):
     sc = {k: float(np.real(np.vdot(obj[k], v)) / dims) for k in roles}
     top = max(sc.values())
     best = [k for k in roles if sc[k] == top]
+    if floor is not None and top < floor:                    # 案 (a)（掲示板 #141）: 一つの経験を読んだ時の大きさ（作りの上で 1）に届かない読みは、誰の経験でもないとして使わない
+        return None, sc
     return (best[0] if len(best) == 1 else None), sc
 
 

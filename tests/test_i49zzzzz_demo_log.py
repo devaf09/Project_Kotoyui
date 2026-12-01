@@ -259,3 +259,10 @@ def test_wave_pick_does_not_read_without_the_name():
     assert D.wave_pick(exps, "甲", {"板"}, 64) == (None, {})
     pick, sc = D.wave_pick(exps, "乙", {"渡し"}, 64)
     assert pick == "乙" and sc["乙"] > sc["甲"]
+
+
+def test_wave_floor_keeps_a_third_party_from_borrowing():
+    exps = {"甲": ("甲", frozenset({"渡し"}), frozenset({"板"})), "乙": ("乙", frozenset({"渡し"}), frozenset({"錠"}))}
+    assert D.wave_pick(exps, "丙", {"渡し"}, 1024)[0] is not None                     # 境目なしでは第三者も借りる（run163 と同じ）
+    assert D.wave_pick(exps, "丙", {"渡し"}, 1024, floor=D.WAVE_FLOOR)[0] is None
+    assert D.wave_pick(exps, "甲", {"渡し"}, 1024, floor=D.WAVE_FLOOR)[0] == "甲"
