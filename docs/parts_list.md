@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 562 個。
+全部で 563 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -179,6 +179,7 @@
 | `fig_i49zzzy_state_words.py` | I49zzzy の図: 状態の言い換えを、文字ではなく語で読めるか（run144）。 |
 | `fig_i49zzzz_target_verb.py` | I49zzzz の図: 対象に掛かる述語と後ろの言い方から、状態を学ぶ（run147）。 |
 | `fig_i49zzzzz_open_question.py` | I49zzzzz 段 3 の図: 開いている問いの板を、初めての 30 会話に一度だけ当てる（run150）。 |
+| `fig_i49zzzzz_pairs.py` | I49zzzzz 段 4 の図: 最後の一言だけが違う対（run151）。 |
 | `fig_i49zzzzz_task_reference.py` | I49zzzzz の図: 状態の読み方を固定し、対象の受け渡しだけを変えて読む（run148）。 |
 | `fig_i49zzzzz_writer_reference.py` | I49zzzzz 段 2 の図: 別の書き手の会話で、対象の受け渡しを見る（run149）。 |
 | `i49b_read_long.py` | I49b: 物差し 6 の小さな試し。長い文章（青空文庫）を器（I49a の Vessel）に 1 文ずつ読ませ、読み進むうちの変化を数える（数えだけ）。 |
