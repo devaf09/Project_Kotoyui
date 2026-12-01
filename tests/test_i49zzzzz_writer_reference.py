@@ -74,3 +74,32 @@ def test_dump_has_no_text():
     d = RUN.dump(world(), tab)
     assert d[1]["発話"][1]["名"] == "B" and d[1]["対象"] == "A" and d[3]["対象"] == "不"
     assert all(w not in json.dumps(d, ensure_ascii=False) for w in ("橋", "門", "直す"))
+
+
+def q(words):
+    """plain と同じだが、「？」を記号にする。"""
+    return [(i, w, "PUNCT" if w in "？。、" else ("NOUN" if len(w) > 1 or w not in "とをはも" else "ADP"), 0, "dep", w) for i, w in enumerate(words, 1)]
+
+
+def test_board_pick_cases():
+    x, y = "橋", "門"
+    mk = lambda us: conv("b", "g", us, [x, y], x, "完了")                                       # noqa: E731
+    # 問いの区間の名前を取る（最後に出た名前ではない）
+    assert W.board_pick(mk([("A", q([x, "は", "？", y, "は", "後", "。"])), ("B", q(["うん"])), ("A", q(["うん"])), ("B", bare("直す", "完了"))])) == (x, 1)
+    # 2 つの名前が同じ問いに並ぶ → 特定不能
+    assert W.board_pick(mk([("A", q([x, "と", y, "は", "？"])), ("B", bare("直す", "完了"))]))[0] == R.UNDECIDABLE
+    # 割り込みの問いに尋ねた側が名前で答えたら閉じ、古い問いへ戻る
+    c = mk([("A", q([x, "は", "？"])), ("B", q([y, "は", "？"])), ("A", q([y, "は", "まだ", "。"])), ("B", bare("直す", "完了"))])
+    assert W.board_pick(c) == (x, 1)
+    # 「？」が無い会話は、名前の出た最後の区間
+    assert W.board_pick(mk([("A", q([y, "は", "後", "。", x, "を", "頼む", "。"])), ("B", bare("直す", "完了"))])) == (x, 1)
+    # 自分が尋ねた問いには答えない
+    assert W.board_pick(mk([("B", q([x, "は", "？"])), ("A", q(["うん"])), ("B", bare("直す", "完了"))]))[0] == T.NO_CLUE
+
+
+def test_asked_uses_clause_of_question():
+    x, y = "橋", "門"
+    # 「門を閉めて、橋はどう？」: 門は「閉める」の節、橋は区間の終わりと同じ節（述語が無い側）
+    toks = [(1, y, "NOUN", 3, "obj", y), (2, "を", "ADP", 1, "case", "を"), (3, "閉める", "VERB", 6, "advcl", "閉めて"), (4, "、", "PUNCT", 3, "punct", "、"),
+            (5, x, "NOUN", 7, "nsubj", x), (6, "は", "ADP", 5, "case", "は"), (7, "どう", "ADV", 0, "ROOT", "どう"), (8, "？", "PUNCT", 7, "punct", "？")]
+    assert W.asked("".join(t[5] for t in toks), toks, [x, y]) == [([x], True)]

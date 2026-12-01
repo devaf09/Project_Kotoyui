@@ -15,6 +15,9 @@
     対象を渡して最終発話を読む  正しい対象が最終発話の話だと外から渡し、最終発話の語の全部を Table で読む（言い換えの読みだけを測る）。
     正解 = カードの最終返答が伝える状態（不明は特定不能。照会対象は作業A）。根拠にした発話の番号も記す（最終発話か、それより前か）。
 保留 = 手掛かり無し・同点・特定不能。不明では「保留できた」、解ける 24 では「誤って保留」として対にして記す。
+run150 で足した読み方（run149 の 30 会話で形を見て決めた。run149 の数は開発扱い）:
+  開いている問いの板               board_pick の頭に書いた。対象を当てる試験に足す。
+  板で対象を決めて最終発話を読む   板の対象が照会対象と同じなら、最終発話の語の全部を Table で読む。違えば手掛かり無し、板が保留なら保留。
 発話の切り方（書き手ごとに形が違うため）: 「／」か「/」（前後の空白を含む）で切り、各片の頭の「印：」（全角か半角のコロン、印は 12 字まで）を話し手とする。
 印の無い片は前の発話に繋ぐ。
 乱数は使わない。手で置いた物: 発話の切り方、尋ねる側 = 1 番目の話し手、保留の扱い、run147・run148 から引き継いだ物。
@@ -29,8 +32,10 @@ import i49zzzzz_task_reference as R
 
 CUT = re.compile(r"\s*[／/]\s*")
 WHO = re.compile(r"^([^：:「」]{1,12})[：:]\s*(.*)$", re.S)
-TARGET_METHODS = ("直近名", "直前の対象・新しい方", "直前の対象・一つだけ")
-STATE_METHODS = ("今の方式", "答えの中だけ", "直前の対象・新しい方", "直前の対象・一つだけ", "対象を渡して最終発話を読む")
+BOARD = "開いている問いの板"
+BOARD_STATE = "板で対象を決めて最終発話を読む"
+TARGET_METHODS = ("直近名", "直前の対象・新しい方", "直前の対象・一つだけ", BOARD)
+STATE_METHODS = ("今の方式", "答えの中だけ", "直前の対象・新しい方", "直前の対象・一つだけ", "対象を渡して最終発話を読む", BOARD_STATE)
 NULL = "確かめの世界"
 GROUPS = ("相づち・一致", "相づち・不一致", "割り込み・一致", "割り込み・不一致", "不明")
 
@@ -64,9 +69,80 @@ def last_name(text, cands):
     return max(hits, key=lambda c: (hits[c], len(c))) if hits else None
 
 
+def asked(text, toks, cands):
+    """発話の区間ごとに、(問われている候補の並び, 区間が「？」で終わるか)。候補が出ない区間は入れない。
+    区間に候補が 2 つ出る時は、掛かり方を辿って「区間の終わりの語と同じ節」に居る候補だけを残す（1 つも残らなければ、両方）。"""
+    flat = "".join(text.split())
+    spans, k = [], 0
+    for t in toks:
+        w = "".join(t[5].split())
+        spans.append((k, k + len(w)))
+        k += len(w)
+    aligned = "".join("".join(t[5].split()) for t in toks) == flat
+    out, at = [], 0
+    for g in segments(flat):
+        a = flat.find(g, at)
+        b = a + len(g)
+        at = b
+        names = [c for c in cands if c in g]
+        if not names:
+            continue
+        if len(names) > 1 and aligned:
+            seg = [t for t, (x, y) in zip(toks, spans) if x < b and y > a]
+            body = [t for t in seg if t[2] not in T.SKIP]
+            root = T.clause_head(toks, body[-1]) if body else None
+            keep = []
+            for c in names:
+                tt = T.target_tokens(seg, c)
+                if not tt:
+                    continue
+                sr = T.span_root(toks, tt)
+                by = {x[0]: x for x in toks}
+                h = T.clause_head(toks, sr) if not T.is_head(sr) else T.clause_head(toks, by.get(sr[3], sr))
+                if h is root:
+                    keep.append(c)
+            if keep:
+                names = keep
+        out.append((sorted(names, key=g.find), g[-1:] in "？?"))
+    return out
+
+
+def board_pick(row):
+    """開いている問いの板（run150 の案。run149 の 30 会話で形を見て決めた = 開発）。
+    発話を順に読み、「？」で終わる区間で候補が問われたら、(尋ねた話し手, 候補) の問いを板に開く。
+    尋ねた話し手ではない話し手が、「？」の無い区間でその候補の名前を言ったら、その問いは閉じる。相づちや名前の無い発話では閉じない。
+    最終発話は、最終発話の話し手が尋ねた物ではない、開いている問いの内、一番新しい物への答えとする。その問いの候補が 2 つなら特定不能。
+    「？」の問いが会話に 1 つも無い時だけ、名前の出た最後の区間（最終発話の話し手ではない話し手の物）を問いの代わりにする。
+    → (対象 / 保留の印, 問いの発話の番号 か None)。"""
+    us, cands = row["発話"], row["候補"]
+    n = len(us)
+    fin_who = us[-1][0]
+    name = last_name(us[-1][1], cands)
+    if name:
+        return name, n
+    opened, mentions, any_q = [], [], False
+    for k, (who, text, toks) in enumerate(us[:-1], 1):
+        for names, is_q in asked(text, toks, cands):
+            if is_q:
+                any_q = True
+                opened.append(dict(誰=who, 候補=names, k=k, 閉=False))
+            else:
+                mentions.append(dict(誰=who, 候補=names, k=k))
+                for q in opened:
+                    if q["誰"] != who and not q["閉"] and set(q["候補"]) <= set(names):
+                        q["閉"] = True
+    pool = [q for q in opened if not q["閉"] and q["誰"] != fin_who] if any_q else [m for m in mentions if m["誰"] != fin_who]
+    if not pool:
+        return T.NO_CLUE, None
+    q = pool[-1]
+    return (q["候補"][0], q["k"]) if len(q["候補"]) == 1 else (R.UNDECIDABLE, None)
+
+
 def pick_target(row, method):
     """→ (対象 / 保留の印, 名前を拾った発話の番号 か None)。"""
     us, cands = row["発話"], row["候補"]
+    if method == BOARD:
+        return board_pick(row)
     if method == "直近名":
         best = None
         for k, (_, text, *_r) in enumerate(us, 1):
@@ -109,6 +185,8 @@ def measure(train, evals):
             a = R.answer_reads(rr, mode)
             reads[m] = (R.read_with(tab, a)[0], a["使った発話"])
         reads["対象を渡して最終発話を読む"] = (tab.read(T.feats(r["発話"][-1][2]))[0], n)
+        bt = tgt[BOARD][0]
+        reads[BOARD_STATE] = (tab.read(T.feats(r["発話"][-1][2]))[0], n) if bt == r["照会対象"] else ((bt if bt in R.HOLDS else T.NO_CLUE), None)
         a = R.answer_reads(rr, "新しい方")
         reads[NULL] = (R.read_with(null, a)[0], a["使った発話"])
         rows.append(dict(ID=r["ID"], 群=r["群"], 発話の数=n, 正解対象=r["正解対象"], 正解状態=r["正解状態"], 対象=tgt, 状態=reads,
