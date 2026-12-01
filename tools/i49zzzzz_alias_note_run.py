@@ -98,7 +98,7 @@ def material(evals, mem, notes, names):
     return dict(対=len(pairs), **c)
 
 
-def diagnose(ev, mem, gold, names, paths, ids, path):
+def diagnose(ev, mem, gold, names, paths, ids, path, want_by_id=None):
     """原因を見る表（#127。語が入るので PC・掲示板の中だけ）。読み方・資料・見本は変えない。→ {ID: 最初に外れた条件と数}（語は入れない）。"""
     out, lines = {}, ["ID\t段\t発話\t番号\t表の形\t見出し語\t品詞\t掛かる先\t掛かり方\t印"]
     for r in ev:
@@ -111,7 +111,7 @@ def diagnose(ev, mem, gold, names, paths, ids, path):
         known = lambda n: any(m is not None and m["物"].get(n, 0) > 0 for m in ms)
         info = D.find_note(r, mem, D.FIND_MODES[2], paths)
         hit = set(info["拾った語"])
-        want = set(names[r["対"]]["日誌の呼び名"])
+        want = set(want_by_id[r["ID"]]) if want_by_id else set(names[r["対"]]["日誌の呼び名"])
         real = r["発話"][g["本物"] - 1][2] if g["本物"] else []
         state = info.get("該当発言の様子", {})
         if not hit:
@@ -188,6 +188,14 @@ def main():
         snt, _, sm = build(read_tsv(a.samples), T.read_conllu(a.samples_conllu))
         paths, n_ok = D.learn_paths(list(snt[D.NOTE_TRUE].values()))
         want = {k: {"甲": sorted(v["日誌の呼び名"]), "乙": sorted(v["交換先"])} for k, v in names.items()}
+        if a.diagnose:                                                             # 本人の説明が通らなかった原因を見る（数え直しではない）。本人の説明 = 同じ話者の最初の発話
+            ids = {x.strip() for x in a.diagnose.split(",") if x.strip()} or set(meta)
+            first = lambda r: next((k for k, u in enumerate(r["発話"][:-1], 1) if u[0] == r["発話"][-1][0]), None)
+            gold = {r["ID"]: dict(条件=meta[r["ID"]]["役"], 本物=first(r), 言及=None) for r in ev}
+            wid = {r["ID"]: want[meta[r["ID"]]["場面"]].get(meta[r["ID"]]["役"], []) for r in ev}
+            res = diagnose([r for r in ev if gold[r["ID"]]["本物"]], mem, gold, names, paths, ids, a.evidence, wid)
+            print(json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+            return
         got, recs = D.measure_speakers(ev, mem, meta, want, {k: sorted(v["呼び名"]) for k, v in names.items()}, paths)
         last = {r["ID"]: r["発話"][-1] for r in ev}
         same = sum(len({last[i][1] for i in meta if meta[i]["場面"] == s and meta[i]["順"] == o}) == 1 for s in names for o in sorted({m["順"] for m in meta.values()}))
