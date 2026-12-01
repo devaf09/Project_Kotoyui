@@ -6,6 +6,7 @@
   語に切る:  … --parse <出す conllu>   履歴を丸ごと（履|ID）と、発話ごとの中身（発|ID|k）を GiNZA で解析する。conllu は材料と同じ扱い。
   形の写し:  数える時の引数に --dump を足す。発話ごとの形（話し手の番号・「？」の有無・出た候補・学びの語と合った数）だけを出す（開発用）。
   語板で数える: 数える時の引数に --content <content_boards.json> を足す。語板の属性の近さで対象を選ぶ読み方と、手触りの診断だけを出す（開発用）。
+  外の文で数える: 数える時の引数に --corpus <外の文の conllu …> を足す。作業の名前の名詞と返事の述語の、係り受けの数えで対象を選ぶ読み方だけを出す（開発用。`intervention/i49zzzzz_outside_link.py`）。
   数える:    … --train <run147 の学びの表> --train_gold <run147 の正解の対応の表> --train_conllu <run147 の conllu> --conllu <上の conllu> --out <数.json>
 表: 会話 = ID / 履歴 / 照会対象。場面 = #85 の形（カード / 場面 / 作業A / 作業B / 最終返答の対象 / 最終返答が伝える状態 / 最後に名が出る作業 / 間に入る発話）か、
      #93 の形（カード / 場面 / 古い問いの対象 / もう一つの作業 / 間の発話 / 最終返答の対象 / 最終返答の状態 / 人数 / 問いの表記）。ID = カード。
@@ -134,6 +135,7 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--dump", action="store_true")
     ap.add_argument("--content", help="語板（content_boards.json）。渡すと、語板の属性を使う読み方（開発用）だけを数える")
+    ap.add_argument("--corpus", nargs="+", help="外の文の conllu（語に切って掛かり方を付けた物）。渡すと、名詞と述語の係り受けの数えを使う読み方（開発用）だけを数える")
     a = ap.parse_args()
     cards = read_tsv(a.cards)
     ev = load(a.writers, cards)
@@ -160,6 +162,16 @@ def main():
             missing += sid not in sents
             us.append((who, text, sents.get(sid, [])))
         r["発話"] = us
+    if a.corpus:
+        import i49zzzm_stay as M
+        import i49zzzzz_outside_link as L
+        preds = {v for r in ev for v in L.parts(r)[1]}
+        cnt = L.count((toks for p in a.corpus for _, _, toks in M.read_sents(p)), preds)
+        res = dict(会話の表=[os.path.basename(p) for p in a.writers], 外の文の表=[os.path.basename(p) for p in a.corpus], **L.measure(ev, cnt))
+        with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(res, f, ensure_ascii=False, indent=1)
+        print(json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+        return
     if a.content:
         import i49m_attr_base as AB
         import i49zzzv_word_gate as G
