@@ -15,6 +15,7 @@ run116 は作業ごとに 1 つの記号（鍵）を渡していた。run117 で
   状態を読む         一番近い前の行の状態を返す。正しい答え = 同じ作業の、一番新しい前の行の状態。比べ役: 直前の行の状態
   一番良い境での誤り 「近さが境より上なら、一番近い前の行の作業。下なら新しい作業」と決めた時の、誤って 1 つにまとめた行（違う作業に入れた）と、誤って分けた行（再言及を新しいとした）。
                      境は誤りの合計が一番少ない所（答えを見て選ぶので、上の限り）。
+  戻りの距離ごと     再言及の行を、同じ作業の一番新しい前の行までの行の数で 3 つに分けた時の、再言及の見分け（行の数と当たり。長い履歴用。run138）。
   結んで足す         文字の波だけ。前の行の（文の鍵 × 状態の波）を足した波から、今の行の文の鍵で状態を読む（I49zzzs の BIND。鍵を渡さない形）。
 乱数は使わない。手で置いた物: 鍵の作り 5 通り、次元、状態の波の作り（I49zzzs の waves）。
 """
@@ -27,6 +28,7 @@ import i49zzzs_bind_state as M
 import i49zzzt_books as B
 
 KINDS = ("文字の波", "文字の数え", "見出し語", "属性", "見出し語 + 属性")
+GAPS = (("直前の行が同じ作業", 1, 1), ("2〜3 行前", 2, 3), ("4 行より前", 4, 10 ** 9))   # 同じ作業の一番新しい前の行までの行の数（run138。長い履歴用）
 WORD = {"見出し語": "見出し語", "属性": "属性", "見出し語 + 属性": "両方"}
 
 
@@ -63,7 +65,7 @@ def walk(story, s):
     for i in range(1, len(story)):
         prev = [j for j in range(i) if story[j]["作業"] == story[i]["作業"]]
         nn = int(np.argmax(s[i, :i]))                      # 同点は古い方
-        recs.append(dict(i=i, re=bool(prev), nn=nn, best=float(s[i, nn]), hit=story[nn]["作業"] == story[i]["作業"], chance=len(prev) / i,
+        recs.append(dict(i=i, re=bool(prev), nn=nn, best=float(s[i, nn]), hit=story[nn]["作業"] == story[i]["作業"], chance=len(prev) / i, gap=(i - prev[-1]) if prev else None,
                          want=story[prev[-1]]["状態"] if prev else None, got=story[nn]["状態"], last=story[i - 1]["状態"]))
     return recs
 
@@ -117,6 +119,8 @@ def measure(stories, kind, dims=1024, attr_of=None, detail=False):
            "再言及の行": len(re), "初めての行": len(recs) - len(re), "再言及の見分け": frac([r["hit"] for r in re]), "当てずっぽう": frac([r["chance"] for r in re]),
            "初めてか再びか": _auc([r["best"] for r in re], [r["best"] for r in recs if not r["re"]]),
            "状態を読む": frac([r["got"] == r["want"] for r in re]), "直前の行の状態": frac([r["last"] == r["want"] for r in re]), "一番良い境での誤り": best_cut(recs)}
+    out["戻りの距離ごと"] = {nm: dict(行=sum(1 for r in re if lo <= r["gap"] <= hi), 当たり=sum(1 for r in re if lo <= r["gap"] <= hi and r["hit"]),
+                                    当てずっぽう=frac([r["chance"] for r in re if lo <= r["gap"] <= hi])) for nm, lo, hi in GAPS}
     if kind == "文字の波":
         hn = [bind_read(st, dims) for st in stories]
         out["結んで足す"] = frac([1] * sum(h for h, _ in hn) + [0] * (sum(n for _, n in hn) - sum(h for h, _ in hn)))
