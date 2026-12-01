@@ -1,6 +1,7 @@
 """I49zzzr: 問い掛けが指す状態を学んだ例から読み、候補の状態と照らして選ぶ。読み方は `intervention/i49zzzr_cue_state.py` の頭に書いた。
 
 python tools/i49zzzr_cue_state_run.py --state_train <q12_state_train.tsv> <q13_state_train.tsv> --cue_train <q13_cue_train.tsv> --out <数.json> [--items <表.tsv> --aux <補助表.tsv>] [--cue_rows -2]
+--neutral <q14_neutral_train.tsv> を付けると、状態を変えない文を「何も無い」と読めるか（run131）だけを数える（--cue_train は読まない物を渡して良い）。
 --items を付けないと、比べ 1（題材を 1 つ抜く）だけ。付けると、比べ 2（その表の対を 2 つの条件で）も出す。出すのは数だけ。
 """
 from __future__ import annotations
@@ -19,7 +20,7 @@ import i49zzzr_cue_state as R  # noqa: E402
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--state_train", nargs="+", required=True)
-    ap.add_argument("--cue_train", required=True)
+    ap.add_argument("--cue_train")
     ap.add_argument("--items")
     ap.add_argument("--aux")
     ap.add_argument("--out", required=True)
@@ -28,7 +29,16 @@ def main():
     ap.add_argument("--topic", action="store_true", help="題材の重なりで重みを付ける形（run113）も出す")
     ap.add_argument("--cue_add", help="足す問い掛けの例（run114）")
     ap.add_argument("--variants", help="評価の言い換えの表（run114）。--cue_add と一緒に使う")
+    ap.add_argument("--neutral", help="状態を変えない文の表（run131。題材 / 対象 / 文 / 状態）。付けると、これだけを数えて出す")
     a = ap.parse_args()
+    if a.neutral:
+        st, ne = [x for p in a.state_train for x in P.read_train(p)], P.read_train(a.neutral)
+        res = dict(学びの表=[os.path.basename(p) for p in a.state_train], 状態を変えない文の表=os.path.basename(a.neutral), 元の例=len(st), 状態を変えない文=len(ne),
+                   文の長さ=[len(t) for _, t, _ in ne], 題材の数=len({x[0] for x in ne}), 元の例の何も無い=sum(y == R.NOTHING for _, _, y in st),
+                   状態が残るか=R.neutral_keep(st, ne), 確かめの世界=R.neutral_keep(st, ne, mixed=True), 元の例への響き=R.neutral_cost(st, ne))
+        json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print(json.dumps(res, ensure_ascii=False))
+        return
     st = [x for p in a.state_train for x in P.read_train(p)]
     cu = R.read_cue_train(a.cue_train)
     res = dict(学びの表=[os.path.basename(p) for p in a.state_train] + [os.path.basename(a.cue_train)], 比べ1=R.loo_all(st, cu))
