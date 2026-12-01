@@ -67,6 +67,8 @@ def test_line_scores_use_near_words_only_when_asked():
     assert int(full.argmax()) == 0 and full[0] > 0.95     # 歩く はそのまま 1、金入れ は 財布 に近い
     assert int(diff.argmax()) in (0, 2) and diff[0] < full[0]      # 違う語だけ: 歩く は 走る（行 2）にも近い
     assert la.scores([("何処か", "NOUN", False)], "違う語だけ").max() == 0 and la.scores([("見知らぬ", "ADJ", False)], "全部の語").argmax() == 2
+    same = la.scores(q, "同じ見出し語だけ")
+    assert same[0] == 0.5 and same[2] == 0 and same[1] == 0   # 歩く だけがそのまま有る
     rare = la.scores(q, "全部の語", "珍しさ")
     assert int(rare.argmax()) == 0 and rare.shape == (15,)
     sw = G.LineAttr(LINES, G.Vocab(LINES, attr, swap=True)).scores([("金入れ", "NOUN", False)], "違う語だけ")
@@ -80,6 +82,6 @@ def test_line_runner_outputs_ranks_without_words():
     table = [dict(問ID="S1", 作品ID="000001", 正解行="0", 問い="金入れを持って歩く"), dict(問ID="S2", 作品ID="000001", 正解行="1", 問い="列車で何処かへ"), dict(問ID="S3", 作品ID="000001", 正解行="5", 問い="見知らぬ")]
     out = R.run_lines(rows, LINES, QS, table, AB.AttrBase(board()), picks=2)
     by = {m["検索"]: m for m in out["検索"]}
-    assert len(out["検索"]) == 17 and by["属性・全部の語・同じ重さ"]["全体"]["一位"] >= 2 and by["文字 + 属性・全部の語・同じ重さ"]["全体"]["問い"] == 3
+    assert len(out["検索"]) == 21 and by["見出し語・同じ重さ"]["全体"]["問い"] == 3 and by["属性・全部の語・同じ重さ"]["全体"]["一位"] >= 2 and by["文字 + 属性・全部の語・同じ重さ"]["全体"]["問い"] == 3
     assert out["問いごと"][0]["順位"]["属性・全部の語・同じ重さ"] == 1 and out["問いごと"][0]["上位"]["属性・全部の語・同じ重さ"][0] == "000001:0"
     assert "金入れ" not in json.dumps(out, ensure_ascii=False) and len(out["例"]) == 2

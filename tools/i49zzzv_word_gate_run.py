@@ -80,6 +80,10 @@ def run_lines(rows, lines, queries, table, attr, picks=6):
     methods = [("文字 2 つ組の数え（珍しさの重み）", lambda q: idf.scores([text[q["id"]]]))]
     for how in G.HOWS:
         for wt in G.WEIGHTS:
+            if how == "同じ見出し語だけ":
+                methods.append((f"見出し語・{wt}", (lambda wt: lambda q: la.scores(q["toks"], "同じ見出し語だけ", wt))(wt)))
+                methods.append((f"文字 + 見出し語・{wt}", (lambda wt: lambda q: G.fuse(idf.scores([text[q["id"]]]), la.scores(q["toks"], "同じ見出し語だけ", wt)))(wt)))
+                continue
             methods.append((f"属性・{how}・{wt}", (lambda how, wt: lambda q: la.scores(q["toks"], how, wt))(how, wt)))
             methods.append((f"属性を入れ替えた・{how}・{wt}", (lambda how, wt: lambda q: sw.scores(q["toks"], how, wt))(how, wt)))
             methods.append((f"文字 + 属性・{how}・{wt}", (lambda how, wt: lambda q: G.fuse(idf.scores([text[q["id"]]]), la.scores(q["toks"], how, wt)))(how, wt)))
