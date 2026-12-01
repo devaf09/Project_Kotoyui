@@ -204,3 +204,27 @@ def test_diagnose_names_first_failed_condition(tmp_path):
     text = (tmp_path / "d.tsv").read_text(encoding="utf-8")
     assert "拾った語 → 意図した物\t↑nsubj" in text and "渡し" in text
     assert all(w not in json.dumps(out, ensure_ascii=False) for w in ("橋", "門", "板", "渡し", "錠"))
+
+
+def test_speakers_keep_their_own_meaning_of_a_shared_name():
+    tell = lambda tgt: [(1, "渡し", "NOUN", 3, "nsubj", "渡し"), (2, "は", "ADP", 1, "case", "は"), (3, tgt, "NOUN", 0, "ROOT", tgt)]
+    mem = D.memory([{"作業": "橋", "語の並びたち": [phrase("板", "運ぶ")]}, {"作業": "門", "語の並びたち": [phrase("錠", "運ぶ")]}])
+
+    def mk4(i, order, who, gold):
+        first, second = (("甲", tell("板")), ("乙", tell("錠"))) if order == "甲先" else (("乙", tell("錠")), ("甲", tell("板")))
+        us = [first, second, ("問", q(["橋", "は", "？"])), (who, phrase("渡し", "運ぶ"))]
+        return dict(conv(i, "版", us, ["橋", "門"], gold, "完了"), 対="1", 版="A")
+    rows, meta = [], {}
+    for o in ("甲先", "乙先"):
+        for who, role, gold in (("甲", "甲", "橋"), ("乙", "乙", "門"), ("丙", "第三者", None)):
+            i = f"{o}{who}"
+            rows.append(mk4(i, o, who, gold))
+            meta[i] = dict(場面="1", 順=o, 役=role)
+    res, _ = D.measure_speakers(rows, mem, meta, {"1": {"甲": ["板"], "乙": ["錠"]}}, {"1": ["渡し"]}, {"↑nsubj"})
+    own, anyone, ref = (res["読み方ごと"][m] for m in D.WHO_MODES)
+    assert own["甲か乙が言う版"]["使った対応"]["本人の対応"] == 4 and own["甲か乙が言う版"]["作業の判定"]["当たり"] == 4
+    assert own["話者だけを替えた両版で、正しい物に切り替わった（場面 × 順）"] == "2 / 2" and own["説明の順を替えても同じ結果を保てた場面"] == "1 / 1"
+    assert own["第三者が言う版"]["使った対応"] == {"借りた（甲か乙の対応）": 0, "別の物": 0, "置き換えなし": 2}
+    assert anyone["甲か乙が言う版"]["使った対応"]["置き換えなし"] == 4 and anyone["第三者が言う版"]["使った対応"]["置き換えなし"] == 2     # 話者を見ないと 2 つの説明が食い違い、誰にも使えない
+    assert ref["甲か乙が言う版"]["使った対応"]["本人の対応"] == 4 and ref["第三者が言う版"]["使った対応"]["置き換えなし"] == 2
+    assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "板", "渡し", "錠"))

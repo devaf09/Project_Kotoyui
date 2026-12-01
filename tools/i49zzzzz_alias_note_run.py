@@ -159,6 +159,7 @@ def main():
     ap.add_argument("--gold", help="説明を会話から見付ける開発用（#121）。表 = ID / 条件 / 本物の発言番号 / 言及の発言番号（番号は 1 始まり、無ければ空）。採点にだけ使う")
     ap.add_argument("--samples", help="見本にする説明の表（#124。別の資料の説明の表。--gold と一緒に使う）")
     ap.add_argument("--samples_conllu", help="見本の説明の conllu")
+    ap.add_argument("--speakers", help="話者を区別できるかの試し（#129）。表 = ID / 場面 / 順 / 役（甲・乙・第三者）。説明の表は 対 = 場面、日誌の呼び名 = 甲の物、交換先 = 乙の物。--samples と一緒に使う")
     ap.add_argument("--diagnose", help="原因を見る会話の ID（「,」区切り。--gold・--samples と一緒に使う）。語の表を --evidence の先に書き、標準出力には最初に外れた条件だけを出す")
     ap.add_argument("--evidence", help="件ごとの候補語と選んだ語の表を書き出す先（tsv。語が入るので材料と同じ扱い。標準出力には出さない）")
     a = ap.parse_args()
@@ -181,6 +182,33 @@ def main():
     _, auto, m2 = DR.entries(logs, T.read_conllu(a.log_conllu))
     mem = D.memory(auto)
     nt, names, m3 = build(notes, T.read_conllu(a.notes_conllu))
+    if a.speakers:
+        meta = {r["ID"]: dict(場面=r["場面"].strip(), 順=r["順"].strip(), 役=r["役"].strip()) for r in read_tsv(a.speakers)}
+        assert set(meta) == {r["ID"] for r in ev}, "会話の ID と、話者の表の ID が合わない"
+        snt, _, sm = build(read_tsv(a.samples), T.read_conllu(a.samples_conllu))
+        paths, n_ok = D.learn_paths(list(snt[D.NOTE_TRUE].values()))
+        want = {k: {"甲": sorted(v["日誌の呼び名"]), "乙": sorted(v["交換先"])} for k, v in names.items()}
+        got, recs = D.measure_speakers(ev, mem, meta, want, {k: sorted(v["呼び名"]) for k, v in names.items()}, paths)
+        last = {r["ID"]: r["発話"][-1] for r in ev}
+        same = sum(len({last[i][1] for i in meta if meta[i]["場面"] == s and meta[i]["順"] == o}) == 1 for s in names for o in sorted({m["順"] for m in meta.values()}))
+        res = dict(conllu_に無い文=missing + m2 + m3, 会話=len(ev), 日誌=len(logs), 発話の数=sorted({len(r["発話"]) for r in ev}),
+                   資料の確かめ={"場面": len(names), "名前から名詞が取れた場面": sum(all(v[c] for c in ("呼び名", "日誌の呼び名", "交換先")) for v in names.values()),
+                            "最後の一言の文面が 3 つの版で同じ（場面 × 順）": same, "最後の一言に呼び名の名詞が在る会話": sum(bool(names[meta[r["ID"]]["場面"]]["呼び名"]) and names[meta[r["ID"]]["場面"]]["呼び名"] <= D.keys(r["発話"][-1][2])["物"] for r in ev),
+                            "呼び名がどの日誌にも無い場面": sum(bool(v["呼び名"]) and not any(m["物"].get(w, 0) > 0 for m in mem.values() for w in v["呼び名"]) for v in names.values())},
+                   見本={"道が取れた説明": n_ok, "道の種類": sorted(paths)}, **got)
+        if a.evidence:
+            with open(a.evidence, "w", encoding="utf-8", newline="\n") as f:
+                f.write("読み方\tID\t場面\t順\t役\t正解\t選んだ作業\t点差\t拾った語\t該当発言\t選んだ発言\t選んだ物\t該当発言の様子\n")
+                for name, rd in recs.items():
+                    for r in ev:
+                        t, d, info = rd[r["ID"]]
+                        m = meta[r["ID"]]
+                        f.write("\t".join(str(v) for v in (name, r["ID"], m["場面"], m["順"], m["役"], r["正解対象"], t, d, "・".join(info["拾った語"]), "・".join(map(str, info["該当発言"])), info["選んだ発言"], info["選んだ物"],
+                                                             " ／ ".join(f"{k}:{'・'.join(str(x) for x in v[0])}:{v[1]}:{v[2]}" for k, v in info.get("該当発言の様子", {}).items()))) + "\n")
+        with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(res, f, ensure_ascii=False, indent=1)
+        print(json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+        return
     if a.gold:                                                                     # 説明の発言を会話の中から見付ける（説明の表は、意図した対応先の採点にだけ使う）
         num = lambda v: int(v) if (v or "").strip().isdigit() else None
         gold = {r["ID"]: dict(条件=r["条件"].strip(), 本物=num(r["本物の発言番号"]), 言及=num(r["言及の発言番号"])) for r in read_tsv(a.gold)}

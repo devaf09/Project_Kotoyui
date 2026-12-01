@@ -428,14 +428,14 @@ def _governor(by, t):
     return None
 
 
-def find_note(row, mem, mode, paths=None):
+def find_note(row, mem, mode, paths=None, any_speaker=False):
     """→ dict(拾った語, 該当発言=[番号…], 選んだ発言 か None, 選んだ物 か None)。番号は 1 始まり。"""
     who, _, toks = row["発話"][-1]
     rk = keys(toks)
     ms = [mem.get(c) for c in row["候補"]]
     known = lambda n: any(m is not None and m["物"].get(n, 0) > 0 for m in ms)
     actions = {v for m in mem.values() for v in m["動作"]}
-    prev = [(k, u[2]) for k, u in enumerate(row["発話"][:-1], 1) if u[0] == who]
+    prev = [(k, u[2]) for k, u in enumerate(row["発話"][:-1], 1) if any_speaker or u[0] == who]   # any_speaker = 話者を見ない比べ用（#129）
     hit = {n for n in rk["物"] if not known(n) and any(n in keys(t)["物"] for _, t in prev)}
     out = dict(拾った語=sorted(hit), 該当発言=[], 選んだ発言=None, 選んだ物=None)
     cands = [(k, t) for k, t in prev if hit & keys(t)["物"]]
@@ -466,9 +466,9 @@ def find_note(row, mem, mode, paths=None):
     return out
 
 
-def read_found(row, mem, mode, paths=None):
+def read_found(row, mem, mode, paths=None, any_speaker=False):
     """→ (対象 / 保留, 点差, 記録)。"""
-    info = find_note(row, mem, mode, paths)
+    info = find_note(row, mem, mode, paths, any_speaker)
     rk = keys(row["発話"][-1][2])
     if info["選んだ物"] is not None:
         rk["物"] = (rk["物"] - set(info["拾った語"])) | {info["選んだ物"]}
@@ -525,4 +525,60 @@ def measure_found(evals, mem, gold, want, paths=None):
         for r in evals:
             rows[r["ID"]][mode] = lab[r["ID"]]
     out["行ごと"] = [dict(ID=r["ID"], 対=r["対"], 版=r["版"], 条件=gold[r["ID"]]["条件"], 答え=rows[r["ID"]]) for r in evals]
+    return out, recs
+
+
+# ---- 同じ呼び名を、2 人の話者が別々の物の意味で説明した時、話者を区別して使えるか（研究担当の指定 = 掲示板 #129。run162） ----
+# 同じ履歴・同じ文面の返事で、最後の話者だけを替える: 甲が言う版（正解 = 甲の作業）、乙が言う版（正解 = 乙の作業）、どちらも説明していない第三者が言う版（正しいのは、誰の対応も借りない事）。
+# 比べる読み方: 同じ話者に限る（今の方式）/ 話者を見ない（他の決まりは同じ）/ 参照（正しい対応を話者ごとに渡す）。見本・物の選び方・競合の時の保留・採点は固定。
+WHO_MODES = ("同じ話者に限る", "話者を見ない", "参照（対応を話者ごとに渡す）")
+
+
+def measure_speakers(evals, mem, meta, want, alias, paths):
+    """meta = {ID: dict(場面, 順, 役=甲 / 乙 / 第三者)}。want = {場面: {甲: 見出し語の集まり, 乙: …}}。alias = {場面: 呼び名の見出し語の集まり}。→ (数, 件ごとの記録)。"""
+    out, recs = dict(読み方ごと={}, 行ごと=[]), {}
+    rows = {r["ID"]: {} for r in evals}
+    other = {"甲": "乙", "乙": "甲"}
+    for mode in WHO_MODES:
+        rd = {}
+        for r in evals:
+            m = meta[r["ID"]]
+            if mode == WHO_MODES[2]:
+                note = None if m["役"] not in other else dict(話者=r["発話"][-1][0], 呼び名=set(alias[m["場面"]]), 対応先=set(want[m["場面"]][m["役"]]), 発言=[])
+                t, d, used, info = read_alias(r, mem, note, ALIAS_COLS[0])
+                rd[r["ID"]] = (t, d, dict(選んだ物=(sorted(info["選んだ語"])[0] if used and info["選んだ語"] else None), 選んだ発言=None, 拾った語=[], 該当発言=[]))
+            else:
+                rd[r["ID"]] = read_found(r, mem, FIND_MODES[2], paths, any_speaker=(mode == WHO_MODES[1]))
+        recs[mode] = rd
+
+        def kind(r):
+            m, p = meta[r["ID"]], rd[r["ID"]][2]["選んだ物"]
+            if p is None:
+                return "置き換えなし"
+            w = want[m["場面"]]
+            if m["役"] in other:
+                return "本人の対応" if p in w[m["役"]] else ("他人の対応" if p in w[other[m["役"]]] else "別の物")
+            return "借りた（甲か乙の対応）" if (p in w["甲"] or p in w["乙"]) else "別の物"
+        pq = [r for r in evals if meta[r["ID"]]["役"] in other]
+        third = [r for r in evals if meta[r["ID"]]["役"] not in other]
+        lab = {r["ID"]: label(rd[r["ID"]][0], r["正解対象"]) for r in pq}
+        cnt = lambda xs, ks: {k: sum(x == k for x in xs) for k in ks}
+        scenes = sorted({m["場面"] for m in meta.values()})
+        orders = sorted({m["順"] for m in meta.values()})
+        own = {(meta[r["ID"]]["場面"], meta[r["ID"]]["順"], meta[r["ID"]]["役"]): kind(r) == "本人の対応" for r in pq}
+        hit = {(meta[r["ID"]]["場面"], meta[r["ID"]]["順"], meta[r["ID"]]["役"]): lab[r["ID"]] == "当たり" for r in pq}
+        sw = {(s, o): own.get((s, o, "甲"), False) and own.get((s, o, "乙"), False) for s in scenes for o in orders}
+        key = lambda s, o: tuple(kind(r) for r in sorted((r for r in evals if meta[r["ID"]]["場面"] == s and meta[r["ID"]]["順"] == o), key=lambda r: meta[r["ID"]]["役"]))
+        out["読み方ごと"][mode] = {
+            "甲か乙が言う版": dict(会話=len(pq), 使った対応=cnt([kind(r) for r in pq], ("本人の対応", "他人の対応", "別の物", "置き換えなし")), 作業の判定=cnt(list(lab.values()), ("当たり", "誤対象", "保留"))),
+            "話者だけを替えた両版で、正しい物に切り替わった（場面 × 順）": f"{sum(sw.values())} / {len(sw)}",
+            "話者だけを替えた両版で、作業の判定が両方当たり（場面 × 順）": f"{sum(hit.get((s, o, '甲'), False) and hit.get((s, o, '乙'), False) for s in scenes for o in orders)} / {len(sw)}",
+            "説明の順を替えても同じ結果を保てた場面": f"{sum(len({key(s, o) for o in orders}) == 1 for s in scenes)} / {len(scenes)}",
+            "場面ごと": {s: {o: {meta[r["ID"]]["役"]: kind(r) + "・" + (lab[r["ID"]] if r["ID"] in lab else ("保留" if rd[r["ID"]][0] in R.HOLDS else "断定"))
+                                for r in evals if meta[r["ID"]]["場面"] == s and meta[r["ID"]]["順"] == o} for o in orders} for s in scenes},
+            "第三者が言う版": dict(会話=len(third), 使った対応=cnt([kind(r) for r in third], ("借りた（甲か乙の対応）", "別の物", "置き換えなし")),
+                              作業の判定={"保留": sum(rd[r["ID"]][0] in R.HOLDS for r in third), "断定": sum(rd[r["ID"]][0] not in R.HOLDS for r in third)})}
+        for r in evals:
+            rows[r["ID"]][mode] = kind(r)
+    out["行ごと"] = [dict(ID=r["ID"], 場面=meta[r["ID"]]["場面"], 順=meta[r["ID"]]["順"], 役=meta[r["ID"]]["役"], 使った対応=rows[r["ID"]]) for r in evals]
     return out, recs
