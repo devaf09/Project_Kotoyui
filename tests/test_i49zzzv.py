@@ -85,3 +85,18 @@ def test_line_runner_outputs_ranks_without_words():
     assert len(out["検索"]) == 21 and by["見出し語・同じ重さ"]["全体"]["問い"] == 3 and by["属性・全部の語・同じ重さ"]["全体"]["一位"] >= 2 and by["文字 + 属性・全部の語・同じ重さ"]["全体"]["問い"] == 3
     assert out["問いごと"][0]["順位"]["属性・全部の語・同じ重さ"] == 1 and out["問いごと"][0]["上位"]["属性・全部の語・同じ重さ"][0] == "000001:0"
     assert "金入れ" not in json.dumps(out, ensure_ascii=False) and len(out["例"]) == 2
+
+
+def test_pair_reach_scores_single_words_and_keeps_counts():
+    attr = AB.AttrBase(board())
+    voc = G.Vocab(LINES, attr)
+    n = lambda *ws: [(w, "NOUN", False) for w in ws]
+    pairs = [dict(id="S1", q=n("金入れ"), t=n("財布")), dict(id="S2", q=n("列車"), t=n("汽車")), dict(id="S3", q=n("金入れ", "持つ"), t=n("財布")),
+             dict(id="S4", q=n("何処か"), t=n("山")), dict(id="S5", q=n("山"), t=n("知らない語")), dict(id="S6", q=n("川"), t=n("川"))]
+    recs = G.pair_reach(pairs, voc, detail=True)
+    assert [r["rank"] for r in recs[:2]] == [1, 1] and [r["cls"] for r in recs[2:]] == ["句どうし（採点しない）", "問いの語に項目が無い", "相方が棚の語に無い", "同じ見出し語"]
+    s = G.pair_reach(pairs, voc, k=1)
+    assert s["採点した対"] == 2 and s["一位"] == 2 and s["分け"]["相方が上に来る"] == 2 and sum(s["分け"].values()) == 6
+    assert G.pair_reach(pairs, G.Vocab(LINES, attr, swap=True), k=1)["一位"] == 0
+    out = R.run_pairs(LINES, [dict(問ID=p["id"]) for p in pairs], {f"対|{p['id']}|問": p["q"] for p in pairs} | {f"対|{p['id']}|本": p["t"] for p in pairs}, attr, k=1)
+    assert out["そのまま"]["一位"] == 2 and len(out["対ごと"]) == 6 and "財布" not in str(out)

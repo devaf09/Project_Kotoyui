@@ -11,6 +11,8 @@ run125 で、問いと正解の行で文字が重ならない問いは、文字�
   LineAttr(lines, vocab)     段 2: 行の検索に入れる。scores(問いの語, how, weight) → 行ごとの点 = 問いの語ごとに「その行の語の内で一番近い物の近さ」を取り、平均する。
                              how = "全部の語"（同じ見出し語が有れば 1）/ "違う語だけ"（同じ見出し語は見ない = 表記が違う語の属性だけ）/ "同じ見出し語だけ"（属性を使わない比べ役。同じ見出し語が有れば 1、無ければ 0）。weight = "同じ重さ" / "珍しさ"（log(行の数 ÷ その見出し語を持つ行の数)。棚から数える）。
   fuse(a, b)                 2 つの点を、順位の平均で合わせる（重みを手で置かないため。同点は悪い方）。高い方が上。
+  pair_reach(pairs, vocab, shift)   段 1 の数え直し: 人が付けた言い換えの対（問いの語 → 本文の語）で、相方が棚の語の中で何番目に来るか。対の両側が内容語 1 つずつの時だけ採点し、
+                             句どうしの対・語板に項目が無い対・相方が棚の語に無い対は、採点せずに件数を残す。shift ≠ 0 なら、対 i の問いの語で 対 i+shift の本文の語を見る（当てずっぽう）。
 乱数は使わない。手で置いた物: 使う品詞（I49zzzl と同じ）、近さを cos にした事、k = 10、行の点を「一番近い語の平均」にした事、合わせ方を順位の平均にした事。
 """
 from __future__ import annotations
@@ -172,3 +174,42 @@ def rank_desc(sc):
 
 def fuse(a, b):
     return -(rank_desc(a) + rank_desc(b)) / 2.0
+
+
+PAIR_CLASSES = ("句どうし（採点しない）", "同じ見出し語", "問いの語に項目が無い", "相方が棚の語に無い", "相方が上に来る", "相方が上に来ない")
+
+
+def pair_reach(pairs, vocab, shift=0, k=10, detail=False):
+    """pairs: [dict(id, q=問いの側の語の並び, t=本文の側の語の並び)]。"""
+    by_lem = {}
+    for w, i in vocab.ix.items():
+        by_lem.setdefault(w[0], []).append(i)
+    recs = []
+    for i, p in enumerate(pairs):
+        t = pairs[(i + shift) % len(pairs)]
+        qw = list(dict.fromkeys((x[0], x[1]) for x in p["q"]))
+        tw = list(dict.fromkeys((x[0], x[1]) for x in t["t"]))
+        rec = dict(id=p["id"], rank=None)
+        if len(qw) != 1 or len(tw) != 1:
+            rec["cls"] = PAIR_CLASSES[0]
+        elif qw[0][0] == tw[0][0]:
+            rec["cls"] = PAIR_CLASSES[1]
+        else:
+            sc = vocab.near(qw[0])
+            cand = by_lem.get(tw[0][0], [])
+            if sc is None:
+                rec["cls"] = PAIR_CLASSES[2]
+            elif not cand:
+                rec["cls"] = PAIR_CLASSES[3]
+            else:
+                sc = sc.copy()
+                if qw[0] in vocab.ix:
+                    sc[vocab.ix[qw[0]]] = -2.0
+                rec["rank"] = int(np.sum(sc >= max(sc[j] for j in cand)))
+                rec["cls"] = PAIR_CLASSES[4] if rec["rank"] <= k else PAIR_CLASSES[5]
+        recs.append(rec)
+    if detail:
+        return recs
+    ranks = [r["rank"] for r in recs if r["rank"] is not None]
+    return dict(ずらし=shift, k=k, 対の数=len(pairs), 棚の語の数=len(vocab.words), 分け={c: sum(r["cls"] == c for r in recs) for c in PAIR_CLASSES}, 採点した対=len(ranks),
+                一位=sum(r == 1 for r in ranks), 百位以内=sum(r <= 100 for r in ranks), 順位の真ん中=float(np.median(ranks)) if ranks else None)

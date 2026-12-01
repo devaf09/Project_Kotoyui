@@ -5,6 +5,9 @@
              棚の行と問いの文を GiNZA（ja_ginza）で解析して conllu にする。sent_id は「行|作品ID|行の番号」「問|問ID」。
   数える:    python tools/i49zzzv_word_gate_run.py --lines <行の表.tsv> --q17 <問いの表.tsv> --conllu <上の conllu> --content <content_boards.json> --out <数.json> [--examples <例.json>] [--k 10] [--picks 6]
   行で引く:  上の「数える」に --lines_run を足す。行の検索に入れた時の、正解の行の順位（文字 2 つ組の珍しさの数え / 属性 4 通り / 属性を入れ替えた比べ / 文字と属性を順位の平均で合わせた物）。
+  対で数える: python tools/i49zzzv_word_gate_run.py --lines <行> --q17 <問い> --pairs <言い換えの対.tsv（問ID / 問いの語 / 本文の語）> --parse <出す conllu>   （対の両側を語に切る。sent_id は「対|問ID|問」「対|問ID|本」）
+             python tools/i49zzzv_word_gate_run.py --lines <行> --q17 <問い> --conllu <棚と問いの conllu> --content <content_boards.json> --pairs <対.tsv> --pairs_conllu <上の conllu> --out <数.json>
+             人が付けた対で、相方が棚の語の中で何番目に来るか（出す数は、問ID・分け・順位だけ。語は入れない）。
 出す数（--out）には、語そのものを入れない（数と問いの ID だけ）。黄金比の歩みで選んだ例（語が入る）は --examples の別のファイルに出す（リポジトリには入れない）。
 """
 from __future__ import annotations
@@ -107,6 +110,16 @@ def run_lines(rows, lines, queries, table, attr, picks=6):
     return out
 
 
+def run_pairs(lines, table, toks, attr, k=10):
+    voc, swp = G.Vocab(lines, attr), G.Vocab(lines, attr, swap=True)
+    pairs = [dict(id=r["問ID"], q=toks.get(f"対|{r['問ID']}|問", []), t=toks.get(f"対|{r['問ID']}|本", [])) for r in table]
+    n = len(pairs)
+    shifts = [s for s in (1, n // 3, n // 2) if 0 < s < n]
+    recs = G.pair_reach(pairs, voc, 0, k, detail=True)
+    return dict(対の数=n, そのまま=G.pair_reach(pairs, voc, 0, k), 属性を入れ替えた=G.pair_reach(pairs, swp, 0, k), 相方をずらした=[G.pair_reach(pairs, voc, s, k) for s in shifts],
+                対ごと=[dict(問ID=r["id"], 分け=r["cls"], 順位=r["rank"]) for r in recs])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lines", required=True)
@@ -117,15 +130,36 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--examples")
     ap.add_argument("--lines_run", action="store_true")
+    ap.add_argument("--pairs")
+    ap.add_argument("--pairs_conllu")
     ap.add_argument("--k", type=int, default=10)
     ap.add_argument("--picks", type=int, default=6)
     a = ap.parse_args()
     rows, table = read_lines(a.lines), read_table(a.q17)
+    if a.parse and a.pairs:
+        import spacy
+        nlp = spacy.load("ja_ginza")
+        sents = [(f"対|{r['問ID']}|{side}", r[col]) for r in read_table(a.pairs) for side, col in (("問", "問いの語"), ("本", "本文の語"))]
+        with open(a.parse, "w", encoding="utf-8", newline="\n") as f:
+            for (sid, _), doc in zip(sents, nlp.pipe([t for _, t in sents])):
+                f.write(f"# sent_id = {sid}\n")
+                for i, t in enumerate(doc, 1):
+                    head = 0 if t.head.i == t.i else t.head.i + 1
+                    f.write("\t".join([str(i), t.text, t.lemma_, t.pos_, t.tag_, "_", str(head), t.dep_, "_", "_"]) + "\n")
+                f.write("\n")
+        print(json.dumps(dict(解析した文=len(sents)), ensure_ascii=False))
+        return
     if a.parse:
         print(json.dumps(dict(解析した文=parse(rows, table, a.parse)), ensure_ascii=False))
         return
     lines, queries = load(rows, table, L.read_conllu(a.conllu))
     attr = AB.AttrBase(json.load(open(a.content, encoding="utf-8")))
+    if a.pairs:
+        out = run_pairs(lines, read_table(a.pairs), L.read_conllu(a.pairs_conllu), attr, a.k)
+        with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(out, f, ensure_ascii=False, indent=1)
+        print(json.dumps(out, ensure_ascii=False))
+        return
     if a.lines_run:
         out = run_lines(rows, lines, queries, table, attr, a.picks)
         with open(a.out, "w", encoding="utf-8", newline="\n") as f:
