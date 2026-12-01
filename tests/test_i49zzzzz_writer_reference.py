@@ -126,3 +126,15 @@ def test_board_hold_and_call():
     assert W.board_miss(row, W.board_run(row, tie="新しい方")) == "別の問いを選んだ" and W.board_miss(row, W.board_run(row, tie="保留")) == "過剰保留"
     noq = mk([("A", q([y, "は", "後", "。"])), ("A", q([x, "を", "頼む", "。"])), ("B", bare("直す", "完了"))])
     assert W.board_pick(noq, use_q=False, tie="保留")[0] == R.UNDECIDABLE and W.board_pick(noq, tie="保留")[0] == R.UNDECIDABLE
+
+
+def test_touch_scores_and_mix():
+    x, y = "橋", "門"
+    us = [("佐藤", q([x, "を", "塗る", "の", "は", "？"])), ("田中", q([y, "の", "鍵", "は", "？"])),
+          ("鈴木", [(1, "塗る", "VERB", 0, "ROOT", "塗り"), (2, "終える", "VERB", 1, "compound", "終え"), (3, "た", "AUX", 1, "aux", "た")])]
+    us[0] = (us[0][0], [(i, w, "VERB" if w == "塗る" else p_, h, d, s_) for i, w, p_, h, d, s_ in us[0][1]])
+    row = conv("t", "g", us, [x, y], x, "完了")
+    sc = W.touch_scores(row)
+    assert sc[x] == (0, 1) and sc[y] == (0, 0)                                                  # 「塗る」が、橋の問いの近くと最終発話に出る
+    assert W.touch_pick(row, True)[0] == x and W.touch_pick(row, False)[0] == T.NO_CLUE
+    assert W.pick_target(row, "板と手触り")[0] == x and W.pick_target(row, W.BOARD_HOLD)[0] == R.UNDECIDABLE

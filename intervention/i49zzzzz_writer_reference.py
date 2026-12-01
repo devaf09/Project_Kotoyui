@@ -39,7 +39,7 @@ BOARD_HOLD = "板・決め手が無ければ保留"
 BOARD_NOQ = "板・「？」を見ない"
 BOARDS = {BOARD: dict(use_q=True, tie="新しい方"), BOARD_HOLD: dict(use_q=True, tie="保留"), BOARD_NOQ: dict(use_q=False, tie="保留")}
 BOARD_STATE = "板で対象を決めて最終発話を読む"
-TARGET_METHODS = ("直近名", "直前の対象・新しい方", "直前の対象・一つだけ", BOARD, BOARD_HOLD, BOARD_NOQ)
+TARGET_METHODS = ("直近名", "直前の対象・新しい方", "直前の対象・一つだけ", BOARD, BOARD_HOLD, BOARD_NOQ, "手触り・名前の語", "手触り・名前と近くの語", "板と手触り")
 STATE_METHODS = ("今の方式", "答えの中だけ", "直前の対象・新しい方", "直前の対象・一つだけ", "対象を渡して最終発話を読む", BOARD_STATE)
 NULL = "確かめの世界"
 
@@ -183,11 +183,69 @@ def board_miss(row, b):
     return "別の問いを選んだ"
 
 
+CONTENT = ("NOUN", "PROPN", "VERB", "ADJ", "ADV")
+
+
+def touch_scores(row):
+    """手触りの語（run151 の下調べ。run149・run150 の会話を開発用に使う）。最終発話の語と、候補ごとの語の重なり。→ {候補: (名前の点, 近くの点)}。
+    名前の点 = 候補の名前を作る語の見出し語が最終発話に出る数 + 候補の名前の 2 字の並びが最終発話の文字に出る数。
+    近くの点 = 最終発話より前で、その候補だけが出る区間の内容語（名詞・動詞・形容詞・副詞の見出し語。名前の語は除く）の内、
+               もう一方の候補の区間には出ず、最終発話に出る語の数。"""
+    us, cands = row["発話"], row["候補"]
+    fin_text, fin_toks = us[-1][1], us[-1][2]
+    F = {t[1] for t in fin_toks if t[2] in CONTENT}
+    name_lem, near = {c: set() for c in cands}, {c: set() for c in cands}
+    for who, text, toks in us[:-1]:
+        flat = "".join(text.split())
+        spans, k = [], 0
+        for t in toks:
+            w = "".join(t[5].split())
+            spans.append((k, k + len(w)))
+            k += len(w)
+        at = 0
+        for g in segments(flat):
+            a = flat.find(g, at)
+            b = a + len(g)
+            at = b
+            seg = [t for t, (x, y) in zip(toks, spans) if x < b and y > a]
+            inside = [c for c in cands if c in g]
+            for c in inside:
+                tt = T.target_tokens(seg, c)
+                name_lem[c] |= {t[1] for t in tt if t[2] in CONTENT}
+                if len(inside) == 1:
+                    ids = {t[0] for t in tt}
+                    near[c] |= {t[1] for t in seg if t[2] in CONTENT and t[0] not in ids}
+    out = {}
+    for c in cands:
+        o = [x for x in cands if x != c]
+        other_near = set().union(*(near[x] for x in o)) if o else set()
+        other_name = set().union(*(name_lem[x] for x in o)) if o else set()
+        grams = {c[i:i + 2] for i in range(len(c) - 1)}
+        out[c] = (len(F & (name_lem[c] - other_name)) + sum(g in fin_text for g in grams), len(F & (near[c] - other_near - name_lem[c])))
+    return out
+
+
+def touch_pick(row, use_near):
+    sc = {c: (a + (b if use_near else 0)) for c, (a, b) in touch_scores(row).items()}
+    top = max(sc.values()) if sc else 0
+    best = [c for c in sc if sc[c] == top]
+    return (best[0], None) if top > 0 and len(best) == 1 else (T.NO_CLUE, None)
+
+
+TOUCH = {"手触り・名前の語": False, "手触り・名前と近くの語": True}
+MIX = "板と手触り"
+
+
 def pick_target(row, method):
     """→ (対象 / 保留の印, 名前を拾った発話の番号 か None)。"""
     us, cands = row["発話"], row["候補"]
     if method in BOARDS:
         return board_pick(row, **BOARDS[method])
+    if method in TOUCH:
+        return touch_pick(row, TOUCH[method])
+    if method == MIX:                                              # 手触りで 1 つに決まればそれ、決まらなければ板（決め手が無ければ保留）
+        t = touch_pick(row, True)
+        return t if t[0] not in R.HOLDS else board_pick(row, **BOARDS[BOARD_HOLD])
     if method == "直近名":
         best = None
         for k, (_, text, *_r) in enumerate(us, 1):
