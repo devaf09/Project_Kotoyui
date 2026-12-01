@@ -66,6 +66,18 @@ class OrderIndex:
         q = S.pair_perm(self.word(query[0]), self.word(query[1]), self.idx)
         return (np.real(self.k @ np.conj(q)) / self.dims).astype(np.float32)
 
+    def scores_text(self, text):
+        """問いの文から。行と同じ作りで、文の語（words_of）の組を結んで足した物との近さ。語が 2 つ未満なら全部 0。"""
+        if self.kind == "属性だけ":
+            return self.flat.scores([text])
+        ws = B.words_of(text)
+        pairs = list(zip(ws, ws[1:])) if self.kind == "隣の組" else [(ws[a], ws[b]) for a in range(len(ws)) for b in range(a + 1, len(ws))]
+        q = np.zeros(self.dims, dtype=np.complex64)
+        for a, b in pairs:
+            if a != b:
+                q += S.pair_perm(self.word(a), self.word(b), self.idx)
+        return (np.real(self.k @ np.conj(q)) / self.dims).astype(np.float32)
+
 
 def order_eval(index, queries, detail=False):
     """detail=True なら、問いごとの「正解が罠より上の割合」の並びを返す（例を出すため）。"""

@@ -467,3 +467,45 @@ def repeat_sets(add):
     out["全部の言い方 × 題材の前半"] = [x for x in add if x[0] in topics[:half]]
     out["全部の言い方 × 題材の後半"] = [x for x in add if x[0] in topics[half:]]
     return out
+
+
+def neutral_keep(state_train, neutral, mixed=False):
+    """状態を変えない文（相づち、道具に触れるだけの文。研究担当の Q14 (3)）を、文から状態を読む段が「何も無い」と読めるか（run131）。
+    「何も無い」と読めば、覚えている状態はそのまま残る。別の状態と読めば、覚えている状態を上書きしてしまう。
+    題材を 1 つずつ抜く。学びは 2 通り: 元の例だけ / 元の例に、他の題材の「状態を変えない文」を足した物。mixed=True なら学びの印を混ぜる（確かめの世界）。
+    → 当て方ごとに、学びごとの dict(行, 残った, 行ごと=[読んだ状態])。行ごとの並びは neutral の順（文は出さない）。"""
+    out = {}
+    g_old, y_old = [K.grams(t) for _, t, _ in state_train], [y for _, _, y in state_train]
+    g_new, y_new = [K.grams(t) for _, t, _ in neutral], [y for _, _, y in neutral]
+    if mixed:
+        y_old, y_new = P.mix(y_old), P.mix(y_new)
+    for method in P.METHODS[1:]:
+        res = {}
+        for name, use_new in (("元の例だけ", False), ("状態を変えない文を足す", True)):
+            read = []
+            for i, (d, _, _) in enumerate(neutral):
+                tg = [g for g, x in zip(g_old, state_train) if x[0] != d] + ([g for g, x in zip(g_new, neutral) if x[0] != d] if use_new else [])
+                ty = [y for y, x in zip(y_old, state_train) if x[0] != d] + ([y for y, x in zip(y_new, neutral) if x[0] != d] if use_new else [])
+                read.append(P.guess_near(tg, ty, g_new[i]) if method == P.METHODS[1] else P.guess_center(P.centers(tg, ty), g_new[i]))
+            res[name] = dict(行=len(read), 残った=sum(y == NOTHING for y in read), 行ごと=read)
+        out[method] = res
+    return out
+
+
+def neutral_cost(state_train, neutral):
+    """状態を変えない文を学びに足すと、元の例の読み取りがどう変わるか（題材を 1 つ抜く。元の例の行だけを採点）。
+    → 当て方ごとに dict(足す前, 足した後)。それぞれ 行・当たり・「何も無い」と読み違えた行（状態の有る文を、何も無いと読んだ数）。"""
+    out = {}
+    for name, tr in (("足す前", state_train), ("足した後", state_train + neutral)):
+        gs, ys = [K.grams(t) for _, t, _ in tr], [y for _, _, y in tr]
+        for method in P.METHODS[1:]:
+            st = dict(行=0, 当たり=0, 何も無いと読み違えた=0)
+            for i in range(len(state_train)):
+                d = tr[i][0]
+                a = [j for j, x in enumerate(tr) if x[0] != d]
+                y = P.guess_near([gs[j] for j in a], [ys[j] for j in a], gs[i]) if method == P.METHODS[1] else P.guess_center(P.centers([gs[j] for j in a], [ys[j] for j in a]), gs[i])
+                st["行"] += 1
+                st["当たり"] += y == ys[i]
+                st["何も無いと読み違えた"] += y == NOTHING and ys[i] != NOTHING
+            out.setdefault(method, {})[name] = st
+    return out

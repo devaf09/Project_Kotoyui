@@ -170,3 +170,17 @@ def test_repeat_sets_same_size_split():
     assert set(r) == {"言い方 1 つ目 × 全題材", "言い方 2 つ目 × 全題材", "全部の言い方 × 題材の前半", "全部の言い方 × 題材の後半"}
     assert all(len(v) == 8 for v in r.values())
     assert all(t.endswith("い") for _, t, _ in r["言い方 1 つ目 × 全題材"]) and {d for d, _, _ in r["全部の言い方 × 題材の後半"]} == {"丙", "丁"}
+
+
+def test_neutral_lines_keep_state_only_after_learning_them():
+    import i49zzzr_cue_state as R2
+    old = [(d, t, y) for d in ("甲", "乙", "丙") for t, y in ((f"{d}の作業は全部終わったよ", "完了"), (f"{d}の作業は途中で止めたよ", "中断"))]
+    neu = [(d, t, "何も無い") for d in ("甲", "乙", "丙") for t in ("うん、そうなんだね", f"この{d}の道具は使いやすいね")]
+    k = R2.neutral_keep(old, neu)
+    for m in k:
+        assert k[m]["元の例だけ"]["残った"] == 0 and k[m]["元の例だけ"]["行"] == 6          # 学びに「何も無い」が無ければ、必ず何かの状態と読む
+        assert k[m]["状態を変えない文を足す"]["残った"] == 6 and len(k[m]["状態を変えない文を足す"]["行ごと"]) == 6
+    c = R2.neutral_cost(old, neu)
+    for m in c:
+        assert c[m]["足す前"]["行"] == 6 and c[m]["足した後"]["行"] == 6 and c[m]["足す前"]["何も無いと読み違えた"] == 0
+        assert c[m]["足した後"]["当たり"] >= c[m]["足す前"]["当たり"] - 1

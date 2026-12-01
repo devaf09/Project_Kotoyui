@@ -7,6 +7,7 @@
   words_of(line)        問いの材料の「語」: 漢字かカタカナが 2 文字以上続く所（解析器も辞書も使わない。問いを作るためだけの切り方）。
   make_queries(lines)   行を黄金比の歩みで選び、その行の語 1 つ・2 つの問いを作る。正解は、その語を全部含む行の集合（同じ表記の問い）。
                         語は、棚の中で出る行の数（1 行だけ・2〜10 行・11 行以上）で分けて集計する。
+  FlatIdf / FlatWords   比べ役を 2 つ足した物: 数えに珍しさの重み、同じ語の数（文字列探し）。
   flat_counts / flat_waves   平らな検索（比べ役）。全部の行と 1 つずつ比べる。文字 2 つ組の数えの近さ / 文字 2 つ組の波の和の位相（I49zzzs の text_key）の近さ。
   order_pairs / order_summary   語の順が要る問いの材料（同じ 2 語が、両方の順で出る行）を数える。
   evaluate(...)         正解の集合の一番上の順位（1 位・10 位以内・順位の逆数の平均）、1 位が同じ本の別の章だった割合、別の本だった割合、1 問あたりの時間、保存量。
@@ -154,6 +155,40 @@ class FlatCounts:
 
     def storage(self):
         return dict(単位="組と数の対", 数=self.size)
+
+
+class FlatIdf(FlatCounts):
+    """平らな検索・数えに珍しさの重み: 文字 2 つ組ごとに log(行の数 ÷ その組を持つ行の数) を掛けてから cos（重みは棚から数える。手で置く値は無い）。"""
+    name = "平ら・文字 2 つ組の数え（珍しさの重み）"
+
+    def __init__(self, rows):
+        super().__init__(rows)
+        df = Counter(k for g in self.g for k in g)
+        n = len(self.g)
+        self.idf = {k: float(np.log(n / v)) for k, v in df.items()}
+        self.g = [{k: v * self.idf[k] for k, v in g.items()} for g in self.g]
+        self.norm = [float(np.sqrt(sum(v * v for v in g.values()))) or 1.0 for g in self.g]
+
+    def scores(self, query):
+        q0 = sum((grams(w) for w in query), Counter())
+        q = {k: v * self.idf[k] for k, v in q0.items() if k in self.idf}
+        qn = float(np.sqrt(sum(v * v for v in q.values()))) or 1.0
+        return np.asarray([sum(v * g.get(k, 0) for k, v in q.items()) / (qn * n) for g, n in zip(self.g, self.norm)], dtype=np.float32)
+
+
+class FlatWords:
+    """平らな検索・同じ語: 問いの語（words_of）の内、行にそのまま入っている語の数（文字列探し。比べ役）。"""
+    name = "平ら・同じ語の数"
+
+    def __init__(self, rows):
+        self.lines = [ln for _, _, _, ln in rows]
+
+    def scores(self, query):
+        ws = sorted({w for q in query for w in words_of(q)})
+        return np.asarray([sum(w in ln for w in ws) for ln in self.lines], dtype=np.float32)
+
+    def storage(self):
+        return dict(単位="文字", 数=sum(len(ln) for ln in self.lines))
 
 
 class FlatWaves:
