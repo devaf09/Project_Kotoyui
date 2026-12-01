@@ -98,6 +98,53 @@ def material(evals, mem, notes, names):
     return dict(対=len(pairs), **c)
 
 
+def diagnose(ev, mem, gold, names, paths, ids, path):
+    """原因を見る表（#127。語が入るので PC・掲示板の中だけ）。読み方・資料・見本は変えない。→ {ID: 最初に外れた条件と数}（語は入れない）。"""
+    out, lines = {}, ["ID\t段\t発話\t番号\t表の形\t見出し語\t品詞\t掛かる先\t掛かり方\t印"]
+    for r in ev:
+        if r["ID"] not in ids:
+            continue
+        g = gold[r["ID"]]
+        who, _, toks = r["発話"][-1]
+        rk = D.keys(toks)["物"]
+        ms = [mem.get(c) for c in r["候補"]]
+        known = lambda n: any(m is not None and m["物"].get(n, 0) > 0 for m in ms)
+        info = D.find_note(r, mem, D.FIND_MODES[2], paths)
+        hit = set(info["拾った語"])
+        want = set(names[r["対"]]["日誌の呼び名"])
+        real = r["発話"][g["本物"] - 1][2] if g["本物"] else []
+        state = info.get("該当発言の様子", {})
+        if not hit:
+            why = "返事の物が全部、候補の日誌に在る語として除かれた" if all(known(n) for n in rk) else "日誌に無い返事の物が、同じ話者の前の発話に名詞の見出し語として出ていない"
+        elif g["本物"] not in info["該当発言"]:
+            why = "本物の説明に、拾った語が名詞の見出し語として出ていない"
+        elif state[g["本物"]][2] is None:
+            why = "本物の説明から物を選べない（同点・道が無い・日誌の物が無い）"
+        elif state[g["本物"]][1]:
+            why = "本物の説明の道が見本に無い"
+        elif info["選んだ発言"] is None:
+            why = "本物も言及も通って、選ぶ物が食い違う"
+        else:
+            why = "通った"
+        out[r["ID"]] = {"最初に外れた条件": why, "返事の名詞の数": len(rk), "その内、候補の日誌に無い数": sum(not known(n) for n in rk), "拾った語の数": len(hit),
+                        "該当発言": info["該当発言"], "本物の発言": g["本物"], "言及の発言": g["言及"],
+                        "本物の説明で選んだ物が意図どおり": (state[g["本物"]][2] in want) if g["本物"] in state else None,
+                        "本物の説明に、意図した物が名詞の見出し語として出ている": bool(want & D.keys(real)["物"]) if real else None}
+        for stage, k in (("返事", len(r["発話"])), ("本物の説明", g["本物"]), ("単なる言及", g["言及"])):
+            if not k:
+                continue
+            for t in r["発話"][k - 1][2]:
+                mark = "拾った語" if (t[2] in D.NOUNS and t[1] in hit) else ("意図した物" if (t[2] in D.NOUNS and t[1] in want) else ("日誌の物" if (t[2] in D.NOUNS and known(t[1])) else ""))
+                lines.append("\t".join(str(v) for v in (r["ID"], stage, k, t[0], t[5], t[1], t[2], t[3], t[4], mark)))
+        if real:
+            lines.append("\t".join(str(v) for v in (r["ID"], "道", g["本物"], "", "拾った語 → 選んだ物", state.get(g["本物"], ([None],))[0][0], "", "", "", "")))
+            lines.append("\t".join(str(v) for v in (r["ID"], "道", g["本物"], "", "拾った語 → 意図した物", D.dep_path(real, hit, want), "", "", "", "")))
+        lines.append("\t".join(str(v) for v in (r["ID"], "まとめ", "", "", why, "・".join(sorted(hit)), "", "", "", "")))
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--notes", required=True)
@@ -112,6 +159,7 @@ def main():
     ap.add_argument("--gold", help="説明を会話から見付ける開発用（#121）。表 = ID / 条件 / 本物の発言番号 / 言及の発言番号（番号は 1 始まり、無ければ空）。採点にだけ使う")
     ap.add_argument("--samples", help="見本にする説明の表（#124。別の資料の説明の表。--gold と一緒に使う）")
     ap.add_argument("--samples_conllu", help="見本の説明の conllu")
+    ap.add_argument("--diagnose", help="原因を見る会話の ID（「,」区切り。--gold・--samples と一緒に使う）。語の表を --evidence の先に書き、標準出力には最初に外れた条件だけを出す")
     ap.add_argument("--evidence", help="件ごとの候補語と選んだ語の表を書き出す先（tsv。語が入るので材料と同じ扱い。標準出力には出さない）")
     a = ap.parse_args()
     notes = read_tsv(a.notes)
@@ -146,6 +194,10 @@ def main():
                           if D.dep_path(t, names[k]["呼び名"], names[k]["交換先"]) in paths)
             extra = {"見本": {"説明の数": len(snt[D.NOTE_TRUE]), "道が取れた説明": n_ok, "道の種類": sorted(paths), "見本の conllu に無い文": sm,
                               "単なる言及で、呼び名と一緒に出る物までの道が見本と同じ会話（再使用の版、2 条件の延べ）": mention}}
+        if a.diagnose:
+            res = diagnose(ev, mem, gold, names, paths, {x.strip() for x in a.diagnose.split(",") if x.strip()}, a.evidence)
+            print(json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+            return
         got, recs = D.measure_found(ev, mem, gold, {k: sorted(v["日誌の呼び名"]) for k, v in names.items()}, paths)
         got.update(extra)
         res = dict(conllu_に無い文=missing + m2 + m3, 会話=len(ev), 日誌=len(logs), 条件ごとの会話={c: sum(g["条件"] == c for g in gold.values()) for c in sorted({g["条件"] for g in gold.values()})},

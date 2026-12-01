@@ -184,3 +184,23 @@ def test_dep_path_templates_pick_naming_shape():
     res, _ = D.measure_found([row], mem, {"a": dict(条件="説明と言及", 本物=1, 言及=2)}, {"1": {"板"}}, paths)
     a = res["読み方ごと"][D.FIND_MODES[2]]["説明と言及"]["呼び名を再使用する版"]
     assert a["本物の説明の扱い"] == {"通した（見本と同じ道）・物を選べた": 1} and a["単なる言及の扱い"] == {"外した（見本に無い道）": 1} and a["当たり"] == 1
+
+
+def test_diagnose_names_first_failed_condition(tmp_path):
+    import i49zzzzz_alias_note_run as A
+    name = [(1, "渡し", "NOUN", 3, "nsubj", "渡し"), (2, "は", "ADP", 1, "case", "は"), (3, "板", "NOUN", 0, "ROOT", "板")]
+    odd = [(1, "渡し", "VERB", 3, "nsubj", "渡し"), (2, "は", "ADP", 1, "case", "は"), (3, "板", "NOUN", 0, "ROOT", "板")]                      # 同じ字でも名詞に切れていない
+    work = [(1, "渡し", "NOUN", 5, "obl", "渡し"), (2, "と", "ADP", 1, "case", "と"), (3, "錠", "NOUN", 5, "obj", "錠"), (4, "を", "ADP", 3, "case", "を"), (5, "運ぶ", "VERB", 0, "ROOT", "運ぶ")]
+    mem = D.memory([{"作業": "橋", "語の並びたち": [phrase("板", "渡す")]}, {"作業": "門", "語の並びたち": [phrase("錠", "回す")]}])
+
+    def mk3(i, first):
+        us = [("鈴", first), ("鈴", work), ("佐", q(["橋", "は", "？"])), ("鈴", phrase("渡し", "見る"))]
+        return dict(conv(i, "A 版", us, ["橋", "門"], "橋", "完了"), 対="1", 版="A")
+    gold = {i: dict(条件="説明と言及", 本物=1, 言及=2) for i in ("ok", "ng")}
+    names = {"1": {"日誌の呼び名": {"板"}}}
+    out = A.diagnose([mk3("ok", name), mk3("ng", odd)], mem, gold, names, {"↑nsubj"}, {"ok", "ng"}, str(tmp_path / "d.tsv"))
+    assert out["ok"]["最初に外れた条件"] == "通った" and out["ok"]["本物の説明で選んだ物が意図どおり"] is True
+    assert out["ng"]["最初に外れた条件"] == "本物の説明に、拾った語が名詞の見出し語として出ていない" and out["ng"]["該当発言"] == [2]
+    text = (tmp_path / "d.tsv").read_text(encoding="utf-8")
+    assert "拾った語 → 意図した物\t↑nsubj" in text and "渡し" in text
+    assert all(w not in json.dumps(out, ensure_ascii=False) for w in ("橋", "門", "板", "渡し", "錠"))
