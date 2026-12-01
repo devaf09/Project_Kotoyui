@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 517 個。
+全部で 519 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -60,6 +60,7 @@
 | `i49zzzt_order.py` | I49zzzt 段 4: 語の順を区別する結び方 (b) を、本物の本の行で確かめる。 |
 | `i49zzzt_shelf.py` | I49zzzt: 取り外せる資料の記録を、波で持つ（持ち主の相談を研究担当がまとめた案 #39。未確定の試し）。まず作り物で、部品だけを確かめる段。 |
 | `i49zzzt_tree.py` | I49zzzt 段 3: 行 → 章 → 本 の木で引く。上の段の節で当たりを付けて降りる道と、葉（行）を直に引く道を比べる。 |
+| `i49zzzu_real.py` | I49zzzu 段 2: 状況波を、本物の行で見るための部品。場面 = 章。場面の鍵を「直前の数行」から作った時に、どこまで働くか。 |
 | `i49zzzu_scene.py` | I49zzzu: 状況波（場面の波）を一緒に入れると、状態を保てるか。持ち主の案を、まず作り物で確かめる段。 |
 
 ### そのほか
@@ -215,6 +216,7 @@
 | `i49zzzt_q17_run.py` | I49zzzt: 研究担当が作った問い（Q17 = 意味だけ近い問い、Q18 = 役の向きが逆の対）を、置いて有る 5 冊の行で測る道具。 |
 | `i49zzzt_shelf_run.py` | I49zzzt: 取り外せる資料の記録の、部品だけを作り物で確かめる道具（`intervention/i49zzzt_shelf.py`。段 1）。 |
 | `i49zzzt_tree_run.py` | I49zzzt 段 3: 行 → 章 → 本 の木で引く道具（`intervention/i49zzzt_tree.py`）。段 2 の lines.tsv（PC の中だけ）を読む。本文は出さない。 |
+| `i49zzzu_real_run.py` | I49zzzu 段 2: 状況波を本物の行で見る道具（`intervention/i49zzzu_real.py`）。場面 = 章。本文は出さない（数だけ）。 |
 | `i49zzzu_scene_run.py` | I49zzzu: 状況波（場面の波）を一緒に入れる案を、作り物で確かめる道具（`intervention/i49zzzu_scene.py`）。本物の文は使わない。 |
 
 ### そのほか
