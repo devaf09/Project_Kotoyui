@@ -601,7 +601,7 @@ def measure_speakers(evals, mem, meta, want, alias, paths):
 #   一番大きい物を使う。値が全く同じなら置き換えない。第三者にも同じ決め方（境目は足さない。生の点と差を残す）。
 # 手で置いた物（測る前に固定）: 次元 WAVE_DIMS、経験の重み（全部 1）、話者と呼び名を同じ重さで掛ける事、同点（全く同じ値）なら置き換えない事、点は次元で割るだけ（記憶の波は正規化しない）、
 #   記号の番号 = 全部の記号を字の順に並べた番号、波の作りの 3 乗（I49zzzs のまま）。
-WAVE_MODES = ("同じ話者に限る", "話者を見ない", "波で読み出す（話者と呼び名を結ぶ）", "対照: 波と経験の物を入れ替える")
+WAVE_MODES = ("同じ話者に限る", "話者を見ない", "波で読み出す（話者と呼び名を結ぶ）", "対照: 波と経験の物を入れ替える", "波で読み出す・境目 (a)", "対照: 入れ替え・境目 (a)")
 WAVE_DIMS = 1024
 WAVE_FLOOR = 0.5     # 案 (a) の境目: 一つの経験の大きさ 1 と混線 1 / √次元 の間（作りから置いた値。研究担当と決めるまで既定では使わない）
 
@@ -640,7 +640,7 @@ def wave_pick(exps, who, said, dims=WAVE_DIMS, swap=False, symbols=None, floor=N
     sc = {k: float(np.real(np.vdot(obj[k], v)) / dims) for k in roles}
     top = max(sc.values())
     best = [k for k in roles if sc[k] == top]
-    if floor is not None and top < floor:                    # 案 (a)（掲示板 #141）: 一つの経験を読んだ時の大きさ（作りの上で 1）に届かない読みは、誰の経験でもないとして使わない
+    if floor is not None and not top > floor:                # 案 (a)（掲示板 #141・#142）: 一番大きい点が境目を超え（等しいのは超えない）、かつ首位が一つの時だけ使う。点差ではなく一番大きい点で見る
         return None, sc
     return (best[0] if len(best) == 1 else None), sc
 
@@ -661,14 +661,14 @@ def measure_wave(evals, mem, meta, want, alias, dims=WAVE_DIMS):
                 objs = {es[k][2] for k in ok}
                 pick, sc = (ok[0] if len(objs) == 1 else None), {}
             else:
-                pick, sc = wave_pick(es, who, said, dims, swap=(mode == WAVE_MODES[3]), symbols=syms)
+                pick, sc = wave_pick(es, who, said, dims, swap=(mode in (WAVE_MODES[3], WAVE_MODES[5])), symbols=syms, floor=(WAVE_FLOOR if mode in WAVE_MODES[4:] else None))
             note = None if pick is None else dict(話者=who, 呼び名=set(es[pick][1]), 対応先=set(es[pick][2]), 発言=[])
             t, d, used, info = read_alias(r, mem, note, ALIAS_COLS[0])
             p = sorted(info["選んだ語"])[0] if used and info["選んだ語"] else None
             rd[r["ID"]] = (t, d, dict(選んだ物=p, 選んだ経験=pick if used else None, 点=sc))
             rows[r["ID"]]["点"][mode] = ({k: round(v, 4) for k, v in sc.items()} | ({"差（甲 − 乙）": round(sc["甲"] - sc["乙"], 4)} if {"甲", "乙"} <= set(sc) else {})) if sc else None
         out["読み方ごと"][mode], ks = _who_numbers(evals, meta, want, rd)
-        if mode == WAVE_MODES[3]:
+        if mode in (WAVE_MODES[3], WAVE_MODES[5]):
             out["読み方ごと"][mode]["入れ替えで動いた先（甲か乙が言う版）"] = dict(Counter(f"{meta[i]['役']} → {rd[i][2]['選んだ経験'] or 'なし'}の経験" for i in rd if meta[i]["役"] in ("甲", "乙")))
         if mode in WAVE_MODES[2:]:
             gap = lambda xs: [round(abs(rd[i][2]["点"]["甲"] - rd[i][2]["点"]["乙"]), 4) for i in xs if rd[i][2]["点"]]
@@ -679,5 +679,5 @@ def measure_wave(evals, mem, meta, want, alias, dims=WAVE_DIMS):
         for r in evals:
             rows[r["ID"]]["使った対応"][mode] = ks[r["ID"]]
     out["行ごと"] = list(rows.values())
-    out["手で置いた物"] = dict(次元=dims, 経験の重み="全部 1", 話者と呼び名="同じ重さで掛ける", 同点="全く同じ値なら置き換えない", 正規化="点を次元で割るだけ", 記号の番号="字の順", 波の作り="I49zzzs の waves（3 乗）")
+    out["手で置いた物"] = dict(境目_a=f"一番大きい点が {WAVE_FLOOR} を超え、首位が一つの時だけ使う（境目 (a) の 2 方式だけ）", 次元=dims, 経験の重み="全部 1", 話者と呼び名="同じ重さで掛ける", 同点="全く同じ値なら置き換えない", 正規化="点を次元で割るだけ", 記号の番号="字の順", 波の作り="I49zzzs の waves（3 乗）")
     return out, None

@@ -241,7 +241,7 @@ def test_wave_readout_given_true_experiences():
             rows.append(dict(conv(f"{o}{who}", "版", us, ["橋", "門"], gold, "完了"), 対="1", 版="A"))
             meta[f"{o}{who}"] = dict(場面="1", 順=o, 役=role)
     res, _ = D.measure_wave(rows, mem, meta, {"1": {"甲": ["板"], "乙": ["錠"]}}, {"1": ["渡し"]}, dims=256)
-    own, anyone, wave, swap = (res["読み方ごと"][m] for m in D.WAVE_MODES)
+    own, anyone, wave, swap, wf, sf = (res["読み方ごと"][m] for m in D.WAVE_MODES)
     assert own["甲か乙が言う版"]["使った対応"]["本人の対応"] == 4 and own["第三者が言う版"]["使った対応"]["置き換えなし"] == 2
     assert anyone["甲か乙が言う版"]["使った対応"]["置き換えなし"] == 4                                  # 2 つの経験が食い違い、誰にも使えない
     assert wave["甲か乙が言う版"]["使った対応"]["本人の対応"] == 4 and wave["話者だけを替えた両版で、正しい物に切り替わった（場面 × 順）"] == "2 / 2"
@@ -249,6 +249,8 @@ def test_wave_readout_given_true_experiences():
     assert swap["入れ替えで動いた先（甲か乙が言う版）"] == {"甲 → 乙の経験": 2, "乙 → 甲の経験": 2}
     g = wave["点差の大きさ"]
     assert g["甲か乙が言う版"]["一番小さい"] > 0.9 and g["第三者が言う版"]["一番大きい"] < 0.3              # 本人は差が 2 近く、第三者は混線の分だけ
+    assert wf["甲か乙が言う版"]["使った対応"]["本人の対応"] == 4 and wf["第三者が言う版"]["使った対応"]["置き換えなし"] == 2      # 境目 (a): 本人はそのまま、第三者は借りない
+    assert sf["甲か乙が言う版"]["使った対応"]["他人の対応"] == 4 and sf["第三者が言う版"]["使った対応"]["置き換えなし"] == 2
     third = [r["点"][D.WAVE_MODES[2]] for r in res["行ごと"] if r["役"] == "第三者"]
     assert len(third) == 2 and len({json.dumps(t, sort_keys=True) for t in third}) == 1                   # 説明の順を替えても同じ波（足す順に依らない）
     assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "板", "渡し", "錠"))
@@ -266,3 +268,10 @@ def test_wave_floor_keeps_a_third_party_from_borrowing():
     assert D.wave_pick(exps, "丙", {"渡し"}, 1024)[0] is not None                     # 境目なしでは第三者も借りる（run163 と同じ）
     assert D.wave_pick(exps, "丙", {"渡し"}, 1024, floor=D.WAVE_FLOOR)[0] is None
     assert D.wave_pick(exps, "甲", {"渡し"}, 1024, floor=D.WAVE_FLOOR)[0] == "甲"
+
+
+def test_wave_floor_needs_a_score_strictly_above_it():
+    exps = {"甲": ("甲", frozenset({"渡し"}), frozenset({"板"})), "乙": ("乙", frozenset({"渡し"}), frozenset({"錠"}))}
+    pick, sc = D.wave_pick(exps, "甲", {"渡し"}, 1024)
+    assert D.wave_pick(exps, "甲", {"渡し"}, 1024, floor=sc["甲"])[0] is None          # 等しいのは超えない
+    assert D.wave_pick(exps, "甲", {"渡し"}, 1024, floor=sc["甲"] - 1e-3)[0] == "甲"
