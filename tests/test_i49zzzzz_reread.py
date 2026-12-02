@@ -60,3 +60,35 @@ def test_no_double_registration_in_reread():
     assert repr(mem) == before
     r = X.world()[0]
     assert X.run(r, mem, X.METHODS[1])["読んだ発話の種類"] == 1
+
+
+def _c2(rows=None):
+    return {m: v["数"] for m, v in X.measure2(rows).items()}
+
+
+def test_dedup_reread_equals_first_read():
+    mem = X.diaries()
+    before = repr(mem)
+    for r in X.world2() + X.world_wiring():
+        a, b = X.run2(r, mem, X.METHODS2[0]), X.run2(r, mem, X.METHODS2[1])
+        assert (a["答え"], a["点差"], a["作業点"]) == (b["答え"], b["点差"], b["作業点"])
+    assert repr(mem) == before
+
+
+def test_content_selector_tie_adds_nothing():
+    mem = X.diaries()
+    for r in X.world2():
+        if r["種類"] == "紛らわしい別件":
+            j, looked = X.pick_by_content(r, mem, {len(r["発話"]) - 1})
+            assert j is None and looked == 3
+
+
+def test_content_selector_counts_on_new_pairs():
+    c = _c2()
+    s = c[X.METHODS2[3]]
+    assert (s["正しい発話を選べた"], s["保留→正解"], s["誤対象→正解"], s["正解→保留"], s["不要な追加"]) == (4, 2, 2, 2, 0 + 2)
+    assert s["選ぶために調べた件数"] == 30 and s["読んで足した件数"] == 6
+    n = c[X.METHODS2[2]]
+    assert n["保留→誤対象"] == 2
+    ref = c[X.METHODS2[4]]
+    assert ref["当たり"] == 10 and ref["正解→保留"] == 0 and ref["正解→誤対象"] == 0
