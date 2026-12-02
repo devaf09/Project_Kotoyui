@@ -744,6 +744,8 @@ def measure_place(evals, mem, meta, want, alias, places, dims=WAVE_DIMS):
             p = sorted(info["選んだ語"])[0] if used and info["選んだ語"] else None
             rd[r["ID"]] = (t, d, dict(選んだ物=p, 選んだ経験=pick if used else None, 点=sc))
             rows[r["ID"]]["点"][mode] = {k: round(v, 4) for k, v in sc.items()} if sc else None
+            rows[r["ID"]].setdefault("選んだ候補", {})[mode] = "保留" if t in R.HOLDS else f"候補 {r['候補'].index(t) + 1}"   # 候補の並びの番号（作業の名前は出さない）
+            rows[r["ID"]].setdefault("波の候補まで届いた", {})[mode] = bool(sc)
         out["読み方ごと"][mode], ks = _who_numbers(evals, meta, want, rd)
         out["読み方ごと"][mode]["選んだ経験（行の役 → 経験の役）"] = dict(Counter(f"{meta[i]['役']} → {rd[i][2]['選んだ経験'] or 'なし'}" for i in rd))
         for r in evals:

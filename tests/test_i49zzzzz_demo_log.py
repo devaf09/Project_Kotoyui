@@ -320,3 +320,12 @@ def test_measure_place_uses_place_words_after_the_explanations():
     assert by["工房甲"][swap] == "置き換えなし" and res["場所の手掛かりが在る会話"] == 6
     text = json.dumps({k: v for k, v in res.items() if k != "行ごと"} | {"行ごと": [{k: v for k, v in r.items() if k != "ID"} for r in res["行ごと"]]}, ensure_ascii=False)
     assert all(w not in text for w in ("橋", "門", "板", "渡し", "錠", "工房", "倉庫", "台所"))                # 試しの ID は場所の語で作ったので除く
+
+
+def test_place_words_not_matching_give_the_same_scores_as_no_place():
+    e = {"甲": ("甲", frozenset({"渡し"}), frozenset({"板"})), "乙": ("乙", frozenset({"渡し"}), frozenset({"錠"}))}
+    pl = {"甲": {"工房"}, "乙": {"倉庫"}}
+    base = D.place_pick(e, pl, "甲", {"渡し"}, set(), 1024, symbols=sorted({"甲", "乙", "渡し", "板", "錠", "工房", "倉庫", "作業場", "台所"}))
+    near = D.place_pick(e, pl, "甲", {"渡し"}, {"作業場"}, 1024, symbols=sorted({"甲", "乙", "渡し", "板", "錠", "工房", "倉庫", "作業場", "台所"}))   # 意味は近いが見出し語が一致しない
+    far = D.place_pick(e, pl, "甲", {"渡し"}, {"台所"}, 1024, symbols=sorted({"甲", "乙", "渡し", "板", "錠", "工房", "倉庫", "作業場", "台所"}))    # 無関係で一致しない
+    assert near == base and far == base and base[0] == "甲"
