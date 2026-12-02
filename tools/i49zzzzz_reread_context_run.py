@@ -37,7 +37,7 @@ def main():
     ap.add_argument("--fixed")
     ap.add_argument("--gold")
     ap.add_argument("--cands", default="3,6")
-    ap.add_argument("--pair_key", default=None, help="会話の名前から対の名前を作る区切り（例 _ なら最後の _ より前）。無ければ対は採点表の列 pair か、会話の名前そのもの")
+    ap.add_argument("--pair_key", default=None, help="会話の名前から対の名前を作る区切り（例 _ なら最後の _ より前）。無ければ対は採点表の列 pair か、会話の名前の最後の小文字 1 字を落とした物")
     a = ap.parse_args()
     cands = tuple(int(x) for x in a.cands.split(","))
     convs = C.load(a.pairs)
@@ -57,7 +57,8 @@ def main():
     if a.pair_key:
         pair_of = {k: k.rsplit(a.pair_key, 1)[0] for k in res}
     else:
-        pair_of = {k: gold[k].get("pair", k) for k in res}
+        # 採点表に pair の列が無ければ、会話の名前の最後の小文字 1 字（版の印 a / b）を落とした物を対の名前にする（run の後で直した。#158 の資料は P1a・P1b …）
+        pair_of = {k: gold[k].get("pair", k[:-1] if k[-1:].islower() and len(k) > 1 else k) for k in res}
     out = {}
     for m, v in sc.items():
         both, n = C.pairs_both(v["行ごと"], pair_of)
