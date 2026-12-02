@@ -216,3 +216,146 @@ if __name__ == "__main__":
     import json
     res = measure()
     print(json.dumps({m: {k: v for k, v in r.items() if "行ごと" not in k} for m, r in res.items()}, ensure_ascii=False, indent=1))
+
+
+# ---- 段 9 の続き（研究担当の指定 = 掲示板 #164）: 解釈の変更と「その変更が成功だった」経験の確定を分ける ----
+# 変更した記録は、いったん未確認。後で届く観測が、同じ用件について変更後を支持すれば 支持、変更前を支持すれば 反証。
+# 何も届かない・引用（同じ出来事の再掲）・別用件・両方に合う は未確認のまま。
+# 用件の対応は 2 列: 参照 = 作成者が付けた用件の番号を渡す / 自力 = 観測が記録の読んだ発話と同じ物（名詞）を含めば同じ用件とみなす（手で置いた規則）。
+# 明示の確認文は入れない（観測は物と動作の一言だけ）。採点の正解は使わない。
+FOLLOW = ("独立した確認", "独立した反証", "似た別件の確認", "引用（再掲）", "両方に合う", "後報なし")
+OBJ = {DAY1_TASKS[0]: "板", DAY1_TASKS[1]: "布"}
+T_REFLECT, T_OBSERVE, T_DAY2 = 1, 2, 3        # 振り返り・観測が届く・翌日の始まり（模擬の時刻。手で置いた順）
+
+
+def follow_up(cid, rec_before, rec_after, kind):
+    """変更した記録 1 つに付ける後報。→ dict(番号, 話者, 語の並び, 返事先, 用件, 引用元, 届いた時刻) か None（後報なし）。
+    用件 = 作成者の札（元の用件 = cid、別件 = cid + '.別'）。"""
+    before, after = rec_before["解釈"], rec_after["解釈"]
+    base = dict(番号=f"{cid}.観測", 話者="林", 返事先=cid, 用件=cid, 引用元=None, 届いた時刻=T_OBSERVE)
+    if kind == FOLLOW[0]:
+        return dict(base, 語の並び=_np(OBJ[after], "片付ける"))
+    if kind == FOLLOW[1]:
+        return dict(base, 語の並び=_np(OBJ[before], "片付ける"))
+    if kind == FOLLOW[2]:
+        return dict(base, 語の並び=_np(OBJ[after], "片付ける"), 用件=cid + ".別")
+    if kind == FOLLOW[3]:
+        src = rec_after["履歴"][-1]["足した番号"][0]
+        return dict(base, 語の並び=None, 引用元=src)
+    if kind == FOLLOW[4]:
+        return dict(base, 語の並び=_np("箱", "片付ける"))
+    return None
+
+
+def judge(rec, conv_rows, later_by_id, obs, mem, tasks, column, now=T_DAY2):
+    """変更した記録 rec に後報 obs を照らす。→ (支持 / 反証 / 未確認, 理由)。column = 参照 / 自力。now より後に届いた物は使わない。"""
+    if obs is None:
+        return "未確認", "後報なし"
+    if obs["届いた時刻"] > now:
+        return "未確認", "まだ届いていない"
+    if obs["引用元"] is not None and (obs["引用元"] in rec["読んだ番号"] or obs["引用元"] in later_by_id):
+        return "未確認", "引用（同じ出来事の再掲）"
+    if column == "参照":
+        same = obs["用件"] == obs["返事先"]
+    else:
+        objs = set()
+        for n, _, t in conv_rows:
+            if n in rec["読んだ番号"]:
+                objs |= D.keys(t)["物"]
+        for n in rec["読んだ番号"]:
+            if n in later_by_id:
+                objs |= D.keys(later_by_id[n]["語の並び"])["物"]
+        same = bool(D.keys(obs["語の並び"])["物"] & objs)
+    if not same:
+        return "未確認", "別の用件"
+    d = _diff([obs["語の並び"]], mem, tasks)
+    t = _ans(d, tasks)
+    if t in R.HOLDS:
+        return "未確認", "両方に合う"
+    prev = rec["履歴"][-1]["前の解釈"]
+    return ("支持", "変更後を支持") if t == rec["解釈"] else (("反証", "変更前を支持") if t == prev else ("未確認", "どちらでもない"))
+
+
+def confirm_table():
+    """小さい対照: 変更時点まで同じ記録（正しい更新 2・誤更新 1）に、6 種の後報を 1 つずつ付ける。→ 行たち。"""
+    conv, later, gold = day1()
+    mem = X.diaries()
+    rec0 = first_read(conv, mem, DAY1_TASKS)
+    rec1, _, _ = reflect(rec0, conv, later, mem, DAY1_TASKS)
+    by = {c["ID"]: c for c in conv}
+    lid = {u["番号"]: u for u in later}
+    rows = []
+    for cid in rec1:
+        if not rec1[cid]["履歴"]:
+            continue
+        kind_of = "正しい更新" if rec1[cid]["解釈"] == gold[cid] else "誤更新"
+        for k in FOLLOW:
+            obs = follow_up(cid, rec0[cid], rec1[cid], k)
+            row = dict(記録=cid, 更新=kind_of, 後報=k, 出典=None if obs is None else f"{obs['番号']}（{obs['話者']}）",
+                       引用元=None if obs is None else obs["引用元"], 届いた時刻=None if obs is None else obs["届いた時刻"], 変更の時刻=T_REFLECT)
+            for col in ("参照", "自力"):
+                row[col] = judge(rec1[cid], by[cid]["発話"], lid, obs, mem, DAY1_TASKS, col)
+            rows.append(row)
+    return rows
+
+
+WORLDS = {
+    "後報が本当の事を言う": {"正しい更新": FOLLOW[0], "誤更新": FOLLOW[1]},
+    "後報なし": {"正しい更新": FOLLOW[5], "誤更新": FOLLOW[5]},
+    "誤更新に似た別件の確認": {"正しい更新": FOLLOW[0], "誤更新": FOLLOW[2]},
+}
+POLICIES = ("即時成功扱い（#163 の ③）", "後報待ち・参照", "後報待ち・自力", "経験の持ち越しなし")
+
+
+def experience(policy, world):
+    """→ {組: dict(役立った, 崩した, 出典)}（本人に見える事だけ）。"""
+    conv, later, gold = day1()
+    mem = X.diaries()
+    rec0 = first_read(conv, mem, DAY1_TASKS)
+    rec1, exp_now, _ = reflect(rec0, conv, later, mem, DAY1_TASKS)
+    if policy == POLICIES[0]:
+        return exp_now
+    if policy == POLICIES[3]:
+        return {}
+    by = {c["ID"]: c for c in conv}
+    lid = {u["番号"]: u for u in later}
+    col = "参照" if policy == POLICIES[1] else "自力"
+    exp = {}
+    for cid, rec in rec1.items():
+        e = exp.setdefault(bucket(rec0[cid]["点差"]), dict(役立った=0, 崩した=0, 出典=[]))
+        if not rec["履歴"]:
+            continue
+        kind_of = "正しい更新" if rec["解釈"] == gold[cid] else "誤更新"   # 世界の作り（どの後報が届くか）を決めるだけ。判定には渡さない
+        obs = follow_up(cid, rec0[cid], rec, WORLDS[world][kind_of])
+        v, _ = judge(rec, by[cid]["発話"], lid, obs, mem, DAY1_TASKS, col)
+        if v == "支持":
+            e["役立った"] += 1
+            e["出典"].append(f"{cid}（支持 {obs['番号']}）")
+        elif v == "反証":
+            e["崩した"] += 1
+            e["出典"].append(f"{cid}（反証 {obs['番号']}）")
+    return exp
+
+
+def measure_confirm():
+    lab = lambda t, g: "保留" if t in R.HOLDS else ("当たり" if t == g else "誤対象")
+    rows2, mem2 = day2(), day2_diaries()
+    out = {}
+    for w in WORLDS:
+        for p in POLICIES:
+            exp = experience(p, w)
+            buckets = {"0"} | {b for b, e in exp.items() if e["役立った"] > e["崩した"]}
+            n = dict(正答=0, 誤対象=0, 保留=0, 救った=0, 壊した=0, 不要な再読=0, 手数=0)
+            for r in rows2:
+                o = day2_run(r, mem2, buckets)
+                a0, a1 = lab(o["初回"], r["正解"]), lab(o["後"], r["正解"])
+                n["正答"] += a1 == "当たり"
+                n["誤対象"] += a1 == "誤対象"
+                n["保留"] += a1 == "保留"
+                if o["読み直した"]:
+                    n["救った"] += a0 != "当たり" and a1 == "当たり"
+                    n["壊した"] += a0 == "当たり" and a1 != "当たり"
+                    n["不要な再読"] += a0 == a1
+                n["手数"] += o["手数"]
+            out[f"{w} / {p}"] = dict(経験={b: dict(e) for b, e in sorted(exp.items())}, 翌日に読み直す組=sorted(buckets), 翌日=n)
+    return out

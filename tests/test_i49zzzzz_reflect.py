@@ -47,3 +47,30 @@ def test_counts():
     assert b["翌日"] == a["翌日"]
     assert c["翌日に読み直す組"] == ["0", "1"]
     assert (c["翌日"]["取り違え"], c["翌日"]["有益な再読"], c["翌日"]["不要な再読"], c["翌日"]["有害な再読"]) == (1, 4, 2, 1)
+
+
+def test_confirm_table_columns():
+    rows = F.confirm_table()
+    assert len(rows) == 3 * len(F.FOLLOW)
+    for r in rows:
+        if r["後報"] in ("引用（再掲）", "両方に合う", "後報なし"):
+            assert r["参照"][0] == r["自力"][0] == "未確認"
+        if r["後報"] == "似た別件の確認":
+            assert r["参照"][0] == "未確認" and r["自力"][0] == "支持"
+
+
+def test_observation_after_now_is_not_used():
+    conv, later, gold, mem, rec0 = _setup()
+    rec1, _, _ = F.reflect(rec0, conv, later, mem, F.DAY1_TASKS)
+    obs = F.follow_up("訂正_甲", rec0["訂正_甲"], rec1["訂正_甲"], F.FOLLOW[0])
+    by = {c["ID"]: c for c in conv}
+    lid = {u["番号"]: u for u in later}
+    assert F.judge(rec1["訂正_甲"], by["訂正_甲"]["発話"], lid, obs, mem, F.DAY1_TASKS, "参照", now=F.T_OBSERVE - 1)[0] == "未確認"
+
+
+def test_waiting_learns_nothing_without_reports():
+    r = F.measure_confirm()
+    a = r["後報なし / 後報待ち・参照"]
+    assert a["翌日"] == r["後報なし / 経験の持ち越しなし"]["翌日"]
+    t = r["後報が本当の事を言う / 後報待ち・参照"]
+    assert t["経験"]["1"]["役立った"] == 2 and t["経験"]["1"]["崩した"] == 1

@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 582 個。
+全部で 583 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -191,6 +191,7 @@
 | `fig_i49zzzzz_paraphrase.py` | I49zzzzz 段 5 の図: 最後の一言を別の書き手が言い直すと、日誌で教えた関係はまだ使えるか（run154）。 |
 | `fig_i49zzzzz_place.py` | I49zzzzz 段 7 の段 2 の図: 経験に場所の語を掛けた読み（run165、閉じておいた ③④ の 24 会話）。 |
 | `fig_i49zzzzz_reflect.py` | I49zzzzz 段 9 の下調べの図: 休止中の振り返り（作り物 2 日分、掲示板 #159）。 |
+| `fig_i49zzzzz_reflect_confirm.py` | I49zzzzz 段 9 の続きの図（掲示板 #164）: 解釈の変更と、その変更を成功と数える経験の確定を分ける。 |
 | `fig_i49zzzzz_reread.py` | I49zzzzz 段 8 の下調べの図: 初回に読み落とした一言を一度読み直す（小さい作り物 15 行）。 |
 | `fig_i49zzzzz_reread_context.py` | I49zzzzz 段 8 の続きの図（run166、掲示板 #158）: 4 対 8 会話で、正しい返事の点 − 別の返事の点（方式ごと）。 |
 | `fig_i49zzzzz_reread_select.py` | I49zzzzz 段 8 の開発比べの図: 中身で読む所を選ぶ（新しい対 10 行、掲示板 #154）。 |
