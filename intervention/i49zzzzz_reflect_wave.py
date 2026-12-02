@@ -125,8 +125,10 @@ def decide(row, exps, method, mem):
     return dict(読み直す=e["結果"] == "支持", 参照した経験=f"{e['記録']}（{e['結果']}、出典 {e['出典']}、時刻 {e['時刻']}）", 理由="一番近い経験", 点=[round(v, 4) for v in sc], 初回の点差=d0)
 
 
-def measure(world="後報が本当の事を言う", column="参照"):
-    exps = experiences(world, column)
+def measure(world="後報が本当の事を言う", column="参照", exps=None):
+    """exps を渡せばそれを経験に使う（#174 の一本の履歴から）。"""
+    if exps is None:
+        exps = experiences(world, column)
     mem = F.day2_diaries()
     rows = day2()
     lab = lambda t, g: "保留" if t in R.HOLDS else ("当たり" if t == g else "取り違え")
