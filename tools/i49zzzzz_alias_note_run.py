@@ -52,9 +52,28 @@ def parse(notes, path):
     return len(ss)
 
 
-def build(notes, sents):
-    """→ ({条件: {対: 記録}}, {対: {名前の種類: 名詞の見出し語の集まり}}, conllu に無い文の数)。"""
-    nouns = lambda sid: D.keys(sents.get(sid, []))["物"]
+NAME_POS = ("NOUN", "PROPN", "ADJ")   # 案（run164 の原因の確認、掲示板 #144 の後）: 名前を単独で切ると形容詞に成る事が有る。見出し語は会話の中と同じ字なので、品詞を問わず取る時の品詞（手で置いた値）
+
+
+def parse_places(rows, path):
+    """場所の表の名前を語に切る（文の印 = 場|場面|甲 / 場|場面|乙）。"""
+    import spacy
+    nlp = spacy.load("ja_ginza")
+    ss = [(f"場|{r['場面'].strip()}|{role}", r[f"{role}の場所"].strip()) for r in rows for role in ("甲", "乙")]
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        for (s, _), doc in zip(ss, nlp.pipe([t for _, t in ss])):
+            f.write(f"# sent_id = {s}\n")
+            for i, t in enumerate(doc, 1):
+                head = 0 if t.head.i == t.i else t.head.i + 1
+                f.write("\t".join([str(i), t.text, t.lemma_, t.pos_, t.tag_, "_", str(head), t.dep_, "_", "_"]) + "\n")
+            f.write("\n")
+    return len(ss)
+
+
+def build(notes, sents, name_pos=None):
+    """→ ({条件: {対: 記録}}, {対: {名前の種類: 名詞の見出し語の集まり}}, conllu に無い文の数)。
+    name_pos（既定 None = 今まで通り名詞だけ）を渡すと、名前の見出し語をその品詞から取る（研究担当と決めるまで使わない）。"""
+    nouns = (lambda sid: D.keys(sents.get(sid, []))["物"]) if name_pos is None else (lambda sid: {t[1] for t in sents.get(sid, []) if t[2] in name_pos})
     out, names, missing = {D.NOTE_TRUE: {}, D.NOTE_SWAP: {}}, {}, 0
     for r in notes:
         k = r["対"]
@@ -161,10 +180,18 @@ def main():
     ap.add_argument("--samples_conllu", help="見本の説明の conllu")
     ap.add_argument("--speakers", help="話者を区別できるかの試し（#129）。表 = ID / 場面 / 順 / 役（甲・乙・第三者）。説明の表は 対 = 場面、日誌の呼び名 = 甲の物、交換先 = 乙の物。--samples と一緒に使う")
     ap.add_argument("--diagnose", help="原因を見る会話の ID（「,」区切り。--gold・--samples と一緒に使う）。語の表を --evidence の先に書き、標準出力には最初に外れた条件だけを出す")
+    ap.add_argument("--name_pos", action="store_true", help="名前（呼び名・物）の見出し語を、名詞に限らず NAME_POS の品詞から取る（案。研究担当と決めるまで使わない）")
+    ap.add_argument("--places", help="段 2（案）: 場所の表（場面 / 甲の場所 / 乙の場所）。--speakers と一緒に使う。--parse と一緒なら場所の名前を語に切る")
+    ap.add_argument("--places_conllu", help="場所の名前の conllu（文の印 = 場|場面|甲 / 場|場面|乙）")
+    ap.add_argument("--skip_notes", action="store_true", help="--places の照会の範囲を、説明の発話を除く全部にする（案。研究担当と決めるまで使わない）")
+    ap.add_argument("--wave", action="store_true", help="段 0（#138）: 正しい経験を渡したまま、話者限定 / 限定だけ外す / 話者と呼び名を波で結んで読み出す / 波と経験の物を入れ替えた対照 を比べる。--speakers と一緒に使う")
     ap.add_argument("--evidence", help="件ごとの候補語と選んだ語の表を書き出す先（tsv。語が入るので材料と同じ扱い。標準出力には出さない）")
     a = ap.parse_args()
     notes = read_tsv(a.notes)
     assert len({r["対"] for r in notes}) == len(notes), "説明の表の対が重なっている"
+    if a.parse and a.places:
+        print(json.dumps({"語に切った文": parse_places(read_tsv(a.places), a.parse)}, ensure_ascii=False))
+        return
     if a.parse:
         print(json.dumps({"語に切った文": parse(notes, a.parse)}, ensure_ascii=False))
         return
@@ -181,7 +208,7 @@ def main():
         r["発話"] = us
     _, auto, m2 = DR.entries(logs, T.read_conllu(a.log_conllu))
     mem = D.memory(auto)
-    nt, names, m3 = build(notes, T.read_conllu(a.notes_conllu))
+    nt, names, m3 = build(notes, T.read_conllu(a.notes_conllu), NAME_POS if a.name_pos else None)
     if a.speakers:
         meta = {r["ID"]: dict(場面=r["場面"].strip(), 順=r["順"].strip(), 役=r["役"].strip()) for r in read_tsv(a.speakers)}
         assert set(meta) == {r["ID"] for r in ev}, "会話の ID と、話者の表の ID が合わない"
@@ -195,6 +222,30 @@ def main():
             wid = {r["ID"]: want[meta[r["ID"]]["場面"]].get(meta[r["ID"]]["役"], []) for r in ev}
             res = diagnose([r for r in ev if gold[r["ID"]]["本物"]], mem, gold, names, paths, ids, a.evidence, wid)
             print(json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+            return
+        if a.places:
+            ps = T.read_conllu(a.places_conllu)
+            places = {r["場面"].strip(): {role: D.keys(ps.get(f"場|{r['場面'].strip()}|{role}", []))["物"] for role in ("甲", "乙")} for r in read_tsv(a.places)}
+            got, _ = D.measure_place(ev, mem, meta, want, {k: sorted(v["呼び名"]) for k, v in names.items()}, places, skip_notes=a.skip_notes)
+            chk = {"名前から名詞が取れた場面": sum(all(v[c] for c in ("呼び名", "日誌の呼び名", "交換先")) for v in names.values()),
+                   "場所の名前から名詞が取れた場面": sum(all(places.get(k, {}).get(x) for x in ("甲", "乙")) for k in names)}
+            res = dict(conllu_に無い文=missing + m2 + m3, 会話=len(ev), 日誌=len(logs), 場面=len(names), 資料の確かめ=chk, **got)
+            text = json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+            if a.out:
+                with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text)
+            print(text)
+            return
+        if a.wave:
+            got, _ = D.measure_wave(ev, mem, meta, want, {k: sorted(v["呼び名"]) for k, v in names.items()})
+            chk = {"名前から名詞が取れた場面": sum(all(v[c] for c in ("呼び名", "日誌の呼び名", "交換先")) for v in names.values()),
+                   "最後の一言に呼び名の名詞が在る会話": sum(bool(names[meta[r["ID"]]["場面"]]["呼び名"]) and names[meta[r["ID"]]["場面"]]["呼び名"] <= D.keys(r["発話"][-1][2])["物"] for r in ev)}
+            res = dict(conllu_に無い文=missing + m2 + m3, 会話=len(ev), 日誌=len(logs), 場面=len(names), 資料の確かめ=chk, **got)
+            text = json.dumps(res, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+            if a.out:
+                with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(text)
+            print(text)
             return
         got, recs = D.measure_speakers(ev, mem, meta, want, {k: sorted(v["呼び名"]) for k, v in names.items()}, paths)
         last = {r["ID"]: r["発話"][-1] for r in ev}

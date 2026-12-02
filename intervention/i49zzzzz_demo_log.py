@@ -22,6 +22,9 @@ from __future__ import annotations
 
 from collections import Counter
 
+import numpy as np
+
+import i49zzzs_bind_state as SB
 import i49zzzzz_task_reference as R
 
 NOUNS = ("NOUN", "PROPN")
@@ -534,6 +537,39 @@ def measure_found(evals, mem, gold, want, paths=None):
 WHO_MODES = ("同じ話者に限る", "話者を見ない", "参照（対応を話者ごとに渡す）")
 
 
+def _who_numbers(evals, meta, want, rd):
+    """話者の試し（#129・#138）の数え。rd = {ID: (対象 / 保留, 点差, dict(選んだ物, …))}。→ (数, {ID: 使った対応})。"""
+    other = {"甲": "乙", "乙": "甲"}
+    def kind(r):
+        m, p = meta[r["ID"]], rd[r["ID"]][2]["選んだ物"]
+        if p is None:
+            return "置き換えなし"
+        w = want[m["場面"]]
+        if m["役"] in other:
+            return "本人の対応" if p in w[m["役"]] else ("他人の対応" if p in w[other[m["役"]]] else "別の物")
+        return "借りた（甲か乙の対応）" if (p in w["甲"] or p in w["乙"]) else "別の物"
+    pq = [r for r in evals if meta[r["ID"]]["役"] in other]
+    third = [r for r in evals if meta[r["ID"]]["役"] not in other]
+    lab = {r["ID"]: label(rd[r["ID"]][0], r["正解対象"]) for r in pq}
+    cnt = lambda xs, ks: {k: sum(x == k for x in xs) for k in ks}
+    scenes = sorted({m["場面"] for m in meta.values()})
+    orders = sorted({m["順"] for m in meta.values()})
+    own = {(meta[r["ID"]]["場面"], meta[r["ID"]]["順"], meta[r["ID"]]["役"]): kind(r) == "本人の対応" for r in pq}
+    hit = {(meta[r["ID"]]["場面"], meta[r["ID"]]["順"], meta[r["ID"]]["役"]): lab[r["ID"]] == "当たり" for r in pq}
+    sw = {(s, o): own.get((s, o, "甲"), False) and own.get((s, o, "乙"), False) for s in scenes for o in orders}
+    key = lambda s, o: tuple(kind(r) for r in sorted((r for r in evals if meta[r["ID"]]["場面"] == s and meta[r["ID"]]["順"] == o), key=lambda r: meta[r["ID"]]["役"]))
+    summ = {
+        "甲か乙が言う版": dict(会話=len(pq), 使った対応=cnt([kind(r) for r in pq], ("本人の対応", "他人の対応", "別の物", "置き換えなし")), 作業の判定=cnt(list(lab.values()), ("当たり", "誤対象", "保留"))),
+        "話者だけを替えた両版で、正しい物に切り替わった（場面 × 順）": f"{sum(sw.values())} / {len(sw)}",
+        "話者だけを替えた両版で、作業の判定が両方当たり（場面 × 順）": f"{sum(hit.get((s, o, '甲'), False) and hit.get((s, o, '乙'), False) for s in scenes for o in orders)} / {len(sw)}",
+        "説明の順を替えても同じ結果を保てた場面": f"{sum(len({key(s, o) for o in orders}) == 1 for s in scenes)} / {len(scenes)}",
+        "場面ごと": {s: {o: {meta[r["ID"]]["役"]: kind(r) + "・" + (lab[r["ID"]] if r["ID"] in lab else ("保留" if rd[r["ID"]][0] in R.HOLDS else "断定"))
+                            for r in evals if meta[r["ID"]]["場面"] == s and meta[r["ID"]]["順"] == o} for o in orders} for s in scenes},
+        "第三者が言う版": dict(会話=len(third), 使った対応=cnt([kind(r) for r in third], ("借りた（甲か乙の対応）", "別の物", "置き換えなし")),
+                          作業の判定={"保留": sum(rd[r["ID"]][0] in R.HOLDS for r in third), "断定": sum(rd[r["ID"]][0] not in R.HOLDS for r in third)})}
+    return summ, {r["ID"]: kind(r) for r in evals}
+
+
 def measure_speakers(evals, mem, meta, want, alias, paths):
     """meta = {ID: dict(場面, 順, 役=甲 / 乙 / 第三者)}。want = {場面: {甲: 見出し語の集まり, 乙: …}}。alias = {場面: 呼び名の見出し語の集まり}。→ (数, 件ごとの記録)。"""
     out, recs = dict(読み方ごと={}, 行ごと=[]), {}
@@ -551,34 +587,176 @@ def measure_speakers(evals, mem, meta, want, alias, paths):
                 rd[r["ID"]] = read_found(r, mem, FIND_MODES[2], paths, any_speaker=(mode == WHO_MODES[1]))
         recs[mode] = rd
 
-        def kind(r):
-            m, p = meta[r["ID"]], rd[r["ID"]][2]["選んだ物"]
-            if p is None:
-                return "置き換えなし"
-            w = want[m["場面"]]
-            if m["役"] in other:
-                return "本人の対応" if p in w[m["役"]] else ("他人の対応" if p in w[other[m["役"]]] else "別の物")
-            return "借りた（甲か乙の対応）" if (p in w["甲"] or p in w["乙"]) else "別の物"
-        pq = [r for r in evals if meta[r["ID"]]["役"] in other]
-        third = [r for r in evals if meta[r["ID"]]["役"] not in other]
-        lab = {r["ID"]: label(rd[r["ID"]][0], r["正解対象"]) for r in pq}
-        cnt = lambda xs, ks: {k: sum(x == k for x in xs) for k in ks}
-        scenes = sorted({m["場面"] for m in meta.values()})
-        orders = sorted({m["順"] for m in meta.values()})
-        own = {(meta[r["ID"]]["場面"], meta[r["ID"]]["順"], meta[r["ID"]]["役"]): kind(r) == "本人の対応" for r in pq}
-        hit = {(meta[r["ID"]]["場面"], meta[r["ID"]]["順"], meta[r["ID"]]["役"]): lab[r["ID"]] == "当たり" for r in pq}
-        sw = {(s, o): own.get((s, o, "甲"), False) and own.get((s, o, "乙"), False) for s in scenes for o in orders}
-        key = lambda s, o: tuple(kind(r) for r in sorted((r for r in evals if meta[r["ID"]]["場面"] == s and meta[r["ID"]]["順"] == o), key=lambda r: meta[r["ID"]]["役"]))
-        out["読み方ごと"][mode] = {
-            "甲か乙が言う版": dict(会話=len(pq), 使った対応=cnt([kind(r) for r in pq], ("本人の対応", "他人の対応", "別の物", "置き換えなし")), 作業の判定=cnt(list(lab.values()), ("当たり", "誤対象", "保留"))),
-            "話者だけを替えた両版で、正しい物に切り替わった（場面 × 順）": f"{sum(sw.values())} / {len(sw)}",
-            "話者だけを替えた両版で、作業の判定が両方当たり（場面 × 順）": f"{sum(hit.get((s, o, '甲'), False) and hit.get((s, o, '乙'), False) for s in scenes for o in orders)} / {len(sw)}",
-            "説明の順を替えても同じ結果を保てた場面": f"{sum(len({key(s, o) for o in orders}) == 1 for s in scenes)} / {len(scenes)}",
-            "場面ごと": {s: {o: {meta[r["ID"]]["役"]: kind(r) + "・" + (lab[r["ID"]] if r["ID"] in lab else ("保留" if rd[r["ID"]][0] in R.HOLDS else "断定"))
-                                for r in evals if meta[r["ID"]]["場面"] == s and meta[r["ID"]]["順"] == o} for o in orders} for s in scenes},
-            "第三者が言う版": dict(会話=len(third), 使った対応=cnt([kind(r) for r in third], ("借りた（甲か乙の対応）", "別の物", "置き換えなし")),
-                              作業の判定={"保留": sum(rd[r["ID"]][0] in R.HOLDS for r in third), "断定": sum(rd[r["ID"]][0] not in R.HOLDS for r in third)})}
+        out["読み方ごと"][mode], ks = _who_numbers(evals, meta, want, rd)
         for r in evals:
-            rows[r["ID"]][mode] = kind(r)
+            rows[r["ID"]][mode] = ks[r["ID"]]
     out["行ごと"] = [dict(ID=r["ID"], 場面=meta[r["ID"]]["場面"], 順=meta[r["ID"]]["順"], 役=meta[r["ID"]]["役"], 使った対応=rows[r["ID"]]) for r in evals]
     return out, recs
+
+
+# 段 0（研究担当の指定 = 掲示板 #135・#138）: 正しい経験を渡したまま、「別の話者の経験を検索から除く」分岐だけを外し、話者と呼び名を波で結んで読み出す。
+# 経験 = (話者, 呼び名, 物)。場面ごとに 甲 と 乙 の 2 つ。どの読み方も候補（場面の 甲 の物・乙 の物、2 つの作業）は同じ。
+# 波の作り（`i49zzzs_bind_state` の waves と同じ。乱数は使わない）: 記号ごとに大きさ 1 の位相の波。話者・呼び名・物が複数の見出し語なら、その波を掛け合わせる。
+#   記憶 = Σ_経験 波(話者) × 波(呼び名) × 波(物)。聞く時 = 記憶 × 共役(波(最後の話者) × 波(返事の呼び名))、候補の物ごとに 実部(共役(波(物)) · 読んだ波) ÷ 次元。
+#   一番大きい物を使う。値が全く同じなら置き換えない。第三者にも同じ決め方（境目は足さない。生の点と差を残す）。
+# 手で置いた物（測る前に固定）: 次元 WAVE_DIMS、経験の重み（全部 1）、話者と呼び名を同じ重さで掛ける事、同点（全く同じ値）なら置き換えない事、点は次元で割るだけ（記憶の波は正規化しない）、
+#   記号の番号 = 全部の記号を字の順に並べた番号、波の作りの 3 乗（I49zzzs のまま）。
+WAVE_MODES = ("同じ話者に限る", "話者を見ない", "波で読み出す（話者と呼び名を結ぶ）", "対照: 波と経験の物を入れ替える", "波で読み出す・境目 (a)", "対照: 入れ替え・境目 (a)")
+WAVE_DIMS = 1024
+WAVE_FLOOR = 0.5     # 案 (a) の境目: 一つの経験の大きさ 1 と混線 1 / √次元 の間（作りから置いた値。研究担当と決めるまで既定では使わない）
+
+
+def experiences(evals, meta, want, alias):
+    """→ {場面: {役: (話者, 呼び名の集まり, 物の集まり)}}。話者は、その役が最後に言う版の最後の発話の印。"""
+    out = {}
+    for r in evals:
+        m = meta[r["ID"]]
+        if m["役"] in ("甲", "乙"):
+            out.setdefault(m["場面"], {})[m["役"]] = (r["発話"][-1][0], frozenset(alias[m["場面"]]), frozenset(want[m["場面"]][m["役"]]))
+    return out
+
+
+def _wave_of(syms, table, W):
+    v = np.ones(W.shape[1], dtype=np.complex64)
+    for x in sorted(syms):
+        v = v * W[table[x]]
+    return v
+
+
+def wave_pick(exps, who, said, dims=WAVE_DIMS, swap=False, symbols=None, floor=None):
+    """exps = {役: (話者, 呼び名, 物)}。who = 最後の話者、said = 返事の物の見出し語。→ (選んだ役 か None, {役: 点})。
+    swap なら、記憶に書く時だけ 甲 と 乙 の物を入れ替える（対照）。呼び名が返事に無ければ読まない。"""
+    roles = sorted(exps)
+    al = exps[roles[0]][1]
+    if not al or not al <= set(said):
+        return None, {}
+    syms = symbols or sorted({x for e in exps.values() for x in ({e[0]} | e[1] | e[2])} | {who})
+    table = {x: k for k, x in enumerate(syms)}
+    W = SB.waves(len(syms), dims)
+    obj = {k: _wave_of(exps[k][2], table, W) for k in roles}
+    put = {k: (roles[1 - j] if swap and len(roles) == 2 else k) for j, k in enumerate(roles)}
+    mem = sum(_wave_of({exps[k][0]} | exps[k][1], table, W) * obj[put[k]] for k in roles).astype(np.complex64)
+    v = mem * np.conj(_wave_of({who} | al, table, W))
+    sc = {k: float(np.real(np.vdot(obj[k], v)) / dims) for k in roles}
+    top = max(sc.values())
+    best = [k for k in roles if sc[k] == top]
+    if floor is not None and not top > floor:                # 案 (a)（掲示板 #141・#142）: 一番大きい点が境目を超え（等しいのは超えない）、かつ首位が一つの時だけ使う。点差ではなく一番大きい点で見る
+        return None, sc
+    return (best[0] if len(best) == 1 else None), sc
+
+
+def measure_wave(evals, mem, meta, want, alias, dims=WAVE_DIMS):
+    """段 0。→ (数, 件ごとの記録)。件ごとの記録は 役・点・差 だけ（語は入れない）。"""
+    exps = experiences(evals, meta, want, alias)
+    syms = sorted({x for es in exps.values() for e in es.values() for x in ({e[0]} | e[1] | e[2])} | {r["発話"][-1][0] for r in evals})
+    out, rows = dict(読み方ごと={}, 行ごと=[]), {r["ID"]: dict(ID=r["ID"], **meta[r["ID"]], 使った対応={}, 点={}) for r in evals}
+    for mode in WAVE_MODES:
+        rd = {}
+        for r in evals:
+            m, (who, _, toks) = meta[r["ID"]], r["発話"][-1]
+            es = exps[m["場面"]]
+            said = keys(toks)["物"]
+            if mode in WAVE_MODES[:2]:
+                ok = [k for k, e in sorted(es.items()) if e[1] and e[1] <= said and (mode == WAVE_MODES[1] or e[0] == who)]
+                objs = {es[k][2] for k in ok}
+                pick, sc = (ok[0] if len(objs) == 1 else None), {}
+            else:
+                pick, sc = wave_pick(es, who, said, dims, swap=(mode in (WAVE_MODES[3], WAVE_MODES[5])), symbols=syms, floor=(WAVE_FLOOR if mode in WAVE_MODES[4:] else None))
+            note = None if pick is None else dict(話者=who, 呼び名=set(es[pick][1]), 対応先=set(es[pick][2]), 発言=[])
+            t, d, used, info = read_alias(r, mem, note, ALIAS_COLS[0])
+            p = sorted(info["選んだ語"])[0] if used and info["選んだ語"] else None
+            rd[r["ID"]] = (t, d, dict(選んだ物=p, 選んだ経験=pick if used else None, 点=sc))
+            rows[r["ID"]]["点"][mode] = ({k: round(v, 4) for k, v in sc.items()} | ({"差（甲 − 乙）": round(sc["甲"] - sc["乙"], 4)} if {"甲", "乙"} <= set(sc) else {})) if sc else None
+        out["読み方ごと"][mode], ks = _who_numbers(evals, meta, want, rd)
+        if mode in (WAVE_MODES[3], WAVE_MODES[5]):
+            out["読み方ごと"][mode]["入れ替えで動いた先（甲か乙が言う版）"] = dict(Counter(f"{meta[i]['役']} → {rd[i][2]['選んだ経験'] or 'なし'}の経験" for i in rd if meta[i]["役"] in ("甲", "乙")))
+        if mode in WAVE_MODES[2:]:
+            gap = lambda xs: [round(abs(rd[i][2]["点"]["甲"] - rd[i][2]["点"]["乙"]), 4) for i in xs if rd[i][2]["点"]]
+            pq = [i for i in rd if meta[i]["役"] in ("甲", "乙")]
+            th = [i for i in rd if meta[i]["役"] not in ("甲", "乙")]
+            out["読み方ごと"][mode]["点差の大きさ"] = dict(甲か乙が言う版=dict(一番小さい=min(gap(pq), default=None), 一番大きい=max(gap(pq), default=None)),
+                                                 第三者が言う版=dict(一番小さい=min(gap(th), default=None), 一番大きい=max(gap(th), default=None)))
+        for r in evals:
+            rows[r["ID"]]["使った対応"][mode] = ks[r["ID"]]
+    out["行ごと"] = list(rows.values())
+    out["手で置いた物"] = dict(境目_a=f"一番大きい点が {WAVE_FLOOR} を超え、首位が一つの時だけ使う（境目 (a) の 2 方式だけ）", 次元=dims, 経験の重み="全部 1", 話者と呼び名="同じ重さで掛ける", 同点="全く同じ値なら置き換えない", 正規化="点を次元で割るだけ", 記号の番号="字の順", 波の作り="I49zzzs の waves（3 乗）")
+    return out, None
+
+
+# 段 2 の案（掲示板 #146 への返信）: 経験に場所の語を足す。記憶 = Σ 経験・場所の語ごとに 波(話者) × 波(呼び名) × 波(場所の語) × 波(物)。
+# 照会は、範囲の名詞の見出し語の内、どれかの経験の場所の語である物を 1 つずつ掛けて解き、候補の物ごとに一番大きい点を取る。
+# 場所の項が無い時（範囲に経験の場所の語が無い / 経験に場所の語が無い）は掛けない（話者 × 呼び名 だけの読みと同じ）。
+def place_pick(exps, places, who, said, ctx, dims=WAVE_DIMS, swap=False, symbols=None, floor=WAVE_FLOOR):
+    """exps = {役: (話者, 呼び名, 物)}、places = {役: 場所の見出し語の集まり}、ctx = 照会の範囲の名詞の見出し語。→ (選んだ役 か None, {役: 点})。
+    swap なら、記憶に書く時だけ 甲 と 乙 の場所を入れ替える（対照）。"""
+    roles = sorted(exps)
+    al = exps[roles[0]][1]
+    if not al or not al <= set(said):
+        return None, {}
+    syms = symbols or sorted({x for e in exps.values() for x in ({e[0]} | e[1] | e[2])} | {who} | {p for ps in places.values() for p in ps} | set(ctx))
+    table = {x: k for k, x in enumerate(syms)}
+    W = SB.waves(len(syms), dims)
+    one = np.ones(dims, dtype=np.complex64)
+    obj = {k: _wave_of(exps[k][2], table, W) for k in roles}
+    put = {k: (roles[1 - j] if swap and len(roles) == 2 else k) for j, k in enumerate(roles)}
+    ctx = set(ctx) & {p for ps in places.values() for p in ps}       # 範囲の名詞の内、どれかの経験の場所の語に成っている物だけ（知らない場所の語は、場面の手掛かりに数えない）
+    use_place = bool(ctx) and all(places.get(k) for k in roles)
+    mem = np.zeros(dims, dtype=np.complex64)
+    for k in roles:
+        base = _wave_of({exps[k][0]} | exps[k][1], table, W) * obj[k]
+        for p in (sorted(places[put[k]]) if use_place else [None]):
+            mem = mem + base * (W[table[p]] if p else one)
+    q = np.conj(_wave_of({who} | al, table, W))
+    sc = {k: -np.inf for k in roles}
+    for n in (sorted(ctx) if use_place else [None]):
+        v = mem * q * (np.conj(W[table[n]]) if n else one)
+        for k in roles:
+            sc[k] = max(sc[k], float(np.real(np.vdot(obj[k], v)) / dims))
+    top = max(sc.values())
+    best = [k for k in roles if sc[k] == top]
+    if floor is not None and not top > floor:
+        return None, sc
+    return (best[0] if len(best) == 1 else None), sc
+
+
+PLACE_MODES = ("場所なし・境目 (a)", "場所あり・境目 (a)", "対照: 経験の場所を入れ替え・境目 (a)")
+PLACE_FROM = 2       # 照会の範囲 = この番号（0 始まり）の発話から最後の一言まで（2 人の説明の後。手で置いた値）
+
+
+def measure_place(evals, mem, meta, want, alias, places, dims=WAVE_DIMS, skip_notes=False):
+    """段 2（案）。places = {場面: {甲: 場所の見出し語の集まり, 乙: …}}。→ (数, None)。件ごとの記録は 役・点 だけ（語は入れない）。"""
+    exps = experiences(evals, meta, want, alias)
+    allp = {p for ps in places.values() for v in ps.values() for p in v}
+    syms = sorted({x for es in exps.values() for e in es.values() for x in ({e[0]} | e[1] | e[2])} | {r["発話"][-1][0] for r in evals} | allp)
+    out, rows = dict(読み方ごと={}, 行ごと=[]), {r["ID"]: dict(ID=r["ID"], **meta[r["ID"]], 使った対応={}, 点={}, 場所の手掛かり=None) for r in evals}
+    for mode in PLACE_MODES:
+        rd = {}
+        for r in evals:
+            m, (who, _, toks) = meta[r["ID"]], r["発話"][-1]
+            es, pl = exps[m["場面"]], places.get(m["場面"], {})
+            said = keys(toks)["物"]
+            if skip_notes:                                              # 案（run165 の後、掲示板 #151）: 範囲 = 説明の発話（経験の話者の、最後でない発話）を除く全部
+                tellers = {e[0] for e in es.values()}
+                span = [u for j, u in enumerate(r["発話"]) if j == len(r["発話"]) - 1 or u[0] not in tellers]
+            else:
+                span = r["発話"][PLACE_FROM:]
+            ctx = set().union(*[keys(u[2])["物"] for u in span]) if mode != PLACE_MODES[0] else set()
+            if mode == PLACE_MODES[1]:
+                rows[r["ID"]]["場所の手掛かり"] = "在る" if ctx & {p for v in pl.values() for p in v} else "無い"
+            pick, sc = place_pick(es, pl, who, said, ctx, dims, swap=(mode == PLACE_MODES[2]), symbols=syms)
+            note = None if pick is None else dict(話者=who, 呼び名=set(es[pick][1]), 対応先=set(es[pick][2]), 発言=[])
+            t, d, used, info = read_alias(r, mem, note, ALIAS_COLS[0])
+            p = sorted(info["選んだ語"])[0] if used and info["選んだ語"] else None
+            rd[r["ID"]] = (t, d, dict(選んだ物=p, 選んだ経験=pick if used else None, 点=sc))
+            rows[r["ID"]]["点"][mode] = {k: round(v, 4) for k, v in sc.items()} if sc else None
+            rows[r["ID"]].setdefault("選んだ候補", {})[mode] = "保留" if t in R.HOLDS else f"候補 {r['候補'].index(t) + 1}"   # 候補の並びの番号（作業の名前は出さない）
+            rows[r["ID"]].setdefault("波の候補まで届いた", {})[mode] = bool(sc)
+        out["読み方ごと"][mode], ks = _who_numbers(evals, meta, want, rd)
+        out["読み方ごと"][mode]["選んだ経験（行の役 → 経験の役）"] = dict(Counter(f"{meta[i]['役']} → {rd[i][2]['選んだ経験'] or 'なし'}" for i in rd))
+        for r in evals:
+            rows[r["ID"]]["使った対応"][mode] = ks[r["ID"]]
+    out["行ごと"] = list(rows.values())
+    out["場所の手掛かりが在る会話"] = sum(v["場所の手掛かり"] == "在る" for v in rows.values())
+    out["手で置いた物"] = dict(照会の範囲=("説明の発話（経験の話者の、最後でない発話）を除く全部" if skip_notes else f"{PLACE_FROM + 1} 番目の発話から最後の一言まで"), 場所の手掛かり="範囲の名詞の内、どれかの経験の場所の語である物だけ", 点="場所の語ごとに解いた点の一番大きい値",
+                         場所の項が無い時="掛けない（話者 × 呼び名 だけと同じ）", 境目_a=f"一番大きい点が {WAVE_FLOOR} を超え、首位が一つの時だけ使う", 次元=dims, 重み="全部 1")
+    return out, None

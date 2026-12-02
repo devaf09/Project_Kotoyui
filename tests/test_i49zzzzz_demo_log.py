@@ -228,3 +228,117 @@ def test_speakers_keep_their_own_meaning_of_a_shared_name():
     assert anyone["甲か乙が言う版"]["使った対応"]["置き換えなし"] == 4 and anyone["第三者が言う版"]["使った対応"]["置き換えなし"] == 2     # 話者を見ないと 2 つの説明が食い違い、誰にも使えない
     assert ref["甲か乙が言う版"]["使った対応"]["本人の対応"] == 4 and ref["第三者が言う版"]["使った対応"]["置き換えなし"] == 2
     assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "板", "渡し", "錠"))
+
+
+def test_wave_readout_given_true_experiences():
+    tell = lambda tgt: [(1, "渡し", "NOUN", 3, "nsubj", "渡し"), (2, "は", "ADP", 1, "case", "は"), (3, tgt, "NOUN", 0, "ROOT", tgt)]
+    mem = D.memory([{"作業": "橋", "語の並びたち": [phrase("板", "運ぶ")]}, {"作業": "門", "語の並びたち": [phrase("錠", "運ぶ")]}])
+    rows, meta = [], {}
+    for o in ("甲先", "乙先"):
+        first, second = (("甲", tell("板")), ("乙", tell("錠"))) if o == "甲先" else (("乙", tell("錠")), ("甲", tell("板")))
+        for who, role, gold in (("甲", "甲", "橋"), ("乙", "乙", "門"), ("丙", "第三者", None)):
+            us = [first, second, ("問", q(["橋", "は", "？"])), (who, phrase("渡し", "運ぶ"))]
+            rows.append(dict(conv(f"{o}{who}", "版", us, ["橋", "門"], gold, "完了"), 対="1", 版="A"))
+            meta[f"{o}{who}"] = dict(場面="1", 順=o, 役=role)
+    res, _ = D.measure_wave(rows, mem, meta, {"1": {"甲": ["板"], "乙": ["錠"]}}, {"1": ["渡し"]}, dims=256)
+    own, anyone, wave, swap, wf, sf = (res["読み方ごと"][m] for m in D.WAVE_MODES)
+    assert own["甲か乙が言う版"]["使った対応"]["本人の対応"] == 4 and own["第三者が言う版"]["使った対応"]["置き換えなし"] == 2
+    assert anyone["甲か乙が言う版"]["使った対応"]["置き換えなし"] == 4                                  # 2 つの経験が食い違い、誰にも使えない
+    assert wave["甲か乙が言う版"]["使った対応"]["本人の対応"] == 4 and wave["話者だけを替えた両版で、正しい物に切り替わった（場面 × 順）"] == "2 / 2"
+    assert swap["甲か乙が言う版"]["使った対応"]["他人の対応"] == 4
+    assert swap["入れ替えで動いた先（甲か乙が言う版）"] == {"甲 → 乙の経験": 2, "乙 → 甲の経験": 2}
+    g = wave["点差の大きさ"]
+    assert g["甲か乙が言う版"]["一番小さい"] > 0.9 and g["第三者が言う版"]["一番大きい"] < 0.3              # 本人は差が 2 近く、第三者は混線の分だけ
+    assert wf["甲か乙が言う版"]["使った対応"]["本人の対応"] == 4 and wf["第三者が言う版"]["使った対応"]["置き換えなし"] == 2      # 境目 (a): 本人はそのまま、第三者は借りない
+    assert sf["甲か乙が言う版"]["使った対応"]["他人の対応"] == 4 and sf["第三者が言う版"]["使った対応"]["置き換えなし"] == 2
+    third = [r["点"][D.WAVE_MODES[2]] for r in res["行ごと"] if r["役"] == "第三者"]
+    assert len(third) == 2 and len({json.dumps(t, sort_keys=True) for t in third}) == 1                   # 説明の順を替えても同じ波（足す順に依らない）
+    assert all(w not in json.dumps(res, ensure_ascii=False) for w in ("橋", "門", "板", "渡し", "錠"))
+
+
+def test_wave_pick_does_not_read_without_the_name():
+    exps = {"甲": ("甲", frozenset({"渡し"}), frozenset({"板"})), "乙": ("乙", frozenset({"渡し"}), frozenset({"錠"}))}
+    assert D.wave_pick(exps, "甲", {"板"}, 64) == (None, {})
+    pick, sc = D.wave_pick(exps, "乙", {"渡し"}, 64)
+    assert pick == "乙" and sc["乙"] > sc["甲"]
+
+
+def test_wave_floor_keeps_a_third_party_from_borrowing():
+    exps = {"甲": ("甲", frozenset({"渡し"}), frozenset({"板"})), "乙": ("乙", frozenset({"渡し"}), frozenset({"錠"}))}
+    assert D.wave_pick(exps, "丙", {"渡し"}, 1024)[0] is not None                     # 境目なしでは第三者も借りる（run163 と同じ）
+    assert D.wave_pick(exps, "丙", {"渡し"}, 1024, floor=D.WAVE_FLOOR)[0] is None
+    assert D.wave_pick(exps, "甲", {"渡し"}, 1024, floor=D.WAVE_FLOOR)[0] == "甲"
+
+
+def test_wave_floor_needs_a_score_strictly_above_it():
+    exps = {"甲": ("甲", frozenset({"渡し"}), frozenset({"板"})), "乙": ("乙", frozenset({"渡し"}), frozenset({"錠"}))}
+    pick, sc = D.wave_pick(exps, "甲", {"渡し"}, 1024)
+    assert D.wave_pick(exps, "甲", {"渡し"}, 1024, floor=sc["甲"])[0] is None          # 等しいのは超えない
+    assert D.wave_pick(exps, "甲", {"渡し"}, 1024, floor=sc["甲"] - 1e-3)[0] == "甲"
+
+
+def test_names_can_be_taken_regardless_of_part_of_speech():
+    import i49zzzzz_alias_note_run as A
+    row = {"対": "1", "話者": "鈴", "呼び名": "渡し", "日誌の呼び名": "板", "交換先": "錠", "別の物": "柵", "出典の発言": "渡しは板だ"}
+    one = lambda w, pos="NOUN": [(1, w, pos, 0, "ROOT", w)]
+    sents = {"名|1|呼": one("渡し", "ADJ"), "名|1|元": one("板"), "名|1|換": one("錠", "ADJ"), "名|1|別": one("柵")}
+    _, names, _ = A.build([row], sents)
+    assert names["1"]["呼び名"] == set() and names["1"]["交換先"] == set()                 # 今まで: 単独で形容詞に成った名前は空（run164 の場面 2・3）
+    _, names, _ = A.build([row], sents, A.NAME_POS)
+    assert names["1"]["呼び名"] == {"渡し"} and names["1"]["交換先"] == {"錠"} and names["1"]["日誌の呼び名"] == {"板"}
+
+
+def test_place_pick_scale_and_fallback():
+    e = {"甲": ("甲", frozenset({"渡し"}), frozenset({"板"})), "乙": ("乙", frozenset({"渡し"}), frozenset({"錠"}))}
+    pl = {"甲": {"工房"}, "乙": {"倉庫"}}
+    pick, sc = D.place_pick(e, pl, "甲", {"渡し"}, {"工房", "今日"}, 1024)
+    assert pick == "甲" and sc["甲"] > 0.9 and abs(sc["乙"]) < 0.2                 # 同じ場所: 尺度は経験 1 件の大きさのまま
+    assert D.place_pick(e, pl, "甲", {"渡し"}, {"倉庫", "今日"}, 1024)[0] is None    # 本人が他方の場所: 話者も場所も掛けるので、どちらとも合わない
+    assert D.place_pick(e, pl, "甲", {"渡し"}, {"台所", "今日"}, 1024)[0] == "甲"    # 知らない場所の語だけ: 場所の項を掛けない（話者 × 呼び名 と同じ）
+    assert D.place_pick(e, pl, "甲", {"渡し"}, set(), 1024)[0] == D.wave_pick(e, "甲", {"渡し"}, 1024, floor=D.WAVE_FLOOR)[0]
+    assert D.place_pick(e, pl, "丙", {"渡し"}, {"工房"}, 1024)[0] is None
+    assert D.place_pick(e, pl, "甲", {"渡し"}, {"工房"}, 1024, swap=True)[0] is None  # 対照: 場所を入れ替えると合わない
+
+
+def test_measure_place_uses_place_words_after_the_explanations():
+    tell = lambda tgt: [(1, "渡し", "NOUN", 3, "nsubj", "渡し"), (2, "は", "ADP", 1, "case", "は"), (3, tgt, "NOUN", 0, "ROOT", tgt)]
+    mem = D.memory([{"作業": "橋", "語の並びたち": [phrase("板", "運ぶ")]}, {"作業": "門", "語の並びたち": [phrase("錠", "運ぶ")]}])
+    rows, meta = [], {}
+    for o, where in enumerate(("工房", "倉庫", "台所")):
+        for who, role, gold in (("甲", "甲", "橋"), ("乙", "乙", "門"), ("丙", "第三者", None)):
+            us = [("甲", tell("板")), ("乙", tell("錠")), ("問", q([where, "で", "橋", "は", "？"])), (who, phrase("渡し", "運ぶ"))]
+            i = f"{where}{who}"
+            rows.append(dict(conv(i, "版", us, ["橋", "門"], gold, "完了"), 対="1", 版="A"))
+            meta[i] = dict(場面="1", 順=str(o), 役=role)
+    res, _ = D.measure_place(rows, mem, meta, {"1": {"甲": ["板"], "乙": ["錠"]}}, {"1": ["渡し"]}, {"1": {"甲": {"工房"}, "乙": {"倉庫"}}}, dims=1024)
+    by = {r["ID"]: r["使った対応"] for r in res["行ごと"]}
+    none, place, swap = D.PLACE_MODES
+    assert by["工房甲"][place] == "本人の対応" and by["倉庫乙"][place] == "本人の対応"
+    assert by["倉庫甲"][place] == "置き換えなし" and by["工房乙"][place] == "置き換えなし"          # 本人が他方の場所: どちらとも合わない
+    assert by["台所甲"][place] == "本人の対応" and by["倉庫甲"][none] == "本人の対応"               # 知らない場所 / 場所なし は 話者 × 呼び名 だけ
+    assert all(by[f"{w}丙"][m] == "置き換えなし" for w in ("工房", "倉庫", "台所") for m in D.PLACE_MODES)
+    assert by["工房甲"][swap] == "置き換えなし" and res["場所の手掛かりが在る会話"] == 6
+    text = json.dumps({k: v for k, v in res.items() if k != "行ごと"} | {"行ごと": [{k: v for k, v in r.items() if k != "ID"} for r in res["行ごと"]]}, ensure_ascii=False)
+    assert all(w not in text for w in ("橋", "門", "板", "渡し", "錠", "工房", "倉庫", "台所"))                # 試しの ID は場所の語で作ったので除く
+
+
+def test_place_words_not_matching_give_the_same_scores_as_no_place():
+    e = {"甲": ("甲", frozenset({"渡し"}), frozenset({"板"})), "乙": ("乙", frozenset({"渡し"}), frozenset({"錠"}))}
+    pl = {"甲": {"工房"}, "乙": {"倉庫"}}
+    base = D.place_pick(e, pl, "甲", {"渡し"}, set(), 1024, symbols=sorted({"甲", "乙", "渡し", "板", "錠", "工房", "倉庫", "作業場", "台所"}))
+    near = D.place_pick(e, pl, "甲", {"渡し"}, {"作業場"}, 1024, symbols=sorted({"甲", "乙", "渡し", "板", "錠", "工房", "倉庫", "作業場", "台所"}))   # 意味は近いが見出し語が一致しない
+    far = D.place_pick(e, pl, "甲", {"渡し"}, {"台所"}, 1024, symbols=sorted({"甲", "乙", "渡し", "板", "錠", "工房", "倉庫", "作業場", "台所"}))    # 無関係で一致しない
+    assert near == base and far == base and base[0] == "甲"
+
+
+def test_place_range_can_skip_the_explanations():
+    tell = lambda tgt, where: [(1, "渡し", "NOUN", 3, "nsubj", "渡し"), (2, "は", "ADP", 1, "case", "は"), (3, tgt, "NOUN", 0, "ROOT", tgt), (4, where, "NOUN", 3, "obl", where)]
+    mem = D.memory([{"作業": "橋", "語の並びたち": [phrase("板", "運ぶ")]}, {"作業": "門", "語の並びたち": [phrase("錠", "運ぶ")]}])
+    us = [("問", q(["倉庫", "で", "？"])), ("甲", tell("板", "工房")), ("乙", tell("錠", "倉庫")), ("問", q(["橋", "は", "？"])), ("乙", phrase("渡し", "運ぶ"))]
+    rows = [dict(conv("x", "版", us, ["橋", "門"], "門", "完了"), 対="1", 版="A")]
+    meta = {"x": dict(場面="1", 順="1", 役="乙")}
+    args = (rows, mem, meta, {"1": {"甲": ["板"], "乙": ["錠"]}}, {"1": ["渡し"]}, {"1": {"甲": {"工房"}, "乙": {"倉庫"}}})
+    old, _ = D.measure_place(*args, dims=1024)
+    new, _ = D.measure_place(*args, dims=1024, skip_notes=True)
+    assert new["行ごと"][0]["使った対応"][D.PLACE_MODES[1]] == "本人の対応"                     # 1 番目の発話の場所（倉庫）を読む
+    assert old["行ごと"][0]["点"][D.PLACE_MODES[1]] is not None
