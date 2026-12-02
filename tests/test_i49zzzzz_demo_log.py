@@ -275,3 +275,14 @@ def test_wave_floor_needs_a_score_strictly_above_it():
     pick, sc = D.wave_pick(exps, "甲", {"渡し"}, 1024)
     assert D.wave_pick(exps, "甲", {"渡し"}, 1024, floor=sc["甲"])[0] is None          # 等しいのは超えない
     assert D.wave_pick(exps, "甲", {"渡し"}, 1024, floor=sc["甲"] - 1e-3)[0] == "甲"
+
+
+def test_names_can_be_taken_regardless_of_part_of_speech():
+    import i49zzzzz_alias_note_run as A
+    row = {"対": "1", "話者": "鈴", "呼び名": "渡し", "日誌の呼び名": "板", "交換先": "錠", "別の物": "柵", "出典の発言": "渡しは板だ"}
+    one = lambda w, pos="NOUN": [(1, w, pos, 0, "ROOT", w)]
+    sents = {"名|1|呼": one("渡し", "ADJ"), "名|1|元": one("板"), "名|1|換": one("錠", "ADJ"), "名|1|別": one("柵")}
+    _, names, _ = A.build([row], sents)
+    assert names["1"]["呼び名"] == set() and names["1"]["交換先"] == set()                 # 今まで: 単独で形容詞に成った名前は空（run164 の場面 2・3）
+    _, names, _ = A.build([row], sents, A.NAME_POS)
+    assert names["1"]["呼び名"] == {"渡し"} and names["1"]["交換先"] == {"錠"} and names["1"]["日誌の呼び名"] == {"板"}
