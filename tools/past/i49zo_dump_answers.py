@@ -144,7 +144,7 @@ def look(rows, score, start="白紙から", old="属性だけ", new="属性＋�
     chosen, total = pick(rows, start, old, new, n)
     t0, done = time.time(), []
     for r in chosen:
-        if time.time() - t0 > minutes * 60:
+        if time.time() - t0 >= minutes * 60:
             break
         pts = []
         for w in (r[old], r[new], r["正解"]):
