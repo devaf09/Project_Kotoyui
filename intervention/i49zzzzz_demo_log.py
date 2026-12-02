@@ -681,3 +681,39 @@ def measure_wave(evals, mem, meta, want, alias, dims=WAVE_DIMS):
     out["行ごと"] = list(rows.values())
     out["手で置いた物"] = dict(境目_a=f"一番大きい点が {WAVE_FLOOR} を超え、首位が一つの時だけ使う（境目 (a) の 2 方式だけ）", 次元=dims, 経験の重み="全部 1", 話者と呼び名="同じ重さで掛ける", 同点="全く同じ値なら置き換えない", 正規化="点を次元で割るだけ", 記号の番号="字の順", 波の作り="I49zzzs の waves（3 乗）")
     return out, None
+
+
+# 段 2 の案（掲示板 #146 への返信）: 経験に場所の語を足す。記憶 = Σ 経験・場所の語ごとに 波(話者) × 波(呼び名) × 波(場所の語) × 波(物)。
+# 照会は、範囲の名詞の見出し語の内、どれかの経験の場所の語である物を 1 つずつ掛けて解き、候補の物ごとに一番大きい点を取る。
+# 場所の項が無い時（範囲に経験の場所の語が無い / 経験に場所の語が無い）は掛けない（話者 × 呼び名 だけの読みと同じ）。
+def place_pick(exps, places, who, said, ctx, dims=WAVE_DIMS, swap=False, symbols=None, floor=WAVE_FLOOR):
+    """exps = {役: (話者, 呼び名, 物)}、places = {役: 場所の見出し語の集まり}、ctx = 照会の範囲の名詞の見出し語。→ (選んだ役 か None, {役: 点})。
+    swap なら、記憶に書く時だけ 甲 と 乙 の場所を入れ替える（対照）。"""
+    roles = sorted(exps)
+    al = exps[roles[0]][1]
+    if not al or not al <= set(said):
+        return None, {}
+    syms = symbols or sorted({x for e in exps.values() for x in ({e[0]} | e[1] | e[2])} | {who} | {p for ps in places.values() for p in ps} | set(ctx))
+    table = {x: k for k, x in enumerate(syms)}
+    W = SB.waves(len(syms), dims)
+    one = np.ones(dims, dtype=np.complex64)
+    obj = {k: _wave_of(exps[k][2], table, W) for k in roles}
+    put = {k: (roles[1 - j] if swap and len(roles) == 2 else k) for j, k in enumerate(roles)}
+    ctx = set(ctx) & {p for ps in places.values() for p in ps}       # 範囲の名詞の内、どれかの経験の場所の語に成っている物だけ（知らない場所の語は、場面の手掛かりに数えない）
+    use_place = bool(ctx) and all(places.get(k) for k in roles)
+    mem = np.zeros(dims, dtype=np.complex64)
+    for k in roles:
+        base = _wave_of({exps[k][0]} | exps[k][1], table, W) * obj[k]
+        for p in (sorted(places[put[k]]) if use_place else [None]):
+            mem = mem + base * (W[table[p]] if p else one)
+    q = np.conj(_wave_of({who} | al, table, W))
+    sc = {k: -np.inf for k in roles}
+    for n in (sorted(ctx) if use_place else [None]):
+        v = mem * q * (np.conj(W[table[n]]) if n else one)
+        for k in roles:
+            sc[k] = max(sc[k], float(np.real(np.vdot(obj[k], v)) / dims))
+    top = max(sc.values())
+    best = [k for k in roles if sc[k] == top]
+    if floor is not None and not top > floor:
+        return None, sc
+    return (best[0] if len(best) == 1 else None), sc

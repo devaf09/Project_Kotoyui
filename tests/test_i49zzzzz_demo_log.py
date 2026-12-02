@@ -286,3 +286,15 @@ def test_names_can_be_taken_regardless_of_part_of_speech():
     assert names["1"]["呼び名"] == set() and names["1"]["交換先"] == set()                 # 今まで: 単独で形容詞に成った名前は空（run164 の場面 2・3）
     _, names, _ = A.build([row], sents, A.NAME_POS)
     assert names["1"]["呼び名"] == {"渡し"} and names["1"]["交換先"] == {"錠"} and names["1"]["日誌の呼び名"] == {"板"}
+
+
+def test_place_pick_scale_and_fallback():
+    e = {"甲": ("甲", frozenset({"渡し"}), frozenset({"板"})), "乙": ("乙", frozenset({"渡し"}), frozenset({"錠"}))}
+    pl = {"甲": {"工房"}, "乙": {"倉庫"}}
+    pick, sc = D.place_pick(e, pl, "甲", {"渡し"}, {"工房", "今日"}, 1024)
+    assert pick == "甲" and sc["甲"] > 0.9 and abs(sc["乙"]) < 0.2                 # 同じ場所: 尺度は経験 1 件の大きさのまま
+    assert D.place_pick(e, pl, "甲", {"渡し"}, {"倉庫", "今日"}, 1024)[0] is None    # 本人が他方の場所: 話者も場所も掛けるので、どちらとも合わない
+    assert D.place_pick(e, pl, "甲", {"渡し"}, {"台所", "今日"}, 1024)[0] == "甲"    # 知らない場所の語だけ: 場所の項を掛けない（話者 × 呼び名 と同じ）
+    assert D.place_pick(e, pl, "甲", {"渡し"}, set(), 1024)[0] == D.wave_pick(e, "甲", {"渡し"}, 1024, floor=D.WAVE_FLOOR)[0]
+    assert D.place_pick(e, pl, "丙", {"渡し"}, {"工房"}, 1024)[0] is None
+    assert D.place_pick(e, pl, "甲", {"渡し"}, {"工房"}, 1024, swap=True)[0] is None  # 対照: 場所を入れ替えると合わない
