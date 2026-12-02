@@ -32,3 +32,18 @@ def test_counts():
         assert r[m]["群ごと"]["区別できる対"]["両版で切り替わった対"] == 3
     for m in ("同じ名詞", "問いの波", "文字の二つ組"):
         assert r[m]["群ごと"]["見えない対"]["両版で切り替わった対"] == 0
+
+
+def test_unique_cues_stop_without_cue_and_fall_for_set_phrase():
+    r = A.measure2()
+    u = r["固有の手掛かりだけ"]["群ごと"]
+    assert u["明示"]["正しく付けた"] == 6
+    for k in ("言い換え", "名指しなし", "両方に言及して一方を尋ねる"):
+        assert u[k]["未確認"] == 6 and u[k]["別件へ付けた"] == 0
+    assert u["定型句の反例"]["別件へ付けた"] == 1
+    assert r["問いの波だけ"]["群ごと"]["名指しなし"]["未確認"] == 0
+
+
+def test_unique_cues_use_only_records():
+    rec = {"a": ("xyab", "zzab"), "b": ("cd", "cdq")}
+    assert A.unique_cues(rec) == {"a": {"ab"}, "b": {"cd"}}
