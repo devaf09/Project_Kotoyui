@@ -717,3 +717,39 @@ def place_pick(exps, places, who, said, ctx, dims=WAVE_DIMS, swap=False, symbols
     if floor is not None and not top > floor:
         return None, sc
     return (best[0] if len(best) == 1 else None), sc
+
+
+PLACE_MODES = ("場所なし・境目 (a)", "場所あり・境目 (a)", "対照: 経験の場所を入れ替え・境目 (a)")
+PLACE_FROM = 2       # 照会の範囲 = この番号（0 始まり）の発話から最後の一言まで（2 人の説明の後。手で置いた値）
+
+
+def measure_place(evals, mem, meta, want, alias, places, dims=WAVE_DIMS):
+    """段 2（案）。places = {場面: {甲: 場所の見出し語の集まり, 乙: …}}。→ (数, None)。件ごとの記録は 役・点 だけ（語は入れない）。"""
+    exps = experiences(evals, meta, want, alias)
+    allp = {p for ps in places.values() for v in ps.values() for p in v}
+    syms = sorted({x for es in exps.values() for e in es.values() for x in ({e[0]} | e[1] | e[2])} | {r["発話"][-1][0] for r in evals} | allp)
+    out, rows = dict(読み方ごと={}, 行ごと=[]), {r["ID"]: dict(ID=r["ID"], **meta[r["ID"]], 使った対応={}, 点={}, 場所の手掛かり=None) for r in evals}
+    for mode in PLACE_MODES:
+        rd = {}
+        for r in evals:
+            m, (who, _, toks) = meta[r["ID"]], r["発話"][-1]
+            es, pl = exps[m["場面"]], places.get(m["場面"], {})
+            said = keys(toks)["物"]
+            ctx = set().union(*[keys(u[2])["物"] for u in r["発話"][PLACE_FROM:]]) if mode != PLACE_MODES[0] else set()
+            if mode == PLACE_MODES[1]:
+                rows[r["ID"]]["場所の手掛かり"] = "在る" if ctx & {p for v in pl.values() for p in v} else "無い"
+            pick, sc = place_pick(es, pl, who, said, ctx, dims, swap=(mode == PLACE_MODES[2]), symbols=syms)
+            note = None if pick is None else dict(話者=who, 呼び名=set(es[pick][1]), 対応先=set(es[pick][2]), 発言=[])
+            t, d, used, info = read_alias(r, mem, note, ALIAS_COLS[0])
+            p = sorted(info["選んだ語"])[0] if used and info["選んだ語"] else None
+            rd[r["ID"]] = (t, d, dict(選んだ物=p, 選んだ経験=pick if used else None, 点=sc))
+            rows[r["ID"]]["点"][mode] = {k: round(v, 4) for k, v in sc.items()} if sc else None
+        out["読み方ごと"][mode], ks = _who_numbers(evals, meta, want, rd)
+        out["読み方ごと"][mode]["選んだ経験（行の役 → 経験の役）"] = dict(Counter(f"{meta[i]['役']} → {rd[i][2]['選んだ経験'] or 'なし'}" for i in rd))
+        for r in evals:
+            rows[r["ID"]]["使った対応"][mode] = ks[r["ID"]]
+    out["行ごと"] = list(rows.values())
+    out["場所の手掛かりが在る会話"] = sum(v["場所の手掛かり"] == "在る" for v in rows.values())
+    out["手で置いた物"] = dict(照会の範囲=f"{PLACE_FROM + 1} 番目の発話から最後の一言まで", 場所の手掛かり="範囲の名詞の内、どれかの経験の場所の語である物だけ", 点="場所の語ごとに解いた点の一番大きい値",
+                         場所の項が無い時="掛けない（話者 × 呼び名 だけと同じ）", 境目_a=f"一番大きい点が {WAVE_FLOOR} を超え、首位が一つの時だけ使う", 次元=dims, 重み="全部 1")
+    return out, None

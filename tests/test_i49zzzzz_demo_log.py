@@ -298,3 +298,25 @@ def test_place_pick_scale_and_fallback():
     assert D.place_pick(e, pl, "甲", {"渡し"}, set(), 1024)[0] == D.wave_pick(e, "甲", {"渡し"}, 1024, floor=D.WAVE_FLOOR)[0]
     assert D.place_pick(e, pl, "丙", {"渡し"}, {"工房"}, 1024)[0] is None
     assert D.place_pick(e, pl, "甲", {"渡し"}, {"工房"}, 1024, swap=True)[0] is None  # 対照: 場所を入れ替えると合わない
+
+
+def test_measure_place_uses_place_words_after_the_explanations():
+    tell = lambda tgt: [(1, "渡し", "NOUN", 3, "nsubj", "渡し"), (2, "は", "ADP", 1, "case", "は"), (3, tgt, "NOUN", 0, "ROOT", tgt)]
+    mem = D.memory([{"作業": "橋", "語の並びたち": [phrase("板", "運ぶ")]}, {"作業": "門", "語の並びたち": [phrase("錠", "運ぶ")]}])
+    rows, meta = [], {}
+    for o, where in enumerate(("工房", "倉庫", "台所")):
+        for who, role, gold in (("甲", "甲", "橋"), ("乙", "乙", "門"), ("丙", "第三者", None)):
+            us = [("甲", tell("板")), ("乙", tell("錠")), ("問", q([where, "で", "橋", "は", "？"])), (who, phrase("渡し", "運ぶ"))]
+            i = f"{where}{who}"
+            rows.append(dict(conv(i, "版", us, ["橋", "門"], gold, "完了"), 対="1", 版="A"))
+            meta[i] = dict(場面="1", 順=str(o), 役=role)
+    res, _ = D.measure_place(rows, mem, meta, {"1": {"甲": ["板"], "乙": ["錠"]}}, {"1": ["渡し"]}, {"1": {"甲": {"工房"}, "乙": {"倉庫"}}}, dims=1024)
+    by = {r["ID"]: r["使った対応"] for r in res["行ごと"]}
+    none, place, swap = D.PLACE_MODES
+    assert by["工房甲"][place] == "本人の対応" and by["倉庫乙"][place] == "本人の対応"
+    assert by["倉庫甲"][place] == "置き換えなし" and by["工房乙"][place] == "置き換えなし"          # 本人が他方の場所: どちらとも合わない
+    assert by["台所甲"][place] == "本人の対応" and by["倉庫甲"][none] == "本人の対応"               # 知らない場所 / 場所なし は 話者 × 呼び名 だけ
+    assert all(by[f"{w}丙"][m] == "置き換えなし" for w in ("工房", "倉庫", "台所") for m in D.PLACE_MODES)
+    assert by["工房甲"][swap] == "置き換えなし" and res["場所の手掛かりが在る会話"] == 6
+    text = json.dumps({k: v for k, v in res.items() if k != "行ごと"} | {"行ごと": [{k: v for k, v in r.items() if k != "ID"} for r in res["行ごと"]]}, ensure_ascii=False)
+    assert all(w not in text for w in ("橋", "門", "板", "渡し", "錠", "工房", "倉庫", "台所"))                # 試しの ID は場所の語で作ったので除く
