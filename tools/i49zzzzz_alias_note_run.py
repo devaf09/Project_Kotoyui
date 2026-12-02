@@ -183,6 +183,7 @@ def main():
     ap.add_argument("--name_pos", action="store_true", help="名前（呼び名・物）の見出し語を、名詞に限らず NAME_POS の品詞から取る（案。研究担当と決めるまで使わない）")
     ap.add_argument("--places", help="段 2（案）: 場所の表（場面 / 甲の場所 / 乙の場所）。--speakers と一緒に使う。--parse と一緒なら場所の名前を語に切る")
     ap.add_argument("--places_conllu", help="場所の名前の conllu（文の印 = 場|場面|甲 / 場|場面|乙）")
+    ap.add_argument("--skip_notes", action="store_true", help="--places の照会の範囲を、説明の発話を除く全部にする（案。研究担当と決めるまで使わない）")
     ap.add_argument("--wave", action="store_true", help="段 0（#138）: 正しい経験を渡したまま、話者限定 / 限定だけ外す / 話者と呼び名を波で結んで読み出す / 波と経験の物を入れ替えた対照 を比べる。--speakers と一緒に使う")
     ap.add_argument("--evidence", help="件ごとの候補語と選んだ語の表を書き出す先（tsv。語が入るので材料と同じ扱い。標準出力には出さない）")
     a = ap.parse_args()
@@ -225,7 +226,7 @@ def main():
         if a.places:
             ps = T.read_conllu(a.places_conllu)
             places = {r["場面"].strip(): {role: D.keys(ps.get(f"場|{r['場面'].strip()}|{role}", []))["物"] for role in ("甲", "乙")} for r in read_tsv(a.places)}
-            got, _ = D.measure_place(ev, mem, meta, want, {k: sorted(v["呼び名"]) for k, v in names.items()}, places)
+            got, _ = D.measure_place(ev, mem, meta, want, {k: sorted(v["呼び名"]) for k, v in names.items()}, places, skip_notes=a.skip_notes)
             chk = {"名前から名詞が取れた場面": sum(all(v[c] for c in ("呼び名", "日誌の呼び名", "交換先")) for v in names.values()),
                    "場所の名前から名詞が取れた場面": sum(all(places.get(k, {}).get(x) for x in ("甲", "乙")) for k in names)}
             res = dict(conllu_に無い文=missing + m2 + m3, 会話=len(ev), 日誌=len(logs), 場面=len(names), 資料の確かめ=chk, **got)

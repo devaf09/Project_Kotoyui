@@ -329,3 +329,16 @@ def test_place_words_not_matching_give_the_same_scores_as_no_place():
     near = D.place_pick(e, pl, "甲", {"渡し"}, {"作業場"}, 1024, symbols=sorted({"甲", "乙", "渡し", "板", "錠", "工房", "倉庫", "作業場", "台所"}))   # 意味は近いが見出し語が一致しない
     far = D.place_pick(e, pl, "甲", {"渡し"}, {"台所"}, 1024, symbols=sorted({"甲", "乙", "渡し", "板", "錠", "工房", "倉庫", "作業場", "台所"}))    # 無関係で一致しない
     assert near == base and far == base and base[0] == "甲"
+
+
+def test_place_range_can_skip_the_explanations():
+    tell = lambda tgt, where: [(1, "渡し", "NOUN", 3, "nsubj", "渡し"), (2, "は", "ADP", 1, "case", "は"), (3, tgt, "NOUN", 0, "ROOT", tgt), (4, where, "NOUN", 3, "obl", where)]
+    mem = D.memory([{"作業": "橋", "語の並びたち": [phrase("板", "運ぶ")]}, {"作業": "門", "語の並びたち": [phrase("錠", "運ぶ")]}])
+    us = [("問", q(["倉庫", "で", "？"])), ("甲", tell("板", "工房")), ("乙", tell("錠", "倉庫")), ("問", q(["橋", "は", "？"])), ("乙", phrase("渡し", "運ぶ"))]
+    rows = [dict(conv("x", "版", us, ["橋", "門"], "門", "完了"), 対="1", 版="A")]
+    meta = {"x": dict(場面="1", 順="1", 役="乙")}
+    args = (rows, mem, meta, {"1": {"甲": ["板"], "乙": ["錠"]}}, {"1": ["渡し"]}, {"1": {"甲": {"工房"}, "乙": {"倉庫"}}})
+    old, _ = D.measure_place(*args, dims=1024)
+    new, _ = D.measure_place(*args, dims=1024, skip_notes=True)
+    assert new["行ごと"][0]["使った対応"][D.PLACE_MODES[1]] == "本人の対応"                     # 1 番目の発話の場所（倉庫）を読む
+    assert old["行ごと"][0]["点"][D.PLACE_MODES[1]] is not None
