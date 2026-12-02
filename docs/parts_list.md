@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 573 個。
+全部で 574 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -186,6 +186,7 @@
 | `fig_i49zzzzz_open_question.py` | I49zzzzz 段 3 の図: 開いている問いの板を、初めての 30 会話に一度だけ当てる（run150）。 |
 | `fig_i49zzzzz_pairs.py` | I49zzzzz 段 4 の図: 最後の一言だけが違う対（run151）。 |
 | `fig_i49zzzzz_paraphrase.py` | I49zzzzz 段 5 の図: 最後の一言を別の書き手が言い直すと、日誌で教えた関係はまだ使えるか（run154）。 |
+| `fig_i49zzzzz_place.py` | I49zzzzz 段 7 の段 2 の図: 経験に場所の語を掛けた読み（run165、閉じておいた ③④ の 24 会話）。 |
 | `fig_i49zzzzz_speakers.py` | I49zzzzz 段 6 の図: 同じ呼び名を 2 人が別々の意味で説明した時、話者を区別して使えるか（run162）。 |
 | `fig_i49zzzzz_task_reference.py` | I49zzzzz の図: 状態の読み方を固定し、対象の受け渡しだけを変えて読む（run148）。 |
 | `fig_i49zzzzz_wave_read.py` | I49zzzzz 段 7 の段 0 の図: 正しい経験を渡したまま、話者と呼び名を波で結んで読み出す（run163、run162 の 24 会話。開発）。 |
