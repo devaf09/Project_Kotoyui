@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 596 個。
+全部で 597 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -207,6 +207,7 @@
 | `fig_i49zzzzz_reread_context.py` | I49zzzzz 段 8 の続きの図（run166、掲示板 #158）: 4 対 8 会話で、正しい返事の点 − 別の返事の点（方式ごと）。 |
 | `fig_i49zzzzz_reread_select.py` | I49zzzzz 段 8 の開発比べの図: 中身で読む所を選ぶ（新しい対 10 行、掲示板 #154）。 |
 | `fig_i49zzzzz_rollback.py` | I49zzzzz 段 9 の続きの図（掲示板 #181 の P0-A、固定点 #183）: 反証で誤った訂正を戻す。選ぶ段と戻す段を別々に数えた結果。 |
+| `fig_i49zzzzz_rollback_guard.py` | I49zzzzz 段 9 の続きの図（掲示板 #185、固定点 #186）: 戻した訂正が次の振り返りでまた入るか。3 方式 × 6 種の入力。 |
 | `fig_i49zzzzz_speakers.py` | I49zzzzz 段 6 の図: 同じ呼び名を 2 人が別々の意味で説明した時、話者を区別して使えるか（run162）。 |
 | `fig_i49zzzzz_task_reference.py` | I49zzzzz の図: 状態の読み方を固定し、対象の受け渡しだけを変えて読む（run148）。 |
 | `fig_i49zzzzz_unseen176.py` | I49zzzzz 段 9 の続きの図（掲示板 #176）: 別の書き手の未見の二日分で一度だけ数えた結果。 |

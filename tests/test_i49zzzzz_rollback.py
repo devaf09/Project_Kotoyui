@@ -50,3 +50,25 @@ def test_known_gap_reflecting_again_reapplies_the_correction():
     # 測った事実の記録（直していない）: 戻した後に同じ後の発話で振り返りをやり直すと、戻した訂正がまた入る
     r = B.run("基本")["比べ"][B.COMPARE[2]]
     assert r["介入"] == 2 and r["再度の振り返りで訂正が戻った数"] == 2
+
+
+def test_guard_once_counted_numbers():
+    r = B.measure_guard()
+    again = {k: [r["入力"][k][g]["訂正がまた入った"] for g in B.GUARDS] for k in B.INPUTS}
+    assert [again[k] for k in B.INPUTS[:3]] == [[2, 0, 0], [2, 0, 0], [2, 2, 0]]      # 再発（分母 2）
+    assert again[B.INPUTS[3]] == [2, 2, 2]                                              # 独立した観察は止めない
+    assert all(r["入力"][B.INPUTS[4]][g]["解釈が変わった"] == 0 for g in B.GUARDS)
+    assert all(r["入力"][B.INPUTS[4]][g]["根拠に足した"] == 2 for g in B.GUARDS[1:])
+    assert r["足した手置き規則"] == {B.GUARDS[0]: 0, B.GUARDS[1]: 2, B.GUARDS[2]: 3}
+
+
+def test_guard_leaves_other_records_and_inputs_alone():
+    r = B.measure_guard()
+    assert r["出発点と元の発話が不変"]
+    for k in B.INPUTS:
+        for g in B.GUARDS:
+            x = r["入力"][k][g]
+            assert x["別の用件が変わった"] == 0 and x["別の用件が A と違う"] == 0 and x["印と反証の出典が残った"] == 2
+            if g != B.GUARDS[0]:
+                assert x["戻した根拠をまた読んだ"] == 0
+    assert all(len(v) == (1 if c.endswith("_Q") else 0) for c, v in r["保持した履歴"].items())

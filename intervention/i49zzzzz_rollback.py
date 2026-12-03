@@ -166,3 +166,97 @@ def measure():
 if __name__ == "__main__":
     import json
     print(json.dumps(measure(), ensure_ascii=False, indent=1, default=str))
+
+
+# ---- 続き（研究担当の指定 = 掲示板 #185、固定点 = #186）: 戻した訂正が、次の振り返りでまた入る件（139 節。既定動作は変えない開発比べ）----
+# 出発点: 上の「基本」で自分で選んで戻した後の 4 記録。方式: A 現行（戻すだけ）/ B 戻す時に、戻した更新の根拠の発話の番号と反証の出典を記録に残し、
+# 次の振り返りではその番号の発話と、それを引用元にする発話を根拠にしない / C = B + 根拠の発話の話者も残し、同じ話者の新しい発話も根拠にしない。
+# 足した手置き規則は B で 2、C で 3。130 節の reflect / undo は変えず、後の発話の一覧を渡す前にふるうだけ。
+GUARDS = ("A 現行", "B 番号と引用", "C 番号と引用と話者")
+INPUTS = ("1 同じ発話の再読", "2 別の話者による引用", "3 同じ話者の言い直し", "4 独立した観察・訂正と同じ向き", "5 独立した観察・訂正前と同じ向き", "6 別の用件への独立した観察")
+
+
+def revert_keep(rec1, rows, later):
+    """自分で選んで戻し、戻した更新の根拠（発話の番号・話者）と反証の出典を記録に残す。→ (新しい記録, 介入の記録)。rec1 は変えない。"""
+    new, log, _ = revert(rec1, rows, COMPARE[2])
+    who = {u["番号"]: u["話者"] for u in later}
+    for e in log:
+        if e["した事"] != "戻した":
+            continue
+        cid = e["記録"]
+        nums = rec1[cid]["履歴"][-1]["足した番号"]
+        new[cid]["反証された根拠"] = [dict(番号=n, 話者=who.get(n), 反証の出典=list(e["出典"])) for n in nums]
+    return new, log
+
+
+def guard(records, later, method):
+    """次の振り返りに渡す後の発話をふるう。→ (渡す発話, 止めた発話の番号)。"""
+    if method == GUARDS[0]:
+        return list(later), []
+    keep, stopped = [], []
+    for u in later:
+        ref = records.get(u["返事先"], {}).get("反証された根拠", [])
+        nums = {r["番号"] for r in ref}
+        if u["番号"] in nums or u["引用元"] in nums or (method == GUARDS[2] and u["話者"] in {r["話者"] for r in ref}):
+            stopped.append(u["番号"])
+        else:
+            keep.append(u)
+    return keep, stopped
+
+
+def new_inputs(kind, later, rec1):
+    """戻した後に届く発話（作り物）。→ 足す発話たち。"""
+    by = {u["番号"]: u for u in later}
+    np_ = F._np
+    out = []
+    for cid in rec1:
+        s, k = cid.split("_")
+        src = by[f"{cid}.後"]
+        if k == "Q":
+            if kind == INPUTS[1]:
+                out.append(dict(番号=f"{cid}.引用2", 話者="岡", 語の並び=src["語の並び"], 返事先=cid, 引用元=src["番号"]))
+            elif kind == INPUTS[2]:
+                out.append(dict(番号=f"{cid}.後2", 話者=src["話者"], 語の並び=src["語の並び"], 返事先=cid, 引用元=None))
+            elif kind == INPUTS[3]:
+                out.append(dict(番号=f"{cid}.新", 話者="岡", 語の並び=np_("布", "磨く"), 返事先=cid, 引用元=None))
+            elif kind == INPUTS[4]:
+                out.append(dict(番号=f"{cid}.新", 話者="岡", 語の並び=np_("板", "磨く"), 返事先=cid, 引用元=None))
+        elif kind == INPUTS[5]:
+            out.append(dict(番号=f"{cid}.新", 話者="岡", 語の並び=np_("布", "磨く"), 返事先=cid, 引用元=None))
+    return out
+
+
+def measure_guard():
+    conv, later, gold, texts, follow = U.day1()
+    mem = X.diaries()
+    rec0 = F.first_read(conv, mem, F.DAY1_TASKS)
+    rec1, _, _ = F.reflect(rec0, conv, later, mem, F.DAY1_TASKS)
+    rows, _ = select(rec1, texts, reports(WORLDS[0], rec0, rec1, follow), mem)
+    start, log = revert_keep(rec1, rows, later)
+    snap, later_snap = copy.deepcopy(start), copy.deepcopy(later)
+    qs = [c for c in rec1 if c.endswith("_Q")]
+    ps = [c for c in rec1 if c.endswith("_P")]
+    out = dict(保持した履歴={c: start[c].get("反証された根拠", []) for c in rec1}, 入力={})
+    for kind in INPUTS:
+        feed = later + new_inputs(kind, later, rec1)
+        res = {}
+        for g in GUARDS:
+            passed, stopped = guard(start, feed, g)
+            after, _, _ = F.reflect(start, conv, passed, mem, F.DAY1_TASKS)
+            res[g] = dict(
+                止めた発話=stopped,
+                訂正がまた入った=sum(after[c]["解釈"] == rec1[c]["解釈"] for c in qs), 対象=len(qs),
+                解釈が変わった=sum(after[c]["解釈"] != start[c]["解釈"] for c in qs),
+                根拠に足した=sum(len(after[c]["読んだ番号"]) - len(start[c]["読んだ番号"]) for c in qs),
+                戻した根拠をまた読んだ=sum(any(r["番号"] in after[c]["読んだ番号"] for r in start[c].get("反証された根拠", [])) for c in qs),
+                印と反証の出典が残った=sum(after[c].get("印") == MARK_UNDONE and bool(after[c].get("反証された根拠")) for c in qs),
+                正解と同じ=sum(after[c]["解釈"] == gold[c] for c in qs),
+                別の用件が変わった=sum(after[c]["解釈"] != start[c]["解釈"] for c in ps),
+                記録ごと={c: dict(前=start[c]["解釈"], 後=after[c]["解釈"], 点差=[start[c]["点差"], after[c]["点差"]], 読んだ番号=after[c]["読んだ番号"]) for c in rec1})
+        for g in GUARDS[1:]:
+            res[g]["別の用件が A と違う"] = sum(res[g]["記録ごと"][c] != res[GUARDS[0]]["記録ごと"][c] for c in ps)
+        res[GUARDS[0]]["別の用件が A と違う"] = 0
+        out["入力"][kind] = res
+    out["出発点と元の発話が不変"] = start == snap and later == later_snap
+    out["足した手置き規則"] = {GUARDS[0]: 0, GUARDS[1]: 2, GUARDS[2]: 3}
+    return out
