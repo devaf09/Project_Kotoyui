@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 577 個。
+全部で 594 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -70,10 +70,17 @@
 | `i49zzzy_state_order.py` | I49zzzy 段 2: 状態を、語の順と掛かり方まで入れて読む（研究担当の案 = 掲示板 #78。未確定の試し）。 |
 | `i49zzzy_state_words.py` | I49zzzy: 状態（中断・完了・進行中 など）の言い換えを、文字ではなく語で読めるか（run142 の続き。未確定の試し）。 |
 | `i49zzzz_target_verb.py` | I49zzzz: 対象に掛かる述語と、その後ろの言い方から、状態を学ぶ（研究担当と持ち主の案 (b) = 掲示板 #81。未確定の試し）。 |
+| `i49zzzzz_askback.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #172）: 未確認の時に一度だけ人に聞き返す介入（回答を得られる時の効果を測る参照試験。作り物）。 |
+| `i49zzzzz_attach.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #168）: 後報はどの用件を確かめたか（後報 → 記録の対応だけを測る。下流は固定）。 |
 | `i49zzzzz_demo_log.py` | I49zzzzz 段 5 の下調べ: 短い実演日誌で教えた「物・動作 → 作業」を、返事から読み出せるか（研究担当の案 = 掲示板 #102。未確定の試し）。 |
 | `i49zzzzz_outside_link.py` | I49zzzzz 段 4 の下調べ: 作業の名前の名詞と、返事の述語が、外の文で係り受けとして一緒に出るかを数える（研究担当の案 (iii) = 掲示板 #99。未確定の試し）。 |
+| `i49zzzzz_pipeline.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #174）: 各段の実出力を次の段の入力にした一本の模擬履歴（作り物）。 |
+| `i49zzzzz_reflect.py` | I49zzzzz 段 9 の下調べ: 休止中の振り返り（研究担当の指定 = 掲示板 #159。私が作る小さい架空の 2 日分。未確定の試し）。 |
+| `i49zzzzz_reflect_wave.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #166）: 持ち越す経験の表し方だけを替える開発比べ（作り物、参照条件が主）。 |
 | `i49zzzzz_reread.py` | I49zzzzz 段 8 の下調べ: 初回に読み落とした一言を一度だけ読み直す価値（研究担当の指定 = 掲示板 #152。小さい作り物だけ。未確定の試し）。 |
+| `i49zzzzz_reread_context.py` | I49zzzzz 段 8 の続き: 今の問いへの返事と別件の返事を、中身が一字一句同じでも見分けられるか（研究担当の指定 = 掲示板 #158。候補を渡した試験）。 |
 | `i49zzzzz_task_reference.py` | I49zzzzz: 状態の読み方を run147 のまま固定し、対象の受け渡しだけを変えて読む（研究担当の案と表 = 掲示板 #83。未確定の試し）。 |
+| `i49zzzzz_unseen176.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #176、固定点 = #177）: 別の書き手の新しい 2 組の二日分で、136 節の一本の履歴を一度だけ数える（未見の確認、作り物）。 |
 | `i49zzzzz_writer_reference.py` | I49zzzzz 段 2: 別の書き手の会話で、相づち・割り込みを挟んでも対象を受け渡せるか（run149。研究担当の案と場面の指定 = 掲示板 #85。未確定の試し）。 |
 
 ### そのほか
@@ -181,17 +188,26 @@
 | `fig_i49zzzy_state_words.py` | I49zzzy の図: 状態の言い換えを、文字ではなく語で読めるか（run144）。 |
 | `fig_i49zzzz_target_verb.py` | I49zzzz の図: 対象に掛かる述語と後ろの言い方から、状態を学ぶ（run147）。 |
 | `fig_i49zzzzz_alias_note.py` | I49zzzzz 段 6 の図: 本人が一度説明した呼び名を、後の返事の読みに使えるか（run156）。 |
+| `fig_i49zzzzz_askback.py` | I49zzzzz 段 9 の続きの図（掲示板 #172）: 未確認の時に一度だけ聞き返す（群ごと × 分岐）。 |
+| `fig_i49zzzzz_attach.py` | I49zzzzz 段 9 の続きの図（掲示板 #168）: 後報をどの記録に付けたか（群ごと、混ぜない）。 |
+| `fig_i49zzzzz_attach_cues.py` | I49zzzzz 段 9 の続きの図（掲示板 #170）: 照会の種類ごとに、波だけ / 文字だけ / 固有の手掛かりだけ が後報をどこに付けたか。 |
 | `fig_i49zzzzz_attr_recover.py` | I49zzzzz 段 5 の図: 一致が消えた物を、語板の属性の近さから取り戻せるか（run155 の開発）。 |
 | `fig_i49zzzzz_demo_log.py` | I49zzzzz 段 5 の下調べの図: 実演日誌で教えた物・動作を、対の返事から読み出す（run152 の開発）。 |
 | `fig_i49zzzzz_find_note.py` | I49zzzzz 段 6 の図: 説明の発言を会話の中から見付ける（run160 の開発、run161）。 |
 | `fig_i49zzzzz_open_question.py` | I49zzzzz 段 3 の図: 開いている問いの板を、初めての 30 会話に一度だけ当てる（run150）。 |
 | `fig_i49zzzzz_pairs.py` | I49zzzzz 段 4 の図: 最後の一言だけが違う対（run151）。 |
 | `fig_i49zzzzz_paraphrase.py` | I49zzzzz 段 5 の図: 最後の一言を別の書き手が言い直すと、日誌で教えた関係はまだ使えるか（run154）。 |
+| `fig_i49zzzzz_pipeline.py` | I49zzzzz 段 9 の続きの図（掲示板 #174）: 各段の実出力をつないだ一本の履歴で、誤修正の罠への後報がどこに付き、翌日がどう変わったか。 |
 | `fig_i49zzzzz_place.py` | I49zzzzz 段 7 の段 2 の図: 経験に場所の語を掛けた読み（run165、閉じておいた ③④ の 24 会話）。 |
+| `fig_i49zzzzz_reflect.py` | I49zzzzz 段 9 の下調べの図: 休止中の振り返り（作り物 2 日分、掲示板 #159）。 |
+| `fig_i49zzzzz_reflect_confirm.py` | I49zzzzz 段 9 の続きの図（掲示板 #164）: 解釈の変更と、その変更を成功と数える経験の確定を分ける。 |
+| `fig_i49zzzzz_reflect_wave.py` | I49zzzzz 段 9 の続きの図（掲示板 #166）: 持ち越す経験の表し方ごとの翌日の当たり（群ごと、混ぜない）。 |
 | `fig_i49zzzzz_reread.py` | I49zzzzz 段 8 の下調べの図: 初回に読み落とした一言を一度読み直す（小さい作り物 15 行）。 |
+| `fig_i49zzzzz_reread_context.py` | I49zzzzz 段 8 の続きの図（run166、掲示板 #158）: 4 対 8 会話で、正しい返事の点 − 別の返事の点（方式ごと）。 |
 | `fig_i49zzzzz_reread_select.py` | I49zzzzz 段 8 の開発比べの図: 中身で読む所を選ぶ（新しい対 10 行、掲示板 #154）。 |
 | `fig_i49zzzzz_speakers.py` | I49zzzzz 段 6 の図: 同じ呼び名を 2 人が別々の意味で説明した時、話者を区別して使えるか（run162）。 |
 | `fig_i49zzzzz_task_reference.py` | I49zzzzz の図: 状態の読み方を固定し、対象の受け渡しだけを変えて読む（run148）。 |
+| `fig_i49zzzzz_unseen176.py` | I49zzzzz 段 9 の続きの図（掲示板 #176）: 別の書き手の未見の二日分で一度だけ数えた結果。 |
 | `fig_i49zzzzz_wave_read.py` | I49zzzzz 段 7 の段 0 の図: 正しい経験を渡したまま、話者と呼び名を波で結んで読み出す（run163、run162 の 24 会話。開発）。 |
 | `fig_i49zzzzz_writer_reference.py` | I49zzzzz 段 2 の図: 別の書き手の会話で、対象の受け渡しを見る（run149）。 |
 | `i49b_read_long.py` | I49b: 物差し 6 の小さな試し。長い文章（青空文庫）を器（I49a の Vessel）に 1 文ずつ読ませ、読み進むうちの変化を数える（数えだけ）。 |
@@ -274,6 +290,7 @@
 | `i49zzzz_target_verb_run.py` | I49zzzz: 対象に掛かる述語と後ろの言い方から、状態を学ぶ。読み方は `intervention/i49zzzz_target_verb.py` の頭に書いた。 |
 | `i49zzzzz_alias_note_run.py` | I49zzzzz 段 6（run156）: 本人が一度説明した呼び名を、後の返事の読みに使えるか（研究担当の案 = 掲示板 #114）。読み方は `intervention/i49zzzzz_demo_log.py` の `measure_alias` の上に書いた。 |
 | `i49zzzzz_demo_log_run.py` | I49zzzzz 段 5 の下調べ: 短い実演日誌で教えた「物・動作 → 作業」を、対の会話の返事から読み出す。読み方は `intervention/i49zzzzz_demo_log.py` の頭に書いた。 |
+| `i49zzzzz_reread_context_run.py` | I49zzzzz 段 8 の続き（掲示板 #158）を資料に掛ける道具。資料は掲示板の中だけで、ここには番号と数だけを残す。 |
 | `i49zzzzz_task_reference_run.py` | I49zzzzz: run147 の状態の読み方を固定し、対象の受け渡しだけを変えて読む。読み方は `intervention/i49zzzzz_task_reference.py` の頭に書いた。 |
 | `i49zzzzz_writer_reference_run.py` | I49zzzzz 段 2（run149）: 別の書き手の会話で、対象の受け渡しを見る。読み方は `intervention/i49zzzzz_writer_reference.py` の頭に書いた。 |
 
