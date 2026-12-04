@@ -17,3 +17,14 @@ def test_exact_missing_and_shape():
     ids = {"過去": {"甲": ["aa1", "aa1"], "乙": ["bb2", "cc3"]}, "未知": {"A": ["dd4", "dd4"], "B": ["ee5", "ff6"]}}
     r = B.run(ids, ids, right)
     assert r["表記の完全一致"]["本文の名詞句"]["未知"]["A"]["成否"] and r["切り替わり"]["表記の完全一致"]["本文の名詞句"]
+
+
+def test_once_counted_numbers():
+    import json
+    N = json.load(open(os.path.join(ROOT, "docs", "numbers", "i49zzzzz_demo_log.json"), encoding="utf-8"))["P0-B_本文の名詞句をそのまま渡す（#287）"]["結果"]
+    ex, s = N["表記の完全一致"], N["S の鍵の内積"]
+    assert all(ex["本文の名詞句"]["未知"][u]["選んだ過去"] == B.HOLD for u in ("A", "B"))
+    assert s["本文の名詞句"]["未知"]["A"]["選んだ過去"] == s["本文の名詞句"]["未知"]["B"]["選んだ過去"] == "乙"
+    assert not s["本文の名詞句"]["未知"]["A"]["成否"] and s["本文の名詞句"]["未知"]["B"]["成否"]
+    for m in (ex, s):
+        assert all(m["個体 ID（166 節）"]["未知"][u]["成否"] for u in ("A", "B"))
