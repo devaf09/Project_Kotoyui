@@ -24,3 +24,14 @@ def test_run_shape():
     r = B.run(s)
     assert r["元の ID"]["① 数値参照"]["未知"]["A"]["成否"] and r["元の ID"]["① 数値参照"]["未知"]["B"]["成否"]
     assert set(r["置き換えで選択が保たれた"]) == {"① 数値参照", "② 記号の鍵"} and r["元の ID"]["異なる ID の鍵の近さ"]["組"] == 15
+
+
+def test_once_counted_numbers():
+    import json
+    N = json.load(open(os.path.join(ROOT, "docs", "numbers", "i49zzzzz_demo_log.json"), encoding="utf-8"))["P0-B_照応を外から渡す上限診断（#284）"]["結果"]
+    for ids in ("元の ID", "置き換えた ID"):
+        for m in ("① 数値参照", "② 記号の鍵"):
+            for u in ("A", "B"):
+                assert N[ids][m]["未知"][u]["成否"] and N[ids][m]["未知"][u]["競合との差"] > 0.9
+        assert N[ids]["異なる ID の鍵の近さ"]["近さが 1 の組"] == 0 and N[ids]["異なる ID の鍵の近さ"]["一番大きい値"] < 0.05
+    assert all(N["置き換えで選択が保たれた"].values())
