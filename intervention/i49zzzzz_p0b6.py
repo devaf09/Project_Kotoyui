@@ -53,7 +53,7 @@ def _learn(form, model, tri, cands):
 def measure(data):
     cands = list(data["候補"])
     label = {c: f"候補 {i + 1}" for i, c in enumerate(cands)}
-    out = dict(次元=DIMS, 候補の数=2, 目安="均等に選ぶと各版 1/2、全体は 1 対", 版ごと={}, 同じ記憶に 2 件={}, まとめ={})
+    out = dict(次元=DIMS, 候補の数=2, 目安="均等に選ぶと各版 1/2、全体は 1 対", 版ごと={}, 同じ記憶に二件={}, まとめ={})
     for form in FORMS:
         rows = {}
         for name, tri in data["三つ組"].items():
@@ -81,7 +81,7 @@ def measure(data):
                 if m == 0:
                     break
         pts = _read(model, tris[0], cands)
-        out["同じ記憶に 2 件"][form] = dict(点=pts, 同点=pts[0] == pts[1], 差=pts[0] - pts[1], 回した回数=rounds, 外れが出た回数=misses, 貸し手の席に登録された語の数=len(model.ix[0]))
+        out["同じ記憶に二件"][form] = dict(点=pts, 同点=pts[0] == pts[1], 差=pts[0] - pts[1], 回した回数=rounds, 外れが出た回数=misses, 貸し手の席に登録された語の数=len(model.ix[0]))
     return out
 
 
