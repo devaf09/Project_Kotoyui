@@ -22,3 +22,18 @@ def test_hand_over_and_run():
             assert x["受け渡しの検算"]["印"] == x["正しい印"] and x["対照_結果を伏せる"] == B.HOLD
             assert x["受け渡し"][g]["印が合う"] and x["受け渡し"][g]["根拠が合う"]
     assert r["世界"]["世界1"]["A"]["正しい印"] != r["世界"]["世界2"]["A"]["正しい印"]
+
+
+def test_once_counted_numbers():
+    import json
+    N = json.load(open(os.path.join(ROOT, "docs", "numbers", "i49zzzzz_demo_log.json"), encoding="utf-8"))["P0-B_事例の選択と結果の受け渡し（#281）"]["結果"]
+    assert not any(N["切り替わり"].values())
+    for u in ("A", "B"):
+        for col in B.SEARCHERS:
+            assert N["検索"][u][col]["首位"] == ["乙"]
+    for w in N["世界"].values():
+        for col in B.SEARCHERS:
+            assert not w["A"]["受け渡し"][col]["根拠が合う"] and not w["A"]["受け渡し"][col]["印が合う"]
+            assert w["B"]["受け渡し"][col]["根拠が合う"] and w["B"]["受け渡し"][col]["印が合う"]
+        for u in ("A", "B"):
+            assert w[u]["受け渡しの検算"]["印"] == w[u]["正しい印"] and w[u]["対照_結果を伏せる"] == B.HOLD
