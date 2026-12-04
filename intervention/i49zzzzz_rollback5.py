@@ -57,10 +57,21 @@ def _pick(v):
     return None if v[0] == v[1] else (0 if v[0] > v[1] else 1)
 
 
-def measure():
+KEYS = ("問い鍵", "ID 鍵")
+
+
+def make_keys(s, kind=KEYS[0]):
+    """記録の鍵。問い鍵 = 初日の問いの文の text_key。ID 鍵 = 記録ごとに別の記号の波（waves の 3 番目から。1・2 番目は側の波）。"""
+    if kind == KEYS[0]:
+        return {c: C.wave(s["texts"][c][0], DIMS) for c in s["rec1"]}
+    w = SB.waves(len(s["rec1"]), DIMS, skip=2)
+    return {c: w[i] for i, c in enumerate(s["rec1"])}
+
+
+def measure(kind=KEYS[0]):
     s = R4._setup()
     weights, _ = R4.z_start(s)
-    keys = {c: C.wave(s["texts"][c][0], DIMS) for c in s["rec1"]}
+    keys = make_keys(s, kind)
     sides = SB.waves(2, DIMS)
     overlap = {f"{a}×{b}": round(C.near(keys[a], keys[b], DIMS), 4) for i, a in enumerate(keys) for b in list(keys)[i + 1:]}
     out = dict(鍵の重なり=overlap, 側の波の重なり=round(float(np.real(np.vdot(sides[0], sides[1])) / DIMS), 4), 場面={})
