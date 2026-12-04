@@ -21,3 +21,15 @@ def test_record_and_order():
     assert b["上限診断"]["取得集合"] == ["01", "02", "04"] and not b["上限診断"]["根拠がそろう"]
     for col in B.SEARCHERS:
         assert a["結果"][col]["起点"] == b["結果"][col]["起点"]
+
+
+def test_once_counted_numbers():
+    import json
+    N = json.load(open(os.path.join(ROOT, "docs", "numbers", "i49zzzzz_demo_log.json"), encoding="utf-8"))["P0-B_操作と効果の間に一言を挟む（#265）"]["結果"]["版"]
+    a, b = N["A"], N["B"]
+    s, g = B.SEARCHERS
+    assert a["結果"][s]["起点"] == b["結果"][s]["起点"] == ["05"] and a["結果"][g]["起点"] == b["結果"][g]["起点"] == ["03", "05"]
+    assert a["結果"][s]["和集合"]["根拠がそろう"] and a["結果"][g]["和集合"]["根拠がそろう"]
+    assert not b["結果"][s]["和集合"]["根拠がそろう"] and not b["結果"][g]["和集合"]["根拠がそろう"]
+    assert a["結果"][s]["対照"] == b["結果"][s]["対照"] and "06" in b["結果"][g]["対照"]["確実に入る行"]
+    assert a["上限診断"]["取得集合"] == ["04", "05", "06"] and b["上限診断"]["取得集合"] == ["04", "05", "07"]
