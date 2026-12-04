@@ -50,7 +50,7 @@ def run_once(ann, right):
     allids = sorted({i for grp in (past, unknown) for ids in grp.values() for i in ids})
     keys = {i: C.wave(i, DIMS) for i in allids}
     diff = [C.near(keys[a], keys[b], DIMS) for x, a in enumerate(allids) for b in allids[x + 1:]]
-    out["異なる ID の鍵の近さ"] = dict(組=len(diff), 一番大きい値=round(max(diff), 6), 一番小さい値=round(min(diff), 6), 近さが_1_の組=sum(v >= 1.0 - 1e-6 for v in diff))
+    out["異なる ID の鍵の近さ"] = {"組": len(diff), "一番大きい値": round(max(diff), 6), "一番小さい値": round(min(diff), 6), "近さが 1 の組": sum(v >= 1.0 - 1e-6 for v in diff)}
     return out
 
 
@@ -58,7 +58,7 @@ def run(spec):
     a = run_once(spec["注記"], spec["正しい過去の事例"])
     b = run_once(spec["置き換えた注記"], spec["正しい過去の事例"])
     keep = {m: all(a[m]["未知"][u]["選んだ過去"] == b[m]["未知"][u]["選んだ過去"] for u in a[m]["未知"]) for m in ("① 数値参照", "② 記号の鍵")}
-    return dict(元の ID=a, 置き換えた ID=b, 置き換えで選択が保たれた=keep)
+    return {"元の ID": a, "置き換えた ID": b, "置き換えで選択が保たれた": keep}
 
 
 if __name__ == "__main__":
