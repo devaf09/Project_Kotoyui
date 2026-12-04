@@ -123,24 +123,33 @@ def step(state, conv, later, seen_new, mem, col):
     return after
 
 
+def waves_for(kind, qs):
+    """検査 2 の入力（届く順の束）。"""
+    toward, back = F._np("布", "磨く"), F._np("板", "磨く")      # 戻した訂正と同じ向き / 訂正前と同じ向き
+    waves = []
+    if kind in (INPUTS2[0], INPUTS2[2]):
+        waves.append([_utt(c, "同時", "岡", toward, t=T_REFUTE) for c in qs])
+    if kind in (INPUTS2[1], INPUTS2[2]):
+        waves.append([_utt(c, "後日", "原", toward, t=T_LATER) for c in qs])
+    if kind == INPUTS2[3]:
+        waves.append([_utt(c, "同時", "岡", back, t=T_REFUTE) for c in qs])
+    if kind == INPUTS2[4]:
+        waves.append([_utt(c, "印なし", "岡", toward) for c in qs])
+    return waves
+
+
+TRUTH2 = {INPUTS2[0]: "訂正前", INPUTS2[1]: "訂正後", INPUTS2[2]: "訂正後", INPUTS2[3]: "訂正前", INPUTS2[4]: None}   # 採点だけ
+
+
 def measure_conflict():
     s = start_state()
     start, later, conv, mem = s["start"], s["later"], s["conv"], s["mem"]
     qs = [c for c in start if c.endswith("_Q")]
     ps = [c for c in start if c.endswith("_P")]
-    toward, back = F._np("布", "磨く"), F._np("板", "磨く")      # 戻した訂正と同じ向き / 訂正前と同じ向き
-    truth = {INPUTS2[0]: "訂正前", INPUTS2[1]: "訂正後", INPUTS2[2]: "訂正後", INPUTS2[3]: "訂正前", INPUTS2[4]: None}   # 採点だけ
+    truth = TRUTH2
     out = {}
     for kind in INPUTS2:
-        waves = []
-        if kind in (INPUTS2[0], INPUTS2[2]):
-            waves.append([_utt(c, "同時", "岡", toward, t=T_REFUTE) for c in qs])
-        if kind in (INPUTS2[1], INPUTS2[2]):
-            waves.append([_utt(c, "後日", "原", toward, t=T_LATER) for c in qs])
-        if kind == INPUTS2[3]:
-            waves.append([_utt(c, "同時", "岡", back, t=T_REFUTE) for c in qs])
-        if kind == INPUTS2[4]:
-            waves.append([_utt(c, "印なし", "岡", toward) for c in qs])
+        waves = waves_for(kind, qs)
         res = {}
         for col in COLS2:
             state, seen, trail = copy.deepcopy(start), [], []
