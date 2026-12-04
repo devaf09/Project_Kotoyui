@@ -19,3 +19,14 @@ def test_where_and_shape():
             x = v["一"][col]
             assert len(x["確実に入る行"]) <= B.BUDGET and set(x["根拠の行"]) == {"02", "03"}
             assert x["確実に入る行"] == sorted(x["確実に入る行"]) and x["入り得る行"] == sorted(x["入り得る行"])
+
+
+def test_once_counted_numbers():
+    import json
+    N = json.load(open(os.path.join(ROOT, "docs", "numbers", "i49zzzzz_demo_log.json"), encoding="utf-8"))["P0-B_似て非なる答えの対（#271）"]
+    assert len(N["札"]) == 8
+    for v in N["結果"]["版"].values():
+        for col in B.SEARCHERS:
+            assert v["目的"][col]["確実に入る行"] == ["03", "05", "09"] and v["結果"][col]["確実に入る行"] == ["01", "02", "04"]
+            assert v["目的"][col]["入り得る行"] == [] and v["結果"][col]["入り得る行"] == []
+            assert v["目的"][col]["根拠の行"]["05"] == "確実" and v["結果"][col]["根拠の行"]["06"] == "無し"
