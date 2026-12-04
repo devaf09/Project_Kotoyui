@@ -62,6 +62,17 @@ def guard1(records, feed, col):
     return keep
 
 
+def cross_inputs(who, kind, vis, qs, by):
+    """検査 1 の入力（条件 1 つ分）。"""
+    new = []
+    for cid in qs:
+        src = by[f"{cid}.後"]
+        speaker = src["話者"] if who == WHO[0] else "岡"
+        seen = vis == VIS[0]
+        new.append(_utt(cid, "追", speaker, src["語の並び"], quote=src["番号"] if seen and kind == KIND[0] else None, t=T_LATER if seen and kind == KIND[1] else None))
+    return new
+
+
 def measure_cross():
     s = start_state()
     start, later, conv, mem = s["start"], s["later"], s["conv"], s["mem"]
@@ -72,12 +83,7 @@ def measure_cross():
     for who in WHO:
         for kind in KIND:
             for vis in VIS:
-                new = []
-                for cid in qs:
-                    src = by[f"{cid}.後"]
-                    speaker = src["話者"] if who == WHO[0] else "岡"
-                    seen = vis == VIS[0]
-                    new.append(_utt(cid, "追", speaker, src["語の並び"], quote=src["番号"] if seen and kind == KIND[0] else None, t=T_LATER if seen and kind == KIND[1] else None))
+                new = cross_inputs(who, kind, vis, qs, by)
                 res = {}
                 for col in COLS1:
                     after, _, _ = F.reflect(start, conv, guard1(start, later + new, col), mem, F.DAY1_TASKS)
