@@ -33,3 +33,14 @@ def test_read_out_rule():
 def test_measure_counts():
     m = B.measure({"s1": TOKS}, {"青": "青い桶", "赤": "赤い桶"}, "背負う", {"s1": "青"})
     assert m["合った数"] == 1 and m["保留の数"] == 0
+
+
+def test_once_counted_numbers():
+    import json
+    N = json.load(open(os.path.join(ROOT, "docs", "numbers", "i49zzzzz_demo_log.json"), encoding="utf-8"))["P0-B_候補から掛かる先の節の頭を引く（#314・#316）"]["結果"]
+    assert N["合った数"] == 2 and N["保留の数"] == 2
+    for s in ("S1", "S2"):
+        assert N["文"][s]["外側の読み取り"] == B.HOLD
+        assert {q["節の頭"] for q in N["文"][s]["照会"].values()} == {"もう一方の述語"}
+    assert N["文"]["S3"]["外側の読み取り"] == "候補甲" and N["文"]["S4"]["外側の読み取り"] == "候補乙"
+    assert all(q["述語に着いた"] for v in N["文"].values() for q in v["照会"].values())
