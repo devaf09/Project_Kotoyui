@@ -21,3 +21,13 @@ def test_measure_shape():
     m = B.measure(mat)
     for x in m["結果"].values():
         assert len(x["順位表"]) == 3 and set(x["上位2行"]["返した行"]) <= set(x["順位表"])
+
+
+def test_once_counted_numbers():
+    import json
+    N = json.load(open(os.path.join(ROOT, "docs", "numbers", "i49zzzzz_demo_log.json"), encoding="utf-8"))["P0-B_短い会話で上位2行と4行（#322）"]["結果"]["結果"]
+    S, G = B.SEARCHERS
+    assert N[S]["上位2行"]["返した行"] == ["8", "3"] and N[S]["上位4行"]["返した行"] == ["8", "3", "6", "7"]
+    assert N[S]["順位表"][-1] == "2"
+    assert N[G]["上位2行"]["返した行"] == ["8", "6"]
+    assert N[G]["上位4行"]["返した行の数"] == 8 and N[G]["上位4行"]["境界で同点の行の数"] == 6
