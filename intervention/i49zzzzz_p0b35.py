@@ -118,3 +118,18 @@ def measure_clear(rows, logs, show=()):
                               出力=(K.QUESTION if got is None else got)))
     agg = {k: sum(x["最初の一手"] == k for x in per) for k in FIRST}
     return dict(会話=len(per), 集計=agg, 行ごと=per), notes
+
+
+# 掲示板 #370: 質問の直後に、作業名を言わない返事を同じ状態から 1 つずつ渡す（182 節）。
+STOP = "未確認のまま止まる（質問は一度だけなので、同じ質問は出さない）"
+
+
+def replies_after_ask(row, logs, texts):
+    """各文を、聞き返した直後の同じ状態から照会として 1 回だけ照らす。→ [dict(人の台詞, 部品が付けた作業, 手掛かり, 次の出力)]。"""
+    rec = records(row, logs)
+    out = []
+    for text in texts:
+        got, cue = A.attach2(dict(記録=rec, 照会=text), CUE)
+        out.append(dict(人の台詞=text, 部品が付けた作業=got, 手掛かり={c: cue[c] for c in row["候補"]},
+                        次の出力=(got if got is not None else STOP), 質問を再び出した=False))
+    return out

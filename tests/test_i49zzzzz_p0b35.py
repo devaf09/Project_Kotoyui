@@ -39,3 +39,10 @@ def test_clear_rows_count_direct_wrong_and_askback():
     assert m["会話"] == 3 and m["集計"] == {"正しい用件に直接付いた": 1, "別の用件に付いた": 1, "聞き返した": 1}
     assert "草取り" not in str(m) and "棚拭き" not in str(m)
     assert notes[0]["ID"] == "Xd" and notes[0]["出力"] == "どちらの用件のこと？"
+
+
+def test_replies_after_ask_stop_without_reasking():
+    r = row("Xc", "終わりました。", "特定不能")
+    out = P.replies_after_ask(r, LOGS, ["草取りの方だよ。", "畑の方だよ。"])
+    assert out[0]["部品が付けた作業"] == "草取り"
+    assert out[1]["部品が付けた作業"] is None and out[1]["次の出力"] == P.STOP and out[1]["質問を再び出した"] is False
