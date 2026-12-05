@@ -29,3 +29,11 @@ def test_three_readers_side_by_side_and_grades():
     assert set(a1) >= {"波・日誌ごと", "波・重ねた記憶"}
     assert "草取り" not in str(lab) and raw["答え"][0]["人の台詞"] == "草を抜くほうだよ。"
     assert Q.grade("草取り", "保留") == "余分な断定" and Q.grade("棚拭き", "草取り") == "別の用件"
+
+
+def test_raw_points_per_candidate():
+    mem = Q.journal_memory(ENTRIES)
+    lab, _ = Q.measure(ROW, LOGS, mem, [("草を抜くほうだよ。", toks("草", "抜く"))], ["草取り"])
+    a = lab["答え"][0]
+    assert a["日誌照合"]["点"] == [3, 0]
+    assert len(a["波・日誌ごと"]["点"]) == 2 and abs(a["波・日誌ごと"]["点"][0] - a["波・日誌ごと"]["点"][1] - a["波・日誌ごと"]["差"]) < 2e-4
