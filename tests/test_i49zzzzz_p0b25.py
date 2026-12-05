@@ -31,3 +31,17 @@ def test_measure_shape():
                 assert x["選んだ候補"] in ("丙", "寺", "不明", B.TIE)
     g = m["版"]["A"]["対象の部分"]["検索器"][B.SEARCHERS[1]]
     assert g["選んだ候補"] == "丙"
+
+
+def test_once_counted_numbers():
+    import json
+    N = json.load(open(os.path.join(ROOT, "docs", "numbers", "i49zzzzz_demo_log.json"), encoding="utf-8"))["P0-B_対象の部分を渡した時の候補の区別（#309・#311）"]["結果"]
+    for v in "ABC":
+        for inp in B.INPUTS:
+            y = N["版"][v][inp]
+            picks = {x["選んだ候補"] for x in y["検索器"].values()}
+            assert len(picks) == 1 and B.TIE not in picks
+            if inp != "08 全文":
+                assert picks == {y["対象に合う候補"]}
+    assert N["版"]["A"]["08 全文"]["検索器"][B.SEARCHERS[1]]["選んだ候補"] == "共用の備品"
+    assert N["版"]["C"]["08 全文"]["検索器"][B.SEARCHERS[0]]["選んだ候補"] == "持ち主は不明"
