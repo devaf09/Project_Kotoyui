@@ -25,3 +25,16 @@ def test_measure_shape():
     for x in m["結果"].values():
         assert [s["起点"] for s in x["本体_本文の起点"]] == x["第1回の首位"]
         assert x["参考_人が渡した起点"]["起点"] == "2"
+
+
+def test_once_counted_numbers():
+    import json
+    N = json.load(open(os.path.join(ROOT, "docs", "numbers", "i49zzzzz_demo_log.json"), encoding="utf-8"))["P0-B_起点の本文で引き直して根拠へ戻る（#330）"]["結果"]["結果"]
+    S, G = B.SEARCHERS
+    for col in (S, G):
+        x = N[col]
+        assert x["第1回の首位"] == ["8"]
+        assert x["本体_本文の起点"][0]["首位"] == ["6"] and x["本体_本文の起点"][0]["首位の同点の数"] == 1
+        assert x["参考_人が渡した起点"]["首位"] == ["2"]
+    assert N[S]["本体_本文の起点"][0]["見る行の順位"]["5"] == [6, 6]
+    assert N[G]["本体_本文の起点"][0]["見る行の順位"]["5"] == [4, 7]
