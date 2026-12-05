@@ -39,3 +39,19 @@ def test_measure_shape_and_no_answer_text():
             assert x["二段"]["走査した行の数"] == 16 + 15 * len(x["第1回"]["首位"])
             for mode in B.MODES:
                 assert x[mode]["ことゆいの答え"] == B.NOT_MEASURED
+
+
+def test_once_counted_numbers():
+    import json
+    N = json.load(open(os.path.join(ROOT, "docs", "numbers", "i49zzzzz_demo_log.json"), encoding="utf-8"))["P0-B_持ち主の行だけを替えた3版（#303・#306）"]["結果"]
+    S, G = B.SEARCHERS
+    assert not N["返す行は3版で同じ"]
+    for v in "ABC":
+        for col in (S, G):
+            x = N["版"][v]["検索器"][col]
+            assert x["第1回"]["首位"] == ["09"] and x["第2回"][0]["首位"] == ["08"]
+            assert x["二段"]["返した行"] == ["08", "09"]
+    assert N["版"]["C"]["検索器"][S]["第1回"]["根拠の順位"]["08"] == 3
+    assert N["版"]["C"]["検索器"][S]["元の問いの上位2行"]["返した行"] == ["09", "14"]
+    assert N["版"]["C"]["検索器"][S]["元の問いの上位2行"]["人が答えられる事"].startswith("保留")
+    assert N["版"]["C"]["検索器"][G]["元の問いの上位2行"]["返した行"] == ["08", "09"]
