@@ -85,3 +85,36 @@ def measure(rows, logs):
                答え=sum(len(x["答え"]) for x in lab), 戻れた=sum(y["戻れた"] for x in lab for y in x["答え"]),
                両方の答えで戻れた会話=sum(all(y["戻れた"] for y in x["答え"]) for x in lab))
     return dict(最初の1件=lab[0] if lab else None, 両方に通る版の全部=dict(集計=agg, 行ごと=lab)), (talks[0] if talks else None)
+
+
+# 掲示板 #364: 同じ条件のまま、意味に差の有る版（正解が一方の作業）に当てて、余計な聞き返しを数える（180 節）。
+FIRST = ("正しい用件に直接付いた", "別の用件に付いた", "聞き返した")
+
+
+def first_touch(row, logs):
+    """最後の返事を部品で照らした最初の一手だけ。→ (FIRST の一つ, 付けた作業 か None, 手掛かり)。"""
+    rec = records(row, logs)
+    got, why = A.attach2(dict(記録=rec, 照会=row["発話"][-1][1]), CUE)
+    if got is None:
+        return FIRST[2], got, why
+    return (FIRST[0] if got == row["正解対象"] else FIRST[1]), got, why
+
+
+def measure_clear(rows, logs, show=()):
+    """→ (名札だけの数, show の ID の文入りの短い記録)。"""
+    tw = B.task_waves(logs)
+    clear = [r for r in rows if r["正解対象"] != R.UNDECIDABLE]
+    per, notes = [], []
+    for r in clear:
+        kind, got, why = first_touch(r, logs)
+        tag = {c: f"作業{i + 1}" for i, c in enumerate(r["候補"])}
+        tag[None] = "未確認"
+        waves = {how: B.wave_answer(r["発話"][-1][1], list(r["候補"]), tw, how)[0] for how in B.WAVES}
+        per.append(dict(ID=r["ID"], 最初の一手=kind, 付けた作業=tag[got], 正解=tag[r["正解対象"]],
+                        手掛かりの数={tag[c]: len(why[c]) for c in r["候補"]}))
+        if r["ID"] in show:
+            notes.append(dict(ID=r["ID"], 候補=list(r["候補"]), 正解=r["正解対象"], 最後の発話=r["発話"][-1][1], 波の答え=waves,
+                              最初の一手=kind, 付けた作業=got, 手掛かり={c: why[c] for c in r["候補"]},
+                              出力=(K.QUESTION if got is None else got)))
+    agg = {k: sum(x["最初の一手"] == k for x in per) for k in FIRST}
+    return dict(会話=len(per), 集計=agg, 行ごと=per), notes
