@@ -18,7 +18,7 @@ KS = (2, 4)
 def top_k(sc, k):
     """→ dict(返した行, 返した行の数, 境界の点, 境界で同点の行の数)。返した行は点の大きい順（同点は位置の順）。"""
     order = sorted(sc, key=lambda i: (-sc[i], i))
-    edge = sc[order[k - 1]]
+    edge = sc[order[min(k, len(order)) - 1]]
     got = [i for i in order if sc[i] >= edge]
     return dict(返した行=got, 返した行の数=len(got), 境界の点=edge, 境界で同点の行の数=sum(sc[i] == edge for i in sc))
 
