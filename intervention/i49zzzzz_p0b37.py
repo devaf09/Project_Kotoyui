@@ -24,17 +24,23 @@ def journal_memory(entries):
     return D.memory(entries)
 
 
-def read_all(row, logs, mem, text, toks):
-    """→ {読み方: (選んだ作業 か 保留, 点の差 か None)}。row は候補・発話・記録の元（179 節と同じ会話）。"""
+def read_all(row, logs, mem, text, toks, raw=None):
+    """→ {読み方: (選んだ作業 か 保留, 点の差 か None)}。row は候補・発話・記録の元（179 節と同じ会話）。
+    raw に dict を渡すと、候補ごとの生の点（日誌照合の点、波の近さ、固有の手掛かりの数）を {読み方: [候補 1 の点, 候補 2 の点]} で入れる（#380）。"""
     cands = list(row["候補"])
+    raw = {} if raw is None else raw
     t, d, _ = D.read(dict(row, 発話=[("", text, toks)]), mem, KIND)
     out = {READERS[0]: (HOLD if t == R.UNDECIDABLE else t, d)}
+    rk = D.keys(toks)
+    raw[READERS[0]] = [D.points(rk, mem, c, KIND) for c in cands]
     tw = B.task_waves(logs)
     for how in B.WAVES:
         a, sc = B.wave_answer(text, cands, tw, how)
         out[how] = (a, round(sc[cands[0]] - sc[cands[1]], 4))
-    got, _ = A.attach2(dict(記録=P.records(row, logs), 照会=text), P.CUE)
+        raw[how] = [round(sc[c], 4) for c in cands]
+    got, cue = A.attach2(dict(記録=P.records(row, logs), 照会=text), P.CUE)
     out[READERS[3]] = (HOLD if got is None else got, None)
+    raw[READERS[3]] = [len(cue[c]) for c in cands]
     return out
 
 
@@ -53,8 +59,9 @@ def measure(row, logs, mem, answers, wants):
     tag[HOLD] = HOLD
     lab, raw = [], []
     for k, ((text, toks), want) in enumerate(zip(answers, wants), 1):
-        got = read_all(row, logs, mem, text, toks)
-        lab.append(dict(番号=k, 人の読み=tag[want], **{r: dict(答え=tag[a], 差=d, 採点=grade(a, want)) for r, (a, d) in got.items()}))
+        pts = {}
+        got = read_all(row, logs, mem, text, toks, pts)
+        lab.append(dict(番号=k, 人の読み=tag[want], **{r: dict(答え=tag[a], 差=d, 採点=grade(a, want), 点=pts[r]) for r, (a, d) in got.items()}))
         raw.append(dict(番号=k, 人の台詞=text, 人の読み=want, **{r: dict(答え=a, 差=d) for r, (a, d) in got.items()},
                         日誌の一致={c: D.matched(dict(発話=[("", text, toks)]), mem, c) for c in row["候補"]}))
     return dict(ID=row["ID"], 答え=lab), dict(ID=row["ID"], 候補=list(row["候補"]), 答え=raw)
