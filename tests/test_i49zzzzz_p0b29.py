@@ -26,3 +26,15 @@ def test_top2_prev_adds_predecessors_once():
 def test_flat_same_records_ties():
     assert B.flat_same({"1": 2.0, "2": 0.0, "3": 0.0}, 2)["同じ行数に成った"] is False
     assert B.flat_same({"1": 2.0, "2": 1.0, "3": 0.0}, 2)["同じ行数に成った"] is True
+
+
+def test_once_counted_numbers():
+    import json
+    N = json.load(open(os.path.join(ROOT, "docs", "numbers", "i49zzzzz_demo_log.json"), encoding="utf-8"))["P0-B_近傍取得の2条件を別の会話に固定して当てる（#327）"]["結果"]["結果"]
+    S, G = B.SEARCHERS
+    for col in (S, G):
+        assert N[col]["首位の前後1"]["返した行"] == ["7", "8"]
+    assert N[S]["上位2行とそれぞれの直前"]["返した行"] == ["2", "3", "7", "8"]
+    assert N[S]["上位2行とそれぞれの直前"]["同じ行数の平ら"]["返した行"] == ["8", "3", "5", "6"]
+    assert N[G]["上位2行とそれぞれの直前"]["返した行の数"] == 8
+    assert N[G]["首位の前後1"]["同じ行数の平ら"]["同じ行数に成った"] is False
