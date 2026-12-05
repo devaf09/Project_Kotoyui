@@ -30,3 +30,12 @@ def test_attached_reply_is_marked_as_human_start_and_labels_hide_names():
     assert lab["ID"] == "Xc" and lab["最初の付け"] == "作業1" and lab["記録"] == "聞き返した後の復帰だけを確認"
     assert "草取り" not in str(m) and "棚拭き" not in str(m)
     assert m["両方に通る版の全部"]["集計"]["会話"] == 1 and first["ID"] == "Xc"
+
+
+def test_clear_rows_count_direct_wrong_and_askback():
+    rows = [row("Xa", "草取りは終わりました。", "草取り"), row("Xb", "草取りは終わりました。", "棚拭き"),
+            row("Xd", "終わりました。", "棚拭き"), row("Xc", "終わりました。", "特定不能")]
+    m, notes = P.measure_clear(rows, LOGS, show=("Xd",))
+    assert m["会話"] == 3 and m["集計"] == {"正しい用件に直接付いた": 1, "別の用件に付いた": 1, "聞き返した": 1}
+    assert "草取り" not in str(m) and "棚拭き" not in str(m)
+    assert notes[0]["ID"] == "Xd" and notes[0]["出力"] == "どちらの用件のこと？"
