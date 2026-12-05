@@ -62,6 +62,7 @@ def measure(row, logs, mem, answers, wants):
         pts = {}
         got = read_all(row, logs, mem, text, toks, pts)
         lab.append(dict(番号=k, 人の読み=tag[want], **{r: dict(答え=tag[a], 差=d, 採点=grade(a, want), 点=pts[r]) for r, (a, d) in got.items()}))
-        raw.append(dict(番号=k, 人の台詞=text, 人の読み=want, **{r: dict(答え=a, 差=d) for r, (a, d) in got.items()},
+        raw.append(dict(番号=k, 人の台詞=text, 人の読み=want, 分かち=[f"{t[5]}/{t[1]}/{t[2]}" for t in toks],
+                        **{r: dict(答え=a, 差=d) for r, (a, d) in got.items()},
                         日誌の一致={c: D.matched(dict(発話=[("", text, toks)]), mem, c) for c in row["候補"]}))
     return dict(ID=row["ID"], 答え=lab), dict(ID=row["ID"], 候補=list(row["候補"]), 答え=raw)

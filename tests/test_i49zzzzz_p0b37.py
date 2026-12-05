@@ -37,3 +37,9 @@ def test_raw_points_per_candidate():
     a = lab["答え"][0]
     assert a["日誌照合"]["点"] == [3, 0]
     assert len(a["波・日誌ごと"]["点"]) == 2 and abs(a["波・日誌ごと"]["点"][0] - a["波・日誌ごと"]["点"][1] - a["波・日誌ごと"]["差"]) < 2e-4
+
+
+def test_raw_keeps_tokens():
+    mem = Q.journal_memory(ENTRIES)
+    _, raw = Q.measure(ROW, LOGS, mem, [("草を抜くほうだよ。", toks("草", "抜く"))], ["草取り"])
+    assert raw["答え"][0]["分かち"] == ["草/草/NOUN", "を/を/ADP", "抜く/抜く/VERB"]
