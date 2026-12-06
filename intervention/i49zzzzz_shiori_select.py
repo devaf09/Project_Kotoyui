@@ -11,6 +11,7 @@
 採点（札は採点だけが読む。別欄で数え、合算しない）:
   人物の意味: 指す表現が、札の答えか、採点側が認める表現（問いの時点で一人に定まる役割・言い換え）と一致するか。
   根拠: 札の組（acceptable_sets）のどれかが、根拠IDに全部含まれるか（人物・動作・時点を支える文の組は札の作り手が決める）。
+  窓の外の根拠ID: 渡していない文を根拠に挙げた数（別欄。分類は変えない）。
   分類: 根拠つき正答／根拠なしの正答（偶然の正答名）／別人／根拠の無い問いで選択／
         保留（既読全文でも決まらない・妥当）／保留（この窓では妥当・全文基準では未回答）／保留（根拠は窓に在った）／未接続。
 乱数なし。
@@ -124,7 +125,8 @@ def classify(rec, key, accepted=()):
         else:
             kind = KINDS[5]
     return dict(問いID=rec["問いID"], 方式=rec["方式"], 条件=rec["条件"], 出所=rec["出所"], 状態=o["状態"], 分類=kind,
-                人物の意味=meaning, 根拠が支える=support, 窓に札の組が在る=any(s <= window for s in sets) if sets else None)
+                人物の意味=meaning, 根拠が支える=support, 窓に札の組が在る=any(s <= window for s in sets) if sets else None,
+                窓の外の根拠ID=len(ev - window))
 
 
 def score_select(recs, keys, accepted=None):
