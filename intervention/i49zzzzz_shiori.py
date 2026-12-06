@@ -10,12 +10,15 @@
 """
 from __future__ import annotations
 
+import hashlib
+import json
+
 import i49zzzzz_attach as A
 import i49zzzzz_demo_log as D
 import i49zzzzz_p0b34 as B
 import i49zzzzz_task_reference as R
 
-VERSION = "栞・会話段 v0.1"
+VERSION = "栞・会話段 v0.2"
 KIND = "物と動作と組の和"
 HOLD = "保留"
 SKIP = "未測定"
@@ -45,6 +48,22 @@ def check_input(item):
             only(a, "返答")
             nums.append(a["番号"])
     assert len(nums) == len(set(nums)), "発話・返答の番号が重なっている"
+
+
+def fingerprint(item):
+    """資料 1 本の指紋（欄の順に依らない）。同じ ID でも資料の版が違えば別の物として扱う為。"""
+    return hashlib.sha256(json.dumps(item, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
+def is_done(item, results):
+    """結果の中に、この資料（ID・指紋・計測器の版）の行が有るか。同じ ID で指紋か版の違う行が有れば止まる（出力先を分ける事）。"""
+    for r in results:
+        if r["ID"] != item["ID"]:
+            continue
+        assert r.get("資料の指紋") == fingerprint(item) and r.get("版") == VERSION, \
+            f"同じ ID で、資料の版か計測器の版が違う結果が有る（出力先を分ける）: {item['ID']}"
+        return True
+    return False
 
 
 def _pick(got):
@@ -112,7 +131,7 @@ def run_item(item, parse=None):
                 for a in u.get("返答", []):
                     ask["返答"].append(dict(番号=a["番号"], 宛先=read_record(item, a["文"]), 用件の再推定=read_task(item, a["文"], parse, mem)))
         rows.append(dict(番号=u["番号"], 用件=task, 宛先=rec, 聞き返し=ask))
-    return dict(ID=item["ID"], 版=VERSION, 行=rows)
+    return dict(ID=item["ID"], 版=VERSION, 資料の指紋=fingerprint(item), 行=rows)
 
 
 def dedup(results):
@@ -154,6 +173,9 @@ def score(results, keys, items):
     """採点（札を読むのはここだけ）。keys = {会話 ID: {番号: dict(用件, 宛先)}}（返答の札は返答の番号で、宛先だけ）。items = {会話 ID: 入力}（候補の並びの為）。
     → dict(会話の数, 重なり, 用件, 宛先, 聞き返し)。札の無い発話・欄は数えない。"""
     results, dup = dedup(results)
+    for r in results:
+        assert r["ID"] in items, f"結果に有って資料に無い会話: {r['ID']}"
+        assert r.get("資料の指紋") == fingerprint(items[r["ID"]]), f"結果と資料の版が合わない: {r['ID']}"
     out = dict(会話の数=len(results), 重なって捨てた数=dup, 用件={}, 宛先={},
                聞き返し=dict(必要だった件=0, 聞いた件=0, 聞かずに確定した件=0, 返答の後={"決められる": dict(正答=0, 別の候補=0, 保留=0), "決められない": dict(保留=0, 誤確定=0)},
                           必要でないのに聞いた件=0))
