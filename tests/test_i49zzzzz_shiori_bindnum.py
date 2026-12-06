@@ -29,3 +29,13 @@ def test_r2_reference_and_ranks():
 def test_run_shape():
     rows = N.run({"g": EV}, {"t": T1}, [dict(ID="G", 文="鍋を置いた方は丙です。")])
     assert [r["ID"] for r in rows] == ["G", "R2:a", "R2:b"]
+
+
+def test_same_text_twice_b0_ties_and_w_tie_only_for_same_query():
+    ev = [dict(出典="a", 文="甲が鍋を置いた。"), dict(出典="b", 文="甲が鍋を置いた。")]
+    x = N.b0(ev, T1, "鍋を置いた方は丙です。")
+    assert x["生の点差"] == 0.0 and x["一位"] == ["a", "b"] and x["一位の番号"] == [17, 83]
+    same = N.w(ev, T1, "甲が鍋を置いた。")
+    assert abs(same["生の点差"]) < 1e-5
+    p, q = N.w(ev, T1, "鍋を置いた方は丙です。"), N.w(ev, T2, "鍋を置いた方は丙です。")
+    assert abs(p["生の点差"] + q["生の点差"]) < 1e-5 and p["一位"] == q["一位"]
