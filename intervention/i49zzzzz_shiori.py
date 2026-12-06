@@ -254,3 +254,81 @@ def score_split(results, keys, items, groups=None):
     if groups is not None:
         out["人の判定"] = part(lambda i: groups.get(i))
     return out
+
+
+REPLY_REF_VERSION = "栞・返答の参考条件 v0.1"
+REPLY_METHODS = (DIARY,) + REC_METHODS
+REPLY_BASELINES = ("いつも保留", "いつも候補1")
+
+
+def record_memory(item, parse):
+    """日誌照合を宛先に当てる時の対応（掲示板 #434）: 記録 1 本の文を、その記録の名を候補とする日誌 1 本として記憶を作る。"""
+    return D.memory([dict(作業=r["名"], 語の並びたち=parse(r["文"], sents=True)) for r in item["記録"]])
+
+
+def read_record_diary(item, text, parse, mem):
+    """返答の文 1 つを、記録の候補へ日誌照合で当てる。→ dict(選んだ, 点)。点差の向き・同点の扱いは 117・118 節の read のまま（決めかねたら保留）。"""
+    names = [r["名"] for r in item["記録"]]
+    if parse is None or mem is None or len(names) != 2:
+        return dict(選んだ=SKIP, 点=None)
+    toks = parse(text)
+    t, _, _ = D.read(dict(候補=names, 発話=[("", text, toks)]), mem, KIND)
+    rk = D.keys(toks)
+    return dict(選んだ=HOLD if t == R.UNDECIDABLE else t, 点=[D.points(rk, mem, c, KIND) for c in names])
+
+
+def reply_reference(item, parse=None):
+    """返答を直接与える参考条件（#433・#434）: 聞き返したかに関係なく、各返答の文を 1 文ずつ独立に、同じ記録の候補へ当てる。
+    A/B の番号・順・札は使わない。→ dict(ID, 版, 資料の指紋, 行=[dict(発話, 返答, 宛先={方式: dict(選んだ, 点)})])。"""
+    check_input(item)
+    mem = record_memory(item, parse) if parse is not None and len(item.get("記録", [])) == 2 else None
+    rows = []
+    for u in item["発話"]:
+        for a in u.get("返答", []):
+            rec = {DIARY: read_record_diary(item, a["文"], parse, mem)}
+            rec.update(read_record(item, a["文"]))
+            rows.append(dict(発話=u["番号"], 返答=a["番号"], 宛先=rec))
+    return dict(ID=item["ID"], 版=REPLY_REF_VERSION, 資料の指紋=fingerprint(item), 行=rows)
+
+
+def score_reply_reference(results, keys, items):
+    """参考条件の採点（札を読むのはここだけ）。決まる返答（札が名前）: 正答・逆側・保留。決まらない返答（札が保留）: 保留・誤確定。
+    対: 同じ発話で、決まる返答が正答し、決まらない返答が保留できた発話の数 / 両方そろった発話の数。"""
+    results, _ = dedup(results)
+    for r in results:
+        assert r["ID"] in items and r.get("資料の指紋") == fingerprint(items[r["ID"]]), f"結果と資料の版が合わない: {r['ID']}"
+    meths = REPLY_METHODS + REPLY_BASELINES
+    out = {m: dict(決まる=dict(正答=0, 逆側=0, 保留=0, 未測定=0), 決まらない=dict(保留=0, 誤確定=0, 未測定=0), 対=0) for m in meths}
+    pairs = 0
+    for r in results:
+        key = keys.get(r["ID"], {})
+        first = items[r["ID"]]["記録"][0]["名"]
+        by = {}
+        for row in r["行"]:
+            want = key.get(row["返答"], {}).get("宛先")
+            if want is None:
+                continue
+            got = {m: row["宛先"][m]["選んだ"] for m in REPLY_METHODS}
+            got.update({REPLY_BASELINES[0]: HOLD, REPLY_BASELINES[1]: first})
+            by.setdefault(row["発話"], []).append((want, got))
+        for rows in by.values():
+            dec = [g for w, g in rows if w not in (HOLD, NONE)]
+            non = [g for w, g in rows if w == HOLD]
+            wants = [w for w, g in rows if w not in (HOLD, NONE)]
+            for m in meths:
+                ok_dec, ok_non = False, False
+                for w, g in zip(wants, dec):
+                    v = g[m]
+                    k = "未測定" if v == SKIP else "保留" if v == HOLD else "正答" if v == w else "逆側"
+                    out[m]["決まる"][k] += 1
+                    ok_dec = k == "正答"
+                for g in non:
+                    v = g[m]
+                    k = "未測定" if v == SKIP else "保留" if v == HOLD else "誤確定"
+                    out[m]["決まらない"][k] += 1
+                    ok_non = k == "保留"
+                if len(dec) == 1 and len(non) == 1 and ok_dec and ok_non:
+                    out[m]["対"] += 1
+            if len(dec) == 1 and len(non) == 1:
+                pairs += 1
+    return dict(版=REPLY_REF_VERSION, 会話の数=len(results), 対の分母=pairs, 方式=out)

@@ -108,6 +108,26 @@ def cmd_score(a):
     print(s)
 
 
+def cmd_replyref(a):
+    items = load_items(a.input)
+    parse = None if a.no_ginza else make_parse()
+    with open(a.results, "w", encoding="utf-8", newline="\n") as f:
+        for item in items:
+            f.write(json.dumps(S.reply_reference(item, parse), ensure_ascii=False) + "\n")
+    print(json.dumps(dict(版=S.REPLY_REF_VERSION, 資料の会話=len(items)), ensure_ascii=False))
+
+
+def cmd_replyscore(a):
+    items = {x["ID"]: x for x in load_items(a.input)}
+    with open(a.keys, encoding="utf-8") as f:
+        keys = json.load(f)
+    s = json.dumps(S.score_reply_reference(load_results(a.results), keys, items), ensure_ascii=False, indent=1)
+    if a.out:
+        with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+            f.write(s)
+    print(s)
+
+
 def cmd_same(a):
     x, dx = S.dedup(load_results(a.results[0]))
     y, dy = S.dedup(load_results(a.results[1]))
@@ -135,6 +155,17 @@ def main():
     s.add_argument("--split", action="store_true", help="全体と機械の末尾の群に分けて出す（採点 v0.3）")
     s.add_argument("--groups", help="会話 ID → 人の付けた群の名 の JSON（--split を含む）")
     s.set_defaults(fn=cmd_score)
+    p = sub.add_parser("replyref", help="返答を直接与える参考条件（#434）。結果は上書き")
+    p.add_argument("--input", nargs="+", required=True)
+    p.add_argument("--results", required=True)
+    p.add_argument("--no-ginza", action="store_true")
+    p.set_defaults(fn=cmd_replyref)
+    q = sub.add_parser("replyscore")
+    q.add_argument("--input", nargs="+", required=True)
+    q.add_argument("--results", required=True)
+    q.add_argument("--keys", required=True)
+    q.add_argument("--out")
+    q.set_defaults(fn=cmd_replyscore)
     c = sub.add_parser("same")
     c.add_argument("--results", nargs=2, required=True)
     c.set_defaults(fn=cmd_same)
