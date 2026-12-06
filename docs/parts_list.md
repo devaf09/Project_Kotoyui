@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 706 個。
+全部で 708 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -127,6 +127,7 @@
 | `i49zzzzz_shiori.py` | 試験環境「栞」の会話段（研究担当の仕様案 v0.1 = 掲示板 #413、ClaudeCode の提案 = #415）: 既存の読み方を、同じ会話・同じ候補に当てて、用件と宛先を発話番号ごとに別の欄で観測する計測器。 |
 | `i49zzzzz_shiori_armband.py` | 栞・属性の表 v0.1（掲示板 #474 の比較、試験側の仮設）。 |
 | `i49zzzzz_shiori_bindnum.py` | 栞・番号の結び v0.1（掲示板 #489〜#491、使い捨ての試験状態）。 |
+| `i49zzzzz_shiori_carry.py` | 栞・向き付き対応の当て v0.1（掲示板 #509、試験側の仮の窓口）。 |
 | `i49zzzzz_shiori_chapter.py` | 試験環境「栞」の章読み段 v0.1（掲示板 #437）: 本文を章の順に入力し、指定の位置で問いを出し、検索した根拠の位置と順位を記録する計測器。 |
 | `i49zzzzz_shiori_event.py` | 栞・述語の読み出し v0.1（掲示板 #500、観察だけ）。 |
 | `i49zzzzz_shiori_match.py` | 栞・出来事の照合 v0.1（掲示板 #503、試験側の仮の窓口）。 |
@@ -396,6 +397,7 @@
 | `i49zzzzz_reread_context_run.py` | I49zzzzz 段 8 の続き（掲示板 #158）を資料に掛ける道具。資料は掲示板の中だけで、ここには番号と数だけを残す。 |
 | `i49zzzzz_shiori_armband_run.py` | 栞・属性の表 v0.1（掲示板 #474）の実行。 |
 | `i49zzzzz_shiori_bindnum_run.py` | 栞・番号の結び v0.1（掲示板 #491）の実行。 |
+| `i49zzzzz_shiori_carry_run.py` | 栞・向き付き対応の当て v0.1（掲示板 #509）の実行。 |
 | `i49zzzzz_shiori_chapter_run.py` | 栞・章読み段 v0.1 の実行（掲示板 #437）。 |
 | `i49zzzzz_shiori_event_run.py` | 栞・述語の読み出し v0.1（掲示板 #500）の実行。 |
 | `i49zzzzz_shiori_match_run.py` | 栞・出来事の照合 v0.1（掲示板 #503）の実行。 |
