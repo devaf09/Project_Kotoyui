@@ -130,3 +130,35 @@ def test_score_window_per_question_and_short_remaining():
     assert q2 and all(p["既読に根拠なし"] and not p["全部そろった"] for p in q2)
     assert sc["保留判断"] == "未測定"
     assert len(sc["問い別"]) == 3 * 2 * 4
+
+
+def test_score_record_does_not_change_windows_and_c_has_no_new_score():
+    need = {"Q1": [], "Q2": []}
+    rows = S.run_window(TEXT, "W", QS, 2, given=need)
+    for r in rows:
+        assert r["版"] == S.WINDOW_VERSION
+        for m in S.METHODS:
+            rec = r["点の記録"][m]
+            assert rec["点の出所"] == S.SCORE_SOURCE[m]
+            table = rec["順位表"]
+            assert [t["順位"] for t in table] == list(range(1, len(table) + 1))
+            pts = [t["点"] for t in table]
+            assert pts == sorted(pts, reverse=True)
+            for t in table:
+                assert t["同点の数"] == pts.count(t["点"])
+            for c, v in r["窓"][m].items():
+                assert [x["位置"] for x in rec["窓"][c]] == v["窓"]
+            assert [t["位置"] for t in table[:len(r["窓"][m][S.MODES[1]]["窓"])]] == r["窓"][m][S.MODES[1]]["窓"]
+            for x in rec["窓"][S.MODES[2]][S.TOP:]:
+                assert x["入った理由"].startswith("1 位の前後（距離 ")
+    # 窓の選び方は記録の有無で変わらない
+    st = S.new_state(TEXT, "W")
+    ch = S.parse_work(TEXT, "W")
+    while st["読了章"] < ch[-1]["章"]:
+        S.read_next(st, ch)
+    for m in S.METHODS:
+        w1 = S.window(st, QS[-1]["text"], m, 2)
+        w2 = S.window(st, QS[-1]["text"], m, 2)
+        assert w1 == w2
+        S.score_record(st, QS[-1]["text"], m, w1)
+        assert S.window(st, QS[-1]["text"], m, 2) == w1

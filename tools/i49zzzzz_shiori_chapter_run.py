@@ -115,7 +115,7 @@ def main():
         if name == "run":
             p.add_argument("--stop-after", type=int)
         p.set_defaults(fn=fn)
-    w = sub.add_parser("window", help="窓口 v0.2: A 上位3・B 順位順に k 文・C 前後から k 文・D 渡した必要な文（--given、試験側だけ）")
+    w = sub.add_parser("window", help="窓口 v0.3（v0.2 と同じ選び方に生の点の記録）: A 上位3・B 順位順に k 文・C 前後から k 文・D 渡した必要な文（--given、試験側だけ）")
     w.add_argument("--text", required=True)
     w.add_argument("--questions", required=True)
     w.add_argument("--out", required=True)

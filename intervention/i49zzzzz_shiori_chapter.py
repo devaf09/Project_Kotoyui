@@ -175,7 +175,9 @@ def run(text, work_id, questions, state=None, stop_after=None, top=TOP):
 
 
 # ---- v0.2: 根拠の窓口（掲示板 #446・#447）。読む所は v0.1 と同じ。窓口は検索結果から「既読の文と出典」を返すだけ。 ----
-WINDOW_VERSION = "栞・章読み 窓口 v0.2"
+WINDOW_VERSION = "栞・章読み 窓口 v0.3"
+# v0.3 = v0.2 と同じ選び方に、生の点の記録（順位・位置・点・同点の数・点の出所・窓に入った理由）を足しただけ（#454）。
+SCORE_SOURCE = {"問いの波": "near(wave(問い), wave(文)) を小数 4 桁に丸めた値", "文字の二つ組": "問いと文に共通する文字の二つ組の数"}
 MODES = ("A 上位3", "B 順位順に追加", "C 前後から追加", "D 必要な文を渡す")
 
 
@@ -218,6 +220,34 @@ def window(state, question, method, k, given=None, top=TOP):
     return out
 
 
+def score_record(state, question, method, conds, top=TOP):
+    """生の点の記録（窓の選び方には使わない）。順位表 = 既読の全文を点の高い順（同点は本文の順）に [位置, 点, 順位, 同点の数]。
+    窓ごとに、各文の 順位・点・入った理由。C の前後の文には新しい選択点を作らず、理由に距離だけを書く。"""
+    rk = ranked(state, question, method)
+    count = {}
+    for _, v in rk:
+        count[v] = count.get(v, 0) + 1
+    table = [dict(位置=p, 点=v, 順位=r + 1, 同点の数=count[v]) for r, (p, v) in enumerate(rk)]
+    at = {t["位置"]: t for t in table}
+    order = [e["位置"] for e in state["索引"]]
+    first = rk[0][0] if rk else None
+    per = {}
+    for c, v in conds.items():
+        rows = []
+        for j, p in enumerate(v["窓"]):
+            if c == MODES[3]:
+                why = "渡された"
+            elif j < top:
+                why = "上位"
+            elif c == MODES[1]:
+                why = "順位の続き"
+            else:
+                why = f"1 位の前後（距離 {abs(order.index(p) - order.index(first))}）"
+            rows.append(dict(位置=p, 順位=at[p]["順位"], 点=at[p]["点"], 同点の数=at[p]["同点の数"], 入った理由=why))
+        per[c] = rows
+    return dict(点の出所=SCORE_SOURCE[method], 順位表=table, 窓=per)
+
+
 def run_window(text, work_id, questions, k, given=None, top=TOP):
     """章を順に読み、各問いの位置で 2 方式 × 窓の条件を出す。given = {問い ID: [必要な文の位置]}（D 条件、試験側だけが渡す）。"""
     chapters = parse_work(text, work_id)
@@ -238,6 +268,7 @@ def run_window(text, work_id, questions, k, given=None, top=TOP):
                     assert all(int(p.split(".")[1]) <= state["読了章"] for p in cond["窓"]), "読んでいない章の文が窓に入った"
             rows.append(dict(版=WINDOW_VERSION, 作品ID=work_id, 読了位置=f"第{state['読了章']}章末", 問いID=q["id"], 追加の数=k,
                              窓=w, 出典={p: texts[p] for m in w.values() for cond in m.values() for p in cond["窓"]},
+                             点の記録={m: score_record(state, q["text"], m, w[m], top) for m in METHODS},
                              D条件=given is not None, 回答=SKIP))
     return rows
 
