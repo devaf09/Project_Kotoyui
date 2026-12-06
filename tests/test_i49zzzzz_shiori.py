@@ -1,0 +1,93 @@
+"""試験環境「栞」の会話段（掲示板 #413・#415）の確かめ。文は手で作る。GiNZA は使わず、語の並びは手で作った物を渡す。"""
+import copy
+import os
+import sys
+
+import pytest
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, os.path.join(ROOT, "intervention"))
+
+import i49zzzzz_attach as A  # noqa: E402
+import i49zzzzz_p0b41 as Q  # noqa: E402
+import i49zzzzz_shiori as S  # noqa: E402
+
+ITEM = dict(ID="X",
+            用件=[dict(名="草取り", 問い="草取りはどう？", 日誌="草取りで草を抜いた。"), dict(名="棚拭き", 問い="棚拭きはどう？", 日誌="棚拭きで棚を拭いた。")],
+            記録=[dict(名="R1", 文="東の草取りで鎌を使った。"), dict(名="R2", 文="西の草取りで鎌を使った。")],
+            発話=[dict(番号="X.01", 話者="甲", 文="東の続きで草も抜いた。"),
+                  dict(番号="X.02", 話者="甲", 文="草取りの追加です。", 返答=[dict(番号="X.02.A", 文="西の方です。"), dict(番号="X.02.B", 文="追加の件です。")])])
+KEYS = {"X": {"X.01": dict(用件="草取り", 宛先="R1"), "X.02": dict(用件="草取り", 宛先=S.HOLD), "X.02.A": dict(宛先="R2"), "X.02.B": dict(宛先=S.HOLD)}}
+
+
+def toks(noun, verb):
+    return [(1, noun, "NOUN", 3, "obj", noun), (2, "を", "ADP", 1, "case", "を"), (3, verb, "VERB", 0, "root", verb)]
+
+
+def fake_parse(text, sents=False):
+    t = toks("草", "抜く") if "草" in text else toks("棚", "拭く")
+    return [t] if sents else t
+
+
+def test_same_as_p0b41_for_attach_methods():
+    res = S.run_item(ITEM)
+    old = Q.observe(dict(用件=ITEM["用件"], 記録=ITEM["記録"], 後報=ITEM["発話"]))
+    for row, o in zip(res["行"], old):
+        for m in A.METHODS2:
+            assert row["用件"][m]["選んだ"] == (S.HOLD if o["用件"][m]["選んだ"] == Q.HOLD else o["用件"][m]["選んだ"])
+            assert row["宛先"][m]["選んだ"] == (S.HOLD if o["記録"][m]["選んだ"] == Q.HOLD else o["記録"][m]["選んだ"])
+
+
+def test_ask_only_when_cue_holds_and_replies_read_alone():
+    res = S.run_item(ITEM)
+    a, b = res["行"]
+    assert a["宛先"][S.CUE]["選んだ"] == "R1" and a["聞き返し"]["聞き返した"] is False and a["聞き返し"]["返答"] == []
+    assert b["宛先"][S.CUE]["選んだ"] == S.HOLD and b["聞き返し"]["聞き返した"] is True
+    got = {x["番号"]: x["宛先"][S.CUE]["選んだ"] for x in b["聞き返し"]["返答"]}
+    assert got == {"X.02.A": "R2", "X.02.B": S.HOLD}
+
+
+def test_diary_reader_needs_parse():
+    assert S.run_item(ITEM)["行"][0]["用件"][S.DIARY]["選んだ"] == S.SKIP
+    assert S.run_item(ITEM, fake_parse)["行"][0]["用件"][S.DIARY]["選んだ"] == "草取り"
+
+
+def test_keys_in_input_stop_the_run():
+    bad = copy.deepcopy(ITEM)
+    bad["発話"][0]["正解"] = "R1"
+    with pytest.raises(AssertionError):
+        S.run_item(bad)
+    bad = copy.deepcopy(ITEM)
+    bad["札"] = {}
+    with pytest.raises(AssertionError):
+        S.run_item(bad)
+
+
+def test_input_not_changed_and_order_free():
+    item = copy.deepcopy(ITEM)
+    res = S.run_item(item)
+    assert item == ITEM
+    rev = S.run_item(dict(ITEM, 発話=ITEM["発話"][::-1]))
+    assert rev["行"][0] == res["行"][1] and rev["行"][1] == res["行"][0]
+
+
+def test_score_counts_and_dedup():
+    res = S.run_item(ITEM)
+    out = S.score([res, copy.deepcopy(res)], KEYS, {"X": ITEM})
+    assert out["会話の数"] == 1 and out["重なって捨てた数"] == 1
+    cue = out["宛先"][S.CUE]
+    assert cue["決められる"] == dict(正答=1, 別の候補=0, 保留=0) and cue["決められない"] == dict(保留=1, 誤確定=0)
+    assert out["宛先"][S.BASELINES[0]]["決められる"]["保留"] == 1 and out["宛先"][S.BASELINES[1]]["決められない"]["誤確定"] == 1
+    ask = out["聞き返し"]
+    assert ask["必要だった件"] == 1 and ask["聞いた件"] == 1 and ask["聞かずに確定した件"] == 0 and ask["必要でないのに聞いた件"] == 0
+    assert ask["返答の後"]["決められる"]["正答"] == 1 and ask["返答の後"]["決められない"]["保留"] == 1
+    assert S.DIARY not in out["用件"]
+    assert "草取り" not in str(out) and "R1" not in str(out)
+
+
+def test_different_results_for_same_id_stop():
+    res = S.run_item(ITEM)
+    other = copy.deepcopy(res)
+    other["行"][0]["番号"] = "別"
+    with pytest.raises(AssertionError):
+        S.dedup([res, other])

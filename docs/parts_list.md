@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 687 個。
+全部で 689 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -124,6 +124,7 @@
 | `i49zzzzz_rollback4.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #194 の (a)、固定点 = #195）: 開発列 Z を 138〜140 節の全部に一本で通す（142 節、作り物）。 |
 | `i49zzzzz_rollback5.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #194 の (c)、固定点 = #196）: 波から対象の寄与を引く算術の確認（143 節、作り物。既定への組込み・新しい閾値・翌日の効果は扱わない）。 |
 | `i49zzzzz_rollback6.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #198、固定点 = #199）: 記録の鍵だけを替えて、波の読み出しの漏れを項ごとに分ける（144 節、作り物。算術だけ）。 |
+| `i49zzzzz_shiori.py` | 試験環境「栞」の会話段（研究担当の仕様案 v0.1 = 掲示板 #413、ClaudeCode の提案 = #415）: 既存の読み方を、同じ会話・同じ候補に当てて、用件と宛先を発話番号ごとに別の欄で観測する計測器。 |
 | `i49zzzzz_task_reference.py` | I49zzzzz: 状態の読み方を run147 のまま固定し、対象の受け渡しだけを変えて読む（研究担当の案と表 = 掲示板 #83。未確定の試し）。 |
 | `i49zzzzz_unseen176.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #176、固定点 = #177）: 別の書き手の新しい 2 組の二日分で、136 節の一本の履歴を一度だけ数える（未見の確認、作り物）。 |
 | `i49zzzzz_writer_reference.py` | I49zzzzz 段 2: 別の書き手の会話で、相づち・割り込みを挟んでも対象を受け渡せるか（run149。研究担当の案と場面の指定 = 掲示板 #85。未確定の試し）。 |
@@ -384,6 +385,7 @@
 | `i49zzzzz_p0b40_run.py` | I49zzzzz P0-B の続き（掲示板 #393）: 185 節の初期選択を既存の振り返りに渡す小さな対照。作りは `intervention/i49zzzzz_p0b40.py` の頭に書いた。 |
 | `i49zzzzz_p0b41_run.py` | I49zzzzz P0-B の続き（掲示板 #402）: 同じ後報を用件の候補と記録の候補へ別々に当て、発話番号で並べる。作りは `intervention/i49zzzzz_p0b41.py` の頭に書いた。 |
 | `i49zzzzz_reread_context_run.py` | I49zzzzz 段 8 の続き（掲示板 #158）を資料に掛ける道具。資料は掲示板の中だけで、ここには番号と数だけを残す。 |
+| `i49zzzzz_shiori_run.py` | 試験環境「栞」の会話段の実行口。作りは `intervention/i49zzzzz_shiori.py` の頭に書いた。 |
 | `i49zzzzz_task_reference_run.py` | I49zzzzz: run147 の状態の読み方を固定し、対象の受け渡しだけを変えて読む。読み方は `intervention/i49zzzzz_task_reference.py` の頭に書いた。 |
 | `i49zzzzz_writer_reference_run.py` | I49zzzzz 段 2（run149）: 別の書き手の会話で、対象の受け渡しを見る。読み方は `intervention/i49zzzzz_writer_reference.py` の頭に書いた。 |
 
