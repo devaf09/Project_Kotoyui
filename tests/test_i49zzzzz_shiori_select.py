@@ -97,3 +97,9 @@ def test_cli_select_and_score(tmp_path):
     r = run("selectscore", "--results", str(tmp_path / "s.jsonl"), "--keys", str(k), "--out", str(tmp_path / "c.json"))
     assert r.returncode == 0, r.stderr
     assert json.loads((tmp_path / "c.json").read_text(encoding="utf-8"))["集計"]["実出力"][S.MODES[0]]["未接続"] == 4
+
+
+def test_evidence_outside_window_is_counted_apart():
+    r = P.classify(_rec(dict(状態="選択", 指す表現="丁", 根拠ID=["W.3.1.2", "W.1.1.1"]), ["3.1.2"]), KEYS["Q2"])
+    assert r["窓の外の根拠ID"] == 1 and r["分類"] == "根拠つき正答"
+    assert P.classify(_rec(dict(状態="未接続"), ["3.1.2"]), KEYS["Q2"])["窓の外の根拠ID"] == 0
