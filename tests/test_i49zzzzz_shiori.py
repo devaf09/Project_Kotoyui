@@ -139,3 +139,22 @@ def test_split_by_tail_and_groups():
     assert set(out["機械の末尾"]) == {"末尾一致", "末尾不一致"} and set(out["人の判定"]) == {"揃っている", "揃っていない"}
     assert out["機械の末尾"]["末尾一致"] == S.score(res[:1], keys, items)
     assert "人の判定" not in S.score_split(res, keys, items)
+
+
+def test_reply_reference_reads_each_reply_alone_and_scores_pairs():
+    res = S.reply_reference(ITEM, fake_parse)
+    assert res["版"] == S.REPLY_REF_VERSION and [r["返答"] for r in res["行"]] == ["X.02.A", "X.02.B"]
+    for row in res["行"]:
+        alone = S.read_record(ITEM, next(a["文"] for u in ITEM["発話"] for a in u.get("返答", []) if a["番号"] == row["返答"]))
+        for m in A.METHODS2:
+            assert row["宛先"][m] == alone[m]
+        assert row["宛先"][S.DIARY]["選んだ"] != S.SKIP
+    assert S.reply_reference(ITEM)["行"][0]["宛先"][S.DIARY]["選んだ"] == S.SKIP
+    out = S.score_reply_reference([res], KEYS, {"X": ITEM})
+    assert out["対の分母"] == 1
+    base = out["方式"]
+    assert base["いつも保留"]["決まる"]["保留"] == 1 and base["いつも保留"]["対"] == 0
+    assert base["いつも候補1"]["決まる"]["逆側"] == 1 and base["いつも候補1"]["決まらない"]["誤確定"] == 1
+    cue = base[A.METHODS2[2]]
+    want = res["行"][0]["宛先"][A.METHODS2[2]]["選んだ"] == "R2" and res["行"][1]["宛先"][A.METHODS2[2]]["選んだ"] == S.HOLD
+    assert cue["対"] == int(want)
