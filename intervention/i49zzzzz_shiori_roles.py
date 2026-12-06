@@ -18,6 +18,9 @@ import json
 import i49zzzzz_shiori_observe as O
 
 VERSION = "栞・役割の数 v0.1"
+ASK_VERSION = "栞・問いからの仮配線 v0.1"
+WHO = "誰"
+STATES = ("問いからキーが出ない", "キーは出たが表と合わず支持0", "支持が一人に偏った", "支持が同点で並んだ")
 NOUNS = ("NOUN", "PROPN")
 
 
@@ -76,3 +79,34 @@ def read(state, sentence, target, parse):
     rows = [dict(位置=i, 原形=n, 鍵=list(k), 支持数=support(state, k, target)) for i, n, k in noun_keys(O.word_table(parse(sentence)))]
     top = max((r["支持数"] for r in rows), default=0)
     return dict(名詞=rows, 最大の支持数=top, 最大の名詞の数=sum(r["支持数"] == top for r in rows), 選択="しない")
+
+
+def question_key(table):
+    """試験側の仮配線（#470）: 問いの語の表で「誰」が動詞に直接掛かる時だけ、(係り先の原形, 依存ラベル, 助詞) をそのまま返す。
+    問いごとの変換規則・正解の役割・人物名は使わない。→ (鍵 or None, 理由)。"""
+    by = {r["位置"]: r for r in table}
+    who = [r for r in table if r["原形"] == WHO]
+    if len(who) != 1:
+        return None, f"「誰」が {len(who)} 個"
+    w = who[0]
+    head = by.get(w["係り先の位置"])
+    if head is None or head["位置"] == w["位置"]:
+        return None, f"「誰」が根（{w['依存ラベル']}）で、動詞に直接掛からない"
+    if head["UPOS"] != "VERB":
+        return None, f"「誰」の係り先が動詞でない（{head['UPOS']}）"
+    return (head["原形"], w["依存ラベル"], "".join(w["付いた助詞"])), "直接掛かる"
+
+
+def ask(state, question, sentences, parse):
+    """問いから鍵を取り、出れば各文へ読み出す（選択はしない）。出なければ「役割を抽出できず」として読み出しを省く。"""
+    qt = O.word_table(parse(question))
+    key, why = question_key(qt)
+    who = [dict(位置=r["位置"], 原形=r["原形"], 係り先の原形=r["係り先の原形"], 依存ラベル=r["依存ラベル"], 付いた助詞=r["付いた助詞"]) for r in qt if r["原形"] == WHO]
+    if key is None:
+        return dict(版=ASK_VERSION, 問い=question, 誰の行=who, 渡せた鍵=None, 理由=why, 状態=STATES[0], 読み出し="役割を抽出できず（省いた）")
+    out = []
+    for s in sentences:
+        r = read(state, s["文"], key, parse)
+        st = STATES[1] if r["最大の支持数"] == 0 else (STATES[2] if r["最大の名詞の数"] == 1 else STATES[3])
+        out.append(dict(ID=s["ID"], 状態=st, **r))
+    return dict(版=ASK_VERSION, 問い=question, 誰の行=who, 渡せた鍵=list(key), 理由=why, 読み出し=out)

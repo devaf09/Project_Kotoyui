@@ -2,6 +2,7 @@
 
   学び:   python tools/i49zzzzz_shiori_roles_run.py learn --pairs <対.json> --out <数.json>      （空の状態から）
   照合:   python tools/i49zzzzz_shiori_roles_run.py check --pairs <対.json> --state <数.json>   （別プロセスで読み直し、数え直しと一致するか）
+  問いから: python tools/i49zzzzz_shiori_roles_run.py ask --state <数.json> --questions <問い.json> --sentences <文.json> --out <出力.json>
   読み出し: python tools/i49zzzzz_shiori_roles_run.py read --state <数.json> --sentences <文.json> --target 受け取る,nsubj,が --out <出力.json>
 対.json は [{"ID", "前", "後"}]、文.json は [{"ID", "文"}]。解析器は GiNZA（make_parse と同じ形）。出力は LF。
 """
@@ -62,6 +63,17 @@ def cmd_read(a):
     print(s)
 
 
+def cmd_ask(a):
+    with open(a.state, encoding="utf-8") as f:
+        st = R.load(f.read())
+    parse = _parse()
+    sents = _json(a.sentences)
+    out = [dict(ID=q["ID"], **R.ask(st, q["問い"], sents, parse)) for q in _json(a.questions)]
+    s = json.dumps(dict(版=R.ASK_VERSION, 経験の対=st["経験の対"], 指紋=R.fingerprint(st), 問い=out), ensure_ascii=False, indent=1)
+    _write(a.out, s)
+    print(s)
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -79,6 +91,12 @@ def main():
     p.add_argument("--target", required=True)
     p.add_argument("--out", required=True)
     p.set_defaults(fn=cmd_read)
+    p = sub.add_parser("ask", help="試験側の仮配線: 問いの「誰」が動詞に直接掛かる時だけ、その三つ組を読み出し口へ渡す")
+    p.add_argument("--state", required=True)
+    p.add_argument("--questions", required=True)
+    p.add_argument("--sentences", required=True)
+    p.add_argument("--out", required=True)
+    p.set_defaults(fn=cmd_ask)
     a = ap.parse_args()
     a.fn(a)
 
