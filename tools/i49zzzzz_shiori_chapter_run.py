@@ -1,0 +1,103 @@
+"""栞・章読み段 v0.1 の実行（掲示板 #437）。
+
+  通し:   python tools/i49zzzzz_shiori_chapter_run.py run --text <本文.txt> --questions <問い.json> --out <通し.jsonl>
+  途中まで: python tools/i49zzzzz_shiori_chapter_run.py run --text … --questions … --out <前半.jsonl> --stop-after 1 --state <状態.json>
+  再開:   python tools/i49zzzzz_shiori_chapter_run.py resume --text … --questions … --state <状態.json> --out <後半.jsonl>
+  照合:   python tools/i49zzzzz_shiori_chapter_run.py same --a <通し.jsonl> --b <前半.jsonl> <後半.jsonl>
+問い.json は {"work_id": …, "questions": [{"id", "after_chapter", "text"}]}。正解の札は読まない。出力は LF。
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intervention"))
+
+import i49zzzzz_shiori_chapter as S  # noqa: E402
+
+
+def load(a):
+    with open(a.text, encoding="utf-8") as f:
+        text = f.read()
+    with open(a.questions, encoding="utf-8") as f:
+        qs = json.load(f)
+    return text, qs["work_id"], qs["questions"]
+
+
+def write_rows(path, rows):
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
+
+
+def write_state(path, state):
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(state, f, ensure_ascii=False, sort_keys=True)
+
+
+def summary(rows, state):
+    return dict(版=S.VERSION, 作品ID=state["作品ID"], 本文の指紋=state["本文の指紋"], 読了章=state["読了章"],
+                索引の文の数=len(state["索引"]), 既読範囲=S.read_range(state), 出した問い=[r["問いID"] for r in rows],
+                状態の指紋=S.state_print(state))
+
+
+def cmd_run(a):
+    text, work, qs = load(a)
+    rows, state = S.run(text, work, qs, stop_after=a.stop_after)
+    write_rows(a.out, rows)
+    if a.state:
+        write_state(a.state, state)
+    print(json.dumps(summary(rows, state), ensure_ascii=False))
+
+
+def cmd_resume(a):
+    text, work, qs = load(a)
+    with open(a.state, encoding="utf-8") as f:
+        state = json.load(f)
+    rows, state = S.run(text, work, qs, state=state)
+    write_rows(a.out, rows)
+    print(json.dumps(summary(rows, state), ensure_ascii=False))
+
+
+def read_rows(paths):
+    out = []
+    for p in paths:
+        with open(p, encoding="utf-8") as f:
+            out += [json.loads(x) for x in f if x.strip()]
+    return out
+
+
+def cmd_same(a):
+    x, y = read_rows([a.a]), read_rows(a.b)
+    h = lambda r: hashlib.sha256(json.dumps(r, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+    diff = [r["問いID"] for r, s in zip(x, y) if r != s]
+    ok = len(x) == len(y) and not diff
+    print(json.dumps(dict(通し=len(x), 分けた=len(y), 違う問い=diff, 通しの行=[h(r) for r in x], 分けた行=[h(r) for r in y], 一致=ok), ensure_ascii=False))
+    sys.exit(0 if ok else 1)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, fn in (("run", cmd_run), ("resume", cmd_resume)):
+        p = sub.add_parser(name)
+        p.add_argument("--text", required=True)
+        p.add_argument("--questions", required=True)
+        p.add_argument("--out", required=True)
+        p.add_argument("--state", required=(name == "resume"))
+        if name == "run":
+            p.add_argument("--stop-after", type=int)
+        p.set_defaults(fn=fn)
+    c = sub.add_parser("same")
+    c.add_argument("--a", required=True)
+    c.add_argument("--b", nargs="+", required=True)
+    c.set_defaults(fn=cmd_same)
+    a = ap.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()
