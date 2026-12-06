@@ -172,3 +172,92 @@ def run(text, work_id, questions, state=None, stop_after=None, top=TOP):
         if stop_after is not None and ch >= stop_after:
             break
     return rows, state
+
+
+# ---- v0.2: 根拠の窓口（掲示板 #446・#447）。読む所は v0.1 と同じ。窓口は検索結果から「既読の文と出典」を返すだけ。 ----
+WINDOW_VERSION = "栞・章読み 窓口 v0.2"
+MODES = ("A 上位3", "B 順位順に追加", "C 前後から追加", "D 必要な文を渡す")
+
+
+def ranked(state, question, method):
+    """索引の全文を、その方式の点の高い順に（同点は本文の順）。→ [(位置, 点)]。"""
+    hits = search(state, question, top=len(state["索引"]))
+    return [(h["位置"], h["点"]) for h in hits[method]]
+
+
+def neighbors(state, first, k, taken):
+    """取得位置 first の前後から、既読の範囲で k 文（前を先に、前・後を交互に。段落・章の境は越える。既に窓に有る文は飛ばす）。"""
+    order = [e["位置"] for e in state["索引"]]
+    i = order.index(first)
+    out = []
+    d = 1
+    while len(out) < k and (i - d >= 0 or i + d < len(order)):
+        for j in (i - d, i + d):
+            if 0 <= j < len(order) and order[j] not in taken and order[j] not in out and len(out) < k:
+                out.append(order[j])
+        d += 1
+    return out
+
+
+def window(state, question, method, k, given=None, top=TOP):
+    """→ {条件: dict(窓=[位置], 最初の位置, 追加した文の数)}。A は上位 top、B は上位 top+k、C は上位 top に取得 1 位の前後 k 文、
+    D は given（試験側が渡した必要な文の位置、無ければ出さない）。索引は変えない。"""
+    before = state_print(state)
+    rk = ranked(state, question, method)
+    base = [p for p, _ in rk[:top]]
+    first = rk[0][0] if rk else None
+    out = {MODES[0]: dict(窓=base, 最初の位置=first, 追加した文の数=0)}
+    b = [p for p, _ in rk[:top + k]]
+    out[MODES[1]] = dict(窓=b, 最初の位置=first, 追加した文の数=len(b) - len(base))
+    c = base + (neighbors(state, first, k, set(base)) if first else [])
+    out[MODES[2]] = dict(窓=c, 最初の位置=first, 追加した文の数=len(c) - len(base))
+    if given is not None:
+        read = {e["位置"] for e in state["索引"]}
+        out[MODES[3]] = dict(窓=[p for p in given if p in read], 最初の位置=None, 追加した文の数=None, 未読で渡せなかった数=sum(p not in read for p in given))
+    assert state_print(state) == before, "窓口で本文の記憶が変わった"
+    return out
+
+
+def run_window(text, work_id, questions, k, given=None, top=TOP):
+    """章を順に読み、各問いの位置で 2 方式 × 窓の条件を出す。given = {問い ID: [必要な文の位置]}（D 条件、試験側だけが渡す）。"""
+    chapters = parse_work(text, work_id)
+    check_questions(questions, work_id, chapters)
+    state = new_state(text, work_id)
+    texts = {}
+    rows = []
+    while state["読了章"] < chapters[-1]["章"]:
+        ch = read_next(state, chapters)
+        texts = {e["位置"]: e["文"] for e in state["索引"]}
+        for q in questions:
+            if int(q["after_chapter"]) != ch:
+                continue
+            g = None if given is None else given.get(q["id"], [])
+            w = {m: window(state, q["text"], m, k, g, top) for m in METHODS}
+            for m in w.values():
+                for cond in m.values():
+                    assert all(int(p.split(".")[1]) <= state["読了章"] for p in cond["窓"]), "読んでいない章の文が窓に入った"
+            rows.append(dict(版=WINDOW_VERSION, 作品ID=work_id, 読了位置=f"第{state['読了章']}章末", 問いID=q["id"], 追加の数=k,
+                             窓=w, 出典={p: texts[p] for m in w.values() for cond in m.values() for p in cond["窓"]},
+                             D条件=given is not None, 回答=SKIP))
+    return rows
+
+
+def score_window(rows, need):
+    """need = {問い ID: [必要な文の位置]}（札、採点だけが読む）。→ {方式: {条件: dict(問い数, 必要な文, 回収, 全部回収した問い, 追加で読んだ文)}}。
+    必要な文が空の問い（読んだ範囲では答えが出ない例）は「必要なし」で別に数える。回答は未測定。"""
+    out = {}
+    for r in rows:
+        want = set(need.get(r["問いID"], []))
+        for m, conds in r["窓"].items():
+            for c, v in conds.items():
+                t = out.setdefault(m, {}).setdefault(c, dict(問い数=0, 必要なしの問い=0, 必要な文=0, 回収=0, 全部回収した問い=0, 追加で読んだ文=0))
+                t["問い数"] += 1
+                t["追加で読んだ文"] += v["追加した文の数"] or 0
+                if not want:
+                    t["必要なしの問い"] += 1
+                    continue
+                got = want & set(v["窓"])
+                t["必要な文"] += len(want)
+                t["回収"] += len(got)
+                t["全部回収した問い"] += int(got == want)
+    return dict(版=WINDOW_VERSION, 回答="未測定", 方式=out)

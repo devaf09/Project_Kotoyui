@@ -73,3 +73,48 @@ def test_cli_resume_in_new_process(tmp_path):
     assert run("resume", "--text", str(t), "--questions", str(q), "--state", str(tmp_path / "s.json"), "--out", str(tmp_path / "b.jsonl")).returncode == 0
     same = run("same", "--a", str(tmp_path / "all.jsonl"), "--b", str(tmp_path / "a.jsonl"), str(tmp_path / "b.jsonl"))
     assert same.returncode == 0, same.stdout + same.stderr
+
+
+def test_window_modes_same_extra_count_and_no_lookahead():
+    _, st = S.run(TEXT, "W", QS, stop_after=3)
+    w = S.window(st, "箱を最後に持って行ったのは誰？", "文字の二つ組", 1)
+    a, b, c = (w[m] for m in S.MODES[:3])
+    assert len(a["窓"]) == 3 and b["窓"][:3] == a["窓"] and len(b["窓"]) == 4 and c["窓"][:3] == a["窓"]
+    assert b["追加した文の数"] == c["追加した文の数"] == 1
+    assert c["窓"][3] not in a["窓"]
+    assert S.MODES[3] not in w
+    order = [e["位置"] for e in st["索引"]]
+    assert S.neighbors(st, order[2], 2, set()) == [order[1], order[3]]
+    assert S.neighbors(st, order[0], 2, set()) == [order[1], order[2]]
+
+
+def test_run_window_and_score_with_given():
+    need = {"Q1": ["W.1.1.1"], "Q2": [], "Q3": ["W.3.1.1", "W.2.1.2"]}
+    rows = S.run_window(TEXT, "W", QS, 1, given=need)
+    assert [r["問いID"] for r in rows] == ["Q1", "Q2", "Q3"]
+    d = rows[2]["窓"]["文字の二つ組"][S.MODES[3]]
+    assert d["窓"] == need["Q3"] and d["未読で渡せなかった数"] == 0
+    early = S.run_window(TEXT, "W", [dict(QS[0])], 1, given={"Q1": ["W.3.1.1"]})
+    assert early[0]["窓"]["問いの波"][S.MODES[3]]["未読で渡せなかった数"] == 1
+    sc = S.score_window(rows, need)
+    t = sc["方式"]["文字の二つ組"][S.MODES[3]]
+    assert t["必要な文"] == 3 and t["回収"] == 3 and t["全部回収した問い"] == 2 and t["必要なしの問い"] == 1
+    assert sc["回答"] == "未測定"
+    assert all(set(r["出典"]) >= set(r["窓"]["問いの波"][S.MODES[0]]["窓"]) for r in rows)
+
+
+def test_cli_window_and_score(tmp_path):
+    t = tmp_path / "w.txt"
+    t.write_text(TEXT, encoding="utf-8")
+    q = tmp_path / "q.json"
+    q.write_text(json.dumps(dict(work_id="W", questions=QS), ensure_ascii=False), encoding="utf-8")
+    need = tmp_path / "need.json"
+    need.write_text(json.dumps({"Q1": ["W.1.1.1"], "Q2": [], "Q3": ["W.3.1.1"]}), encoding="utf-8")
+    tool = os.path.join(ROOT, "tools", "i49zzzzz_shiori_chapter_run.py")
+    run = lambda *a: subprocess.run([sys.executable, tool, *a], capture_output=True, text=True, encoding="utf-8")
+    r = run("window", "--text", str(t), "--questions", str(q), "--out", str(tmp_path / "w.jsonl"), "--k", "1")
+    assert r.returncode == 0, r.stderr
+    r = run("windowscore", "--results", str(tmp_path / "w.jsonl"), "--keys", str(need), "--out", str(tmp_path / "s.json"))
+    assert r.returncode == 0, r.stderr
+    sc = json.loads((tmp_path / "s.json").read_text(encoding="utf-8"))
+    assert set(sc["方式"]["問いの波"]) == set(S.MODES[:3])
