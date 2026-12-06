@@ -6,6 +6,8 @@
   照合:   python tools/i49zzzzz_shiori_chapter_run.py same --a <通し.jsonl> --b <前半.jsonl> <後半.jsonl>
   窓口:   python tools/i49zzzzz_shiori_chapter_run.py window --text … --questions … --out <窓.jsonl> --k 2 [--given <必要な文.json>]
   窓の採点: python tools/i49zzzzz_shiori_chapter_run.py windowscore --results <窓.jsonl> --keys <必要な文.json> [--out <数.json>]
+  選択の契約: python tools/i49zzzzz_shiori_chapter_run.py select --results <窓.jsonl> --questions <問い.json> --out <選択.jsonl> [--mock <模擬.json>]
+  選択の採点: python tools/i49zzzzz_shiori_chapter_run.py selectscore --results <選択.jsonl> --keys <札.json> [--accepted <認める表現.json>] [--out <数.json>]
 問い.json は {"work_id": …, "questions": [{"id", "after_chapter", "text"}]}。正解の札は読まない。出力は LF。
 """
 from __future__ import annotations
@@ -19,6 +21,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intervention"))
 
 import i49zzzzz_shiori_chapter as S  # noqa: E402
+import i49zzzzz_shiori_select as P  # noqa: E402
 
 
 def load(a):
@@ -103,6 +106,40 @@ def cmd_same(a):
     sys.exit(0 if ok else 1)
 
 
+def cmd_select(a):
+    rows = read_rows([a.results])
+    with open(a.questions, encoding="utf-8") as f:
+        qs = {q["id"]: q["text"] for q in json.load(f)["questions"]}
+    mock = None
+    if a.mock:
+        with open(a.mock, encoding="utf-8") as f:
+            mock = json.load(f)
+    recs = P.run_select(rows, qs, mock=mock)
+    with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+        for r in recs:
+            f.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
+    n = {}
+    for r in recs:
+        k = f"{r['出所']}・{r['出力']['状態']}"
+        n[k] = n.get(k, 0) + 1
+    print(json.dumps(dict(版=P.VERSION, 行=len(recs), 内訳=n), ensure_ascii=False))
+
+
+def cmd_selectscore(a):
+    recs = read_rows([a.results])
+    with open(a.keys, encoding="utf-8") as f:
+        keys = {k: v for k, v in json.load(f).items() if isinstance(v, dict)}
+    acc = None
+    if a.accepted:
+        with open(a.accepted, encoding="utf-8") as f:
+            acc = json.load(f)
+    s = json.dumps(P.score_select(recs, keys, acc), ensure_ascii=False, indent=1)
+    if a.out:
+        with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+            f.write(s)
+    print(s)
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -127,6 +164,18 @@ def main():
     ws.add_argument("--keys", required=True)
     ws.add_argument("--out")
     ws.set_defaults(fn=cmd_windowscore)
+    se = sub.add_parser("select", help="選択の契約 v0.1: 窓の文だけを後段へ渡し、選択／保留／未接続を記録（既定は未接続、--mock は模擬）")
+    se.add_argument("--results", required=True)
+    se.add_argument("--questions", required=True)
+    se.add_argument("--out", required=True)
+    se.add_argument("--mock")
+    se.set_defaults(fn=cmd_select)
+    ss = sub.add_parser("selectscore", help="選択の採点（札は採点だけが読む）")
+    ss.add_argument("--results", required=True)
+    ss.add_argument("--keys", required=True)
+    ss.add_argument("--accepted")
+    ss.add_argument("--out")
+    ss.set_defaults(fn=cmd_selectscore)
     c = sub.add_parser("same")
     c.add_argument("--a", required=True)
     c.add_argument("--b", nargs="+", required=True)
