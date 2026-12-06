@@ -16,7 +16,9 @@ from __future__ import annotations
 import i49zzzzz_demo_log as D
 import i49zzzzz_reread_context as C
 
-VERSION = "栞・観測器 v0.1"
+VERSION = "栞・観測器 v0.2"
+# v0.2（#461）: 既存の出力と並べて「新しく保存した情報」= 語の表（全語の位置・原形・係り先の位置と原形・依存ラベル・付いた助詞）を足した。
+#   語の表は検索・採点・選択に使わない。既存の鍵から漏れた語も行から落とさない。
 ALLOWED = {"ID", "問い", "文"}
 SENT = {"出典ID", "本文"}
 
@@ -37,8 +39,16 @@ def _case(toks):
     return out
 
 
+def word_table(toks):
+    """新しく保存した情報（記録だけ）: 全語について 位置・原形・係り先の位置と原形・依存ラベル・付いた助詞（case で掛かる語の表の形）。"""
+    by = {t[0]: t for t in toks}
+    case = _case(toks)
+    return [dict(位置=t[0], 原形=t[1], UPOS=t[2], 係り先の位置=t[3], 係り先の原形=by[t[3]][1] if t[3] in by and t[3] != t[0] else None,
+                 依存ラベル=t[4], 付いた助詞=case.get(t[0], [])) for t in toks]
+
+
 def read_one(toks):
-    """1 文の語の並びから、既存の取り出しを並べる。"""
+    """1 文の語の並びから、既存の取り出し（既存の出力）と、語の表（新しく保存した情報）を分けて並べる。"""
     by = {t[0]: t for t in toks}
     k = D.keys(toks)
     case = _case(toks)
@@ -51,10 +61,10 @@ def read_one(toks):
                 paths[f"{a[1]}→{b[1]}"] = D.dep_path(toks, {a[1]}, {b[1]})
     return dict(
         語の並び=[dict(番号=t[0], 見出し語=t[1], UPOS=t[2], 掛かる先=t[3], 掛かり方=t[4], 表の形=t[5]) for t in toks],
-        物=sorted(k["物"]), 動作=sorted(k["動作"]), 組=sorted("＋".join(x) for x in k["組"]),
+        既存の出力=dict(物=sorted(k["物"]), 動作=sorted(k["動作"]), 組=sorted("＋".join(x) for x in k["組"]), 名詞の間の道=paths),
+        新しく保存した情報=dict(語の表=word_table(toks)),
         名詞=[dict(見出し語=t[1], 掛かり方=t[4], 掛かる先=by[t[3]][1] if t[3] in by else None, 付く語=case.get(t[0], [])) for t in nouns],
-        述語=[dict(見出し語=t[1], 掛かり方=t[4]) for t in preds],
-        名詞の間の道=paths)
+        述語=[dict(見出し語=t[1], 掛かり方=t[4]) for t in preds])
 
 
 def observe(item, parse):

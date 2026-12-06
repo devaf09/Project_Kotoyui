@@ -24,14 +24,21 @@ def test_observe_lists_existing_extractions_and_leaves_selection_unconnected():
     item = dict(ID="X1", 問い="箱を受け取ったのは誰？", 文=[dict(出典ID="X.1.1.1", 本文="甲が乙に箱を渡した。")])
     r = O.observe(item, parse)
     s = r["文"][0]["取り出し"]
-    assert s["物"] == ["乙", "甲", "箱"] and s["動作"] == ["渡す"]
-    assert set(s["組"]) == {"甲＋渡す", "乙＋渡す", "箱＋渡す"}
+    e = s["既存の出力"]
+    assert e["物"] == ["乙", "甲", "箱"] and e["動作"] == ["渡す"]
+    assert set(e["組"]) == {"甲＋渡す", "乙＋渡す", "箱＋渡す"}
     nouns = {n["見出し語"]: n for n in s["名詞"]}
     assert nouns["甲"]["付く語"] == ["が"] and nouns["乙"]["付く語"] == ["に"] and nouns["乙"]["掛かり方"] == "obl"
-    assert s["名詞の間の道"]["甲→乙"] == "↑nsubj ↓obl"
+    assert e["名詞の間の道"]["甲→乙"] == "↑nsubj ↓obl"
+    w = s["新しく保存した情報"]["語の表"]
+    assert len(w) == len(FAKE["甲が乙に箱を渡した。"])  # 鍵から漏れた語も落とさない
+    row = {x["原形"]: x for x in w}
+    assert row["乙"]["係り先の原形"] == "渡す" and row["乙"]["依存ラベル"] == "obl" and row["乙"]["付いた助詞"] == ["に"]
+    assert row["渡す"]["係り先の原形"] is None and row["た"]["係り先の位置"] == 7
     assert r["人物選択"] == {"状態": "未接続"} and r["研究者の解釈"] is None
     assert set(r["文"][0]["近さ"]) == {"問いの波", "文字の二つ組"}
-    assert r["問い"]["動作"] == ["受け取る"]
+    assert r["問い"]["既存の出力"]["動作"] == ["受け取る"]
+    assert r["版"] == "栞・観測器 v0.2"
 
 
 def test_observe_refuses_candidates_or_answers():
