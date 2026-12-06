@@ -1,12 +1,13 @@
 """試験環境「栞」の会話段の実行口。作りは `intervention/i49zzzzz_shiori.py` の頭に書いた。
 
 走らせる（途中から再開できる。済んだ ID は飛ばす）:
-  python tools/i49zzzzz_shiori_run.py run --input <資料.json> --results <結果.jsonl> [--info <実行情報.jsonl>] [--no-ginza] [--limit 本数]
+  python tools/i49zzzzz_shiori_run.py run --input <資料.json …> --results <結果.jsonl> [--info <実行情報.jsonl>] [--no-ginza] [--limit 本数]
 採点する（正解札を読むのはここだけ。出るのは数だけ）:
   python tools/i49zzzzz_shiori_run.py score --input <資料.json> --results <結果.jsonl> --keys <札.json> [--out <数.json>]
 二つの結果を比べる（通し実行と再開した実行、PC と Linux）:
   python tools/i49zzzzz_shiori_run.py same --results <結果A.jsonl> <結果B.jsonl>
-資料.json = 会話の並び [{"ID", "用件": [{"名", "問い", "日誌"}], "記録": [{"名", "文"}], "発話": [{"番号", "話者", "文", "返答": [{"番号", "文"}]}]}]。
+資料.json = 会話 1 本、または会話の並び（ファイルは幾つでも渡せる）。同じ ID で資料か計測器の版が違う結果が出力先に有れば止まる（出力先を分ける）。
+会話 = [{"ID", "用件": [{"名", "問い", "日誌"}], "記録": [{"名", "文"}], "発話": [{"番号", "話者", "文", "返答": [{"番号", "文"}]}]}]。
 札.json = {会話 ID: {番号: {"用件": 名 か "保留", "宛先": 名 か "保留"}}}（返答の番号には 宛先 だけ）。
 結果.jsonl は会話 1 本 1 行で、時刻などの実行情報は入れない（別の --info に出す）。
 """
@@ -22,10 +23,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import i49zzzzz_shiori as S  # noqa: E402
 
 
-def load_items(path):
-    with open(path, encoding="utf-8") as f:
-        items = json.load(f)
-    items = items if isinstance(items, list) else [items]
+def load_items(paths):
+    items = []
+    for path in ([paths] if isinstance(paths, str) else paths):
+        with open(path, encoding="utf-8") as f:
+            x = json.load(f)
+        items += x if isinstance(x, list) else [x]
     ids = [x["ID"] for x in items]
     assert len(ids) == len(set(ids)), "会話の ID が重なっている"
     return items
@@ -65,7 +68,8 @@ def peak_mb():
 
 def cmd_run(a):
     items = load_items(a.input)
-    done = {r["ID"] for r in load_results(a.results)}
+    old = load_results(a.results)
+    done = {x["ID"] for x in items if S.is_done(x, old)}
     parse = None if a.no_ginza else make_parse()
     n = 0
     for item in items:
@@ -75,10 +79,10 @@ def cmd_run(a):
             break
         t0 = time.time()
         res = S.run_item(item, parse)
-        with open(a.results, "a", encoding="utf-8") as f:
+        with open(a.results, "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(res, ensure_ascii=False) + "\n")
         if a.info:
-            with open(a.info, "a", encoding="utf-8") as f:
+            with open(a.info, "a", encoding="utf-8", newline="\n") as f:
                 f.write(json.dumps(dict(ID=item["ID"], 秒=round(time.time() - t0, 3), 最大メモリMB=peak_mb()), ensure_ascii=False) + "\n")
         n += 1
     print(json.dumps(dict(版=S.VERSION, 資料の会話=len(items), 済んでいた=len(done), 今回走らせた=n, 残り=len(items) - len(done) - n), ensure_ascii=False))
@@ -92,7 +96,7 @@ def cmd_score(a):
     out["版"] = S.VERSION
     s = json.dumps(out, ensure_ascii=False, indent=1)
     if a.out:
-        with open(a.out, "w", encoding="utf-8") as f:
+        with open(a.out, "w", encoding="utf-8", newline="\n") as f:
             f.write(s)
     print(s)
 
@@ -110,14 +114,14 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
-    r.add_argument("--input", required=True)
+    r.add_argument("--input", nargs="+", required=True)
     r.add_argument("--results", required=True)
     r.add_argument("--info")
     r.add_argument("--no-ginza", action="store_true")
     r.add_argument("--limit", type=int)
     r.set_defaults(fn=cmd_run)
     s = sub.add_parser("score")
-    s.add_argument("--input", required=True)
+    s.add_argument("--input", nargs="+", required=True)
     s.add_argument("--results", required=True)
     s.add_argument("--keys", required=True)
     s.add_argument("--out")

@@ -91,3 +91,16 @@ def test_different_results_for_same_id_stop():
     other["行"][0]["番号"] = "別"
     with pytest.raises(AssertionError):
         S.dedup([res, other])
+
+
+def test_resume_keys_on_id_and_material_version():
+    res = S.run_item(ITEM)
+    assert S.is_done(ITEM, [res]) is True
+    assert S.is_done(dict(ITEM, ID="Y"), [res]) is False
+    changed = copy.deepcopy(ITEM)
+    changed["発話"][0]["文"] = "西の続きで草も抜いた。"
+    with pytest.raises(AssertionError):
+        S.is_done(changed, [res])
+    with pytest.raises(AssertionError):
+        S.score([res], KEYS, {"X": changed})
+    assert S.fingerprint(ITEM) == S.fingerprint(dict(reversed(list(ITEM.items()))))
