@@ -13,7 +13,7 @@ import numpy as np
 
 import i49zzzs_bind_state as SB
 
-VERSION = "栞・番号の結び v0.1"
+VERSION = "栞・番号の結び v0.2"  # v0.2（#494）: 丸める前の近さと点差も残す。順位・同点は v0.1 と同じく 6 桁に丸めた値で決める
 DIMS = 1024
 
 
@@ -30,7 +30,7 @@ def num_waves(numbers, dims=DIMS):
 def _rank(scores):
     """scores = [(名, 点)] → [dict(名, 近さ, 順位, 同点の数)]。順位は大きい順、同点は同じ順位。"""
     vals = [round(v, 6) for _, v in scores]
-    return [dict(名=k, 近さ=round(v, 6), 順位=1 + sum(x > round(v, 6) for x in vals), 同点の数=vals.count(round(v, 6))) for k, v in scores]
+    return [dict(名=k, 近さ=round(v, 6), 生の近さ=float(v), 順位=1 + sum(x > round(v, 6) for x in vals), 同点の数=vals.count(round(v, 6))) for k, v in scores]
 
 
 def b0(events, table, utt, dims=DIMS):
@@ -38,7 +38,7 @@ def b0(events, table, utt, dims=DIMS):
     sc = [(e["出典"], _near(SB.text_key(e["文"], dims), q)) for e in events]
     rows = _rank(sc)
     top = [r["名"] for r in rows if r["順位"] == 1]
-    return dict(方式="B0", 点=rows, 点差=round(sc[0][1] - sc[1][1], 6), 一位=top, 一位の番号=[table[s] for s in top])
+    return dict(方式="B0", 点=rows, 点差=round(sc[0][1] - sc[1][1], 6), 生の点差=float(sc[0][1] - sc[1][1]), 一位=top, 一位の番号=[table[s] for s in top])
 
 
 def memory(events, table, dims=DIMS):
@@ -57,7 +57,7 @@ def w(events, table, utt, dims=DIMS):
     rows = _rank(sc)
     top = [r["名"] for r in rows if r["順位"] == 1]
     back = {v: k for k, v in table.items()}
-    return dict(方式="W", 点=rows, 点差=round(sc[0][1] - sc[1][1], 6), 一位=top, 一位の出典=[back[n] for n in top])
+    return dict(方式="W", 点=rows, 点差=round(sc[0][1] - sc[1][1], 6), 生の点差=float(sc[0][1] - sc[1][1]), 一位=top, 一位の出典=[back[n] for n in top])
 
 
 def r2(events, table, number, dims=DIMS):
@@ -66,7 +66,7 @@ def r2(events, table, number, dims=DIMS):
     r = m * np.conj(nw[number])
     sc = [(e["出典"], _near(SB.text_key(e["文"], dims), r)) for e in events]
     rows = _rank(sc)
-    return dict(方式="R2（参考）", 渡した番号=number, 点=rows, 点差=round(sc[0][1] - sc[1][1], 6), 一位=[x["名"] for x in rows if x["順位"] == 1])
+    return dict(方式="R2（参考）", 渡した番号=number, 点=rows, 点差=round(sc[0][1] - sc[1][1], 6), 生の点差=float(sc[0][1] - sc[1][1]), 一位=[x["名"] for x in rows if x["順位"] == 1])
 
 
 def run(groups, tables, utts, dims=DIMS):
