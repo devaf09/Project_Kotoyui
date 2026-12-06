@@ -244,12 +244,18 @@ def run_window(text, work_id, questions, k, given=None, top=TOP):
 
 def score_window(rows, need):
     """need = {問い ID: [必要な文の位置]}（札、採点だけが読む）。→ {方式: {条件: dict(問い数, 必要な文, 回収, 全部回収した問い, 追加で読んだ文)}}。
-    必要な文が空の問い（読んだ範囲では答えが出ない例）は「必要なし」で別に数える。回答は未測定。"""
+    必要な文が空の問い（読んだ範囲では答えが出ない例）は「必要なし」で別に数え、0/0 を成功とは数えない。回答と保留判断は未測定。
+    問い別 = 問い・方式・条件ごとの 何文／何文 と、全部そろったか（#448）。"""
     out = {}
+    per = []
     for r in rows:
         want = set(need.get(r["問いID"], []))
         for m, conds in r["窓"].items():
             for c, v in conds.items():
+                got_q = want & set(v["窓"])
+                per.append(dict(問いID=r["問いID"], 方式=m, 条件=c, 必要な文=len(want), 回収=len(got_q),
+                                全部そろった=(len(want) > 0 and got_q == want), 追加した文の数=v["追加した文の数"],
+                                既読に根拠なし=(len(want) == 0)))
                 t = out.setdefault(m, {}).setdefault(c, dict(問い数=0, 必要なしの問い=0, 必要な文=0, 回収=0, 全部回収した問い=0, 追加で読んだ文=0))
                 t["問い数"] += 1
                 t["追加で読んだ文"] += v["追加した文の数"] or 0
@@ -260,4 +266,4 @@ def score_window(rows, need):
                 t["必要な文"] += len(want)
                 t["回収"] += len(got)
                 t["全部回収した問い"] += int(got == want)
-    return dict(版=WINDOW_VERSION, 回答="未測定", 方式=out)
+    return dict(版=WINDOW_VERSION, 回答="未測定", 保留判断="未測定", 方式=out, 問い別=per)

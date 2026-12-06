@@ -118,3 +118,15 @@ def test_cli_window_and_score(tmp_path):
     assert r.returncode == 0, r.stderr
     sc = json.loads((tmp_path / "s.json").read_text(encoding="utf-8"))
     assert set(sc["方式"]["問いの波"]) == set(S.MODES[:3])
+
+
+def test_score_window_per_question_and_short_remaining():
+    need = {"Q1": ["W.1.1.1"], "Q2": [], "Q3": ["W.3.1.1"]}
+    rows = S.run_window(TEXT, "W", QS, 2, given=need)
+    q1 = rows[0]["窓"]["問いの波"]
+    assert q1[S.MODES[1]]["追加した文の数"] == q1[S.MODES[2]]["追加した文の数"] == 0
+    sc = S.score_window(rows, need)
+    q2 = [p for p in sc["問い別"] if p["問いID"] == "Q2"]
+    assert q2 and all(p["既読に根拠なし"] and not p["全部そろった"] for p in q2)
+    assert sc["保留判断"] == "未測定"
+    assert len(sc["問い別"]) == 3 * 2 * 4
