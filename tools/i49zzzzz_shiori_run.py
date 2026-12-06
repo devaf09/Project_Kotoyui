@@ -3,7 +3,7 @@
 走らせる（途中から再開できる。済んだ ID は飛ばす）:
   python tools/i49zzzzz_shiori_run.py run --input <資料.json …> --results <結果.jsonl> [--info <実行情報.jsonl>] [--no-ginza] [--limit 本数]
 採点する（正解札を読むのはここだけ。出るのは数だけ）:
-  python tools/i49zzzzz_shiori_run.py score --input <資料.json> --results <結果.jsonl> --keys <札.json> [--out <数.json>]
+  python tools/i49zzzzz_shiori_run.py score --input <資料.json> --results <結果.jsonl> --keys <札.json> [--out <数.json>] [--split] [--groups <群.json>]
 二つの結果を比べる（通し実行と再開した実行、PC と Linux）:
   python tools/i49zzzzz_shiori_run.py same --results <結果A.jsonl> <結果B.jsonl>
 資料.json = 会話 1 本、または会話の並び（ファイルは幾つでも渡せる）。同じ ID で資料か計測器の版が違う結果が出力先に有れば止まる（出力先を分ける）。
@@ -92,7 +92,14 @@ def cmd_score(a):
     items = {x["ID"]: x for x in load_items(a.input)}
     with open(a.keys, encoding="utf-8") as f:
         keys = json.load(f)
-    out = S.score(load_results(a.results), keys, items)
+    if a.split or a.groups:
+        groups = None
+        if a.groups:
+            with open(a.groups, encoding="utf-8") as f:
+                groups = json.load(f)
+        out = S.score_split(load_results(a.results), keys, items, groups)
+    else:
+        out = S.score(load_results(a.results), keys, items)
     out["版"] = S.VERSION
     s = json.dumps(out, ensure_ascii=False, indent=1)
     if a.out:
@@ -125,6 +132,8 @@ def main():
     s.add_argument("--results", required=True)
     s.add_argument("--keys", required=True)
     s.add_argument("--out")
+    s.add_argument("--split", action="store_true", help="全体と機械の末尾の群に分けて出す（採点 v0.3）")
+    s.add_argument("--groups", help="会話 ID → 人の付けた群の名 の JSON（--split を含む）")
     s.set_defaults(fn=cmd_score)
     c = sub.add_parser("same")
     c.add_argument("--results", nargs=2, required=True)

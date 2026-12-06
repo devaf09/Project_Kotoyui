@@ -104,3 +104,38 @@ def test_resume_keys_on_id_and_material_version():
     with pytest.raises(AssertionError):
         S.score([res], KEYS, {"X": changed})
     assert S.fingerprint(ITEM) == S.fingerprint(dict(reversed(list(ITEM.items()))))
+
+
+def test_none_label_counted_apart_and_old_counts_unchanged():
+    res = [S.run_item(ITEM)]
+    old = S.score(res, KEYS, {"X": ITEM})
+    assert all(S.NONE not in t for t in old["宛先"].values())
+    assert S.NONE not in old["聞き返し"]["返答の後"] and "該当なしの件" not in old["聞き返し"]
+    keys = copy.deepcopy(KEYS)
+    keys["X"]["X.02"]["宛先"] = S.NONE
+    new = S.score(res, keys, {"X": ITEM})
+    for m, t in new["宛先"].items():
+        a, b = t[S.NONE], old["宛先"][m]["決められない"]
+        assert a["結ばなかった"] == b["保留"] and a["誤確定"] == b["誤確定"]
+        assert t["決められない"] == dict(保留=0, 誤確定=0)
+        assert t["決められる"] == old["宛先"][m]["決められる"]
+    q = new["聞き返し"]
+    assert q["該当なしの件"] == 1 and q["必要だった件"] == 0
+    assert q["該当なしで聞いた件"] == old["聞き返し"]["聞いた件"]
+
+
+def test_split_by_tail_and_groups():
+    other = copy.deepcopy(ITEM)
+    other["ID"] = "Y"
+    other["記録"][1]["文"] = "西の草取りで鎌を使います。"
+    res = [S.run_item(ITEM), S.run_item(other)]
+    items = {"X": ITEM, "Y": other}
+    keys = dict(KEYS, Y=KEYS["X"])
+    assert S.tail_group(ITEM) == "末尾一致" and S.tail_group(other) == "末尾不一致"
+    assert S.tail_group(dict(記録=ITEM["記録"][:1])) is None
+    out = S.score_split(res, keys, items, {"X": "揃っている", "Y": "揃っていない"})
+    assert out["採点の版"] == S.SCORE_VERSION
+    assert out["全体"] == S.score(res, keys, items)
+    assert set(out["機械の末尾"]) == {"末尾一致", "末尾不一致"} and set(out["人の判定"]) == {"揃っている", "揃っていない"}
+    assert out["機械の末尾"]["末尾一致"] == S.score(res[:1], keys, items)
+    assert "人の判定" not in S.score_split(res, keys, items)

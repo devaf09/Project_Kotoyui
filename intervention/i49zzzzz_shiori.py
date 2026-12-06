@@ -22,6 +22,8 @@ VERSION = "栞・会話段 v0.2"
 KIND = "物と動作と組の和"
 HOLD = "保留"
 SKIP = "未測定"
+NONE = "該当なし"
+SCORE_VERSION = "採点 v0.3"
 DIARY = "日誌照合"
 TASK_METHODS = (DIARY,) + B.WAVES + A.METHODS2
 REC_METHODS = A.METHODS2
@@ -148,9 +150,12 @@ def dedup(results):
 
 
 def _grade(ans, want, first):
-    """→ (分母の名, 欄の名)。want = 名前 か 保留。"""
+    """→ (分母の名, 欄の名)。want = 名前 か 保留（根拠不足で特定不能）か 該当なし（候補に該当なし、掲示板 #424 (c)）。
+    該当なしで保留したのは「結ばなかった」と数え、新規案件を識別した成功にはしない。札に該当なしが無ければ v0.2 と同じ数になる。"""
     if ans == SKIP:
         return None
+    if want == NONE:
+        return NONE, ("結ばなかった" if ans == HOLD else "誤確定")
     if want == HOLD:
         return "決められない", ("保留" if ans == HOLD else "誤確定")
     if ans == HOLD:
@@ -166,6 +171,12 @@ def _add(table, method, g):
     if g is None:
         return
     t = table.setdefault(method, _empty())
+    _bump(t, g)
+
+
+def _bump(t, g):
+    if g[0] == NONE:
+        t.setdefault(NONE, dict(結ばなかった=0, 誤確定=0))
     t[g[0]][g[1]] += 1
 
 
@@ -200,7 +211,12 @@ def score(results, keys, items):
             if want is None or ask is None:
                 continue
             a = out["聞き返し"]
-            if want == HOLD:
+            if want == NONE:
+                for name in ("該当なしの件", "該当なしで聞いた件"):
+                    a.setdefault(name, 0)
+                a["該当なしの件"] += 1
+                a["該当なしで聞いた件"] += int(bool(ask["聞き返した"]))
+            elif want == HOLD:
                 a["必要だった件"] += 1
                 a["聞いた件" if ask["聞き返した"] else "聞かずに確定した件"] += 1
             elif ask["聞き返した"]:
@@ -210,5 +226,31 @@ def score(results, keys, items):
                 if kk is None:
                     continue
                 g = _grade(rep["宛先"][CUE]["選んだ"], kk, first["宛先"])
-                a["返答の後"][g[0]][g[1]] += 1
+                if g is not None:
+                    _bump(a["返答の後"], g)
+    return out
+
+
+def tail_group(item):
+    """記録の文型の機械的な指標（#424 (a)、人の「同形／異形」とは別）: 記録の文が 2 つ以上で、末尾 2 文字が全部同じなら「末尾一致」、違えば「末尾不一致」、記録が 1 つ以下なら None。"""
+    recs = [r["文"].rstrip() for r in item.get("記録", [])]
+    if len(recs) < 2:
+        return None
+    return "末尾一致" if len({t[-2:] for t in recs}) == 1 else "末尾不一致"
+
+
+def score_split(results, keys, items, groups=None):
+    """全体と、群ごとの採点。groups = {会話 ID: 人の付けた群の名}（無ければ人の群は出さない）。機械の末尾の群は常に出す。"""
+    results, _ = dedup(results)
+    out = dict(採点の版=SCORE_VERSION, 全体=score(results, keys, items), 機械の末尾={})
+    def part(pick):
+        ids = {}
+        for r in results:
+            name = pick(r["ID"])
+            if name is not None:
+                ids.setdefault(name, []).append(r)
+        return {name: score(rs, keys, items) for name, rs in sorted(ids.items())}
+    out["機械の末尾"] = part(lambda i: tail_group(items[i]))
+    if groups is not None:
+        out["人の判定"] = part(lambda i: groups.get(i))
     return out
