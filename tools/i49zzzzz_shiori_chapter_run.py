@@ -4,6 +4,8 @@
   途中まで: python tools/i49zzzzz_shiori_chapter_run.py run --text … --questions … --out <前半.jsonl> --stop-after 1 --state <状態.json>
   再開:   python tools/i49zzzzz_shiori_chapter_run.py resume --text … --questions … --state <状態.json> --out <後半.jsonl>
   照合:   python tools/i49zzzzz_shiori_chapter_run.py same --a <通し.jsonl> --b <前半.jsonl> <後半.jsonl>
+  窓口:   python tools/i49zzzzz_shiori_chapter_run.py window --text … --questions … --out <窓.jsonl> --k 2 [--given <必要な文.json>]
+  窓の採点: python tools/i49zzzzz_shiori_chapter_run.py windowscore --results <窓.jsonl> --keys <必要な文.json> [--out <数.json>]
 問い.json は {"work_id": …, "questions": [{"id", "after_chapter", "text"}]}。正解の札は読まない。出力は LF。
 """
 from __future__ import annotations
@@ -62,6 +64,28 @@ def cmd_resume(a):
     print(json.dumps(summary(rows, state), ensure_ascii=False))
 
 
+def cmd_window(a):
+    text, work, qs = load(a)
+    given = None
+    if a.given:
+        with open(a.given, encoding="utf-8") as f:
+            given = json.load(f)
+    rows = S.run_window(text, work, qs, a.k, given=given)
+    write_rows(a.out, rows)
+    print(json.dumps(dict(版=S.WINDOW_VERSION, 作品ID=work, 追加の数=a.k, 問い=[r["問いID"] for r in rows], D条件=given is not None), ensure_ascii=False))
+
+
+def cmd_windowscore(a):
+    rows = read_rows([a.results])
+    with open(a.keys, encoding="utf-8") as f:
+        need = json.load(f)
+    s = json.dumps(S.score_window(rows, need), ensure_ascii=False, indent=1)
+    if a.out:
+        with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+            f.write(s)
+    print(s)
+
+
 def read_rows(paths):
     out = []
     for p in paths:
@@ -91,6 +115,18 @@ def main():
         if name == "run":
             p.add_argument("--stop-after", type=int)
         p.set_defaults(fn=fn)
+    w = sub.add_parser("window", help="窓口 v0.2: A 上位3・B 順位順に k 文・C 前後から k 文・D 渡した必要な文（--given、試験側だけ）")
+    w.add_argument("--text", required=True)
+    w.add_argument("--questions", required=True)
+    w.add_argument("--out", required=True)
+    w.add_argument("--k", type=int, required=True)
+    w.add_argument("--given")
+    w.set_defaults(fn=cmd_window)
+    ws = sub.add_parser("windowscore")
+    ws.add_argument("--results", required=True)
+    ws.add_argument("--keys", required=True)
+    ws.add_argument("--out")
+    ws.set_defaults(fn=cmd_windowscore)
     c = sub.add_parser("same")
     c.add_argument("--a", required=True)
     c.add_argument("--b", nargs="+", required=True)
