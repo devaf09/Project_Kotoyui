@@ -1,4 +1,4 @@
-"""栞・指示の読み出し v0.1（掲示板 #601・#603、小さな読み出し）。
+"""栞・指示の読み出し v0.2（掲示板 #601・#603・#605・#606、小さな読み出し。試験部品）。
 
 指示の語（DEMS）が付いた名詞が、先に出たどの言及を指すかを、原文の位置で返す。
 決まり（測る前に固定）:
@@ -8,20 +8,55 @@
      絞り込みはしない（指差し・色・容器・発話の向きなどは読まない）。
   4. 対照「直前」: 候補が 1 つ以上なら、いつも原文で最も近い候補を選ぶ。保留は候補なしの時だけ。
   5. 指す側が引用の中かどうかは調べない（未検証と記す）。
+  6. 方式「指差し」（v0.2、#606）: 取り出し・選択・保留を次のとおりにする。
+     取り出し: 候補ごとに「在る所」= その候補が名詞として付く述語の行に、場所の助詞（PLACE）で付いた別の名詞。
+           「指差しの対象」= 指す側と同じ行に在る、原形が指差しの動詞（POINT）の述語の行に、目的語の助詞（OBJ）で付いた名詞。
+           名詞は「表示」（掛かる形容の語と、「の」で掛かる名詞を前に付けた句）で比べる。
+     選択: 指差しの対象が在る時、在る所の表示が指差しの対象の表示と同じ候補だけを残す。残りが 1 つなら 決定。
+           同じ行に別の器が言及されただけ（指差しの動詞の目的語でない）では、選ぶ手掛かりにしない。
+     保留: 指差しの対象が在って、残りが 0（指差しの対象に候補なし）か 2 つ以上（候補が複数）。
+           指差しの対象が無い時は、決まり 3 のまま（候補が 1 つなら決定、複数なら保留）。
+     候補ごとに、在る所・指差しの対象・一致したかを、原文の位置付きで返す。
 知っている弱点（直していない）: 言及の数を個体の数の代わりに使っている。1 つの言及が 2 つ以上の個体を指す文では、決定と誤る。
-手で置いた値: 指示の語 DEMS、限定のラベル DET、名詞の品詞。題材の語による分岐は無い。
+手で置いた値: 指示の語 DEMS、限定のラベル DET、名詞の品詞。v0.2 で 指差しの動詞 POINT、場所の助詞 PLACE、目的語の助詞 OBJ、
+  形容の掛かり方 ADJ_DEP。題材の語による分岐は無い。
 """
 from __future__ import annotations
 
+import i49zzzzz_shiori_event as E
 import i49zzzzz_shiori_observe as O
+import i49zzzzz_shiori_where as W
 import i49zzzzz_shiori_yesno as Y
 
-VERSION = "栞・指示の読み出し v0.1"
+VERSION = "栞・指示の読み出し v0.2"
 DEMS = ("その", "この", "あの")
 DET = ("det",)
 NOUNS = ("NOUN", "PROPN")
-MODES = ("絞らない", "直前")
+MODES = ("絞らない", "直前", "指差し")
+POINT = ("指す", "指差す", "指し示す")
+PLACE = ("に", "へ")
+OBJ = ("を",)
+ADJ_DEP = ("acl", "amod")
 FIXED, HOLD = "決定", "保留"
+
+
+def full(table, pos):
+    """表示: 掛かる形容の語と、「の」で掛かる名詞を前に付けた句。"""
+    adj = [r for r in table if r["係り先の位置"] == pos and r["UPOS"] == "ADJ" and r["依存ラベル"] in ADJ_DEP]
+    return "".join(r["原形"] for r in sorted(adj, key=lambda r: r["位置"])) + W.shown(table, pos)
+
+
+def _near(table, pos, particles, lemmas=None):
+    """pos の名詞が付く述語の行（lemmas が在ればその原形の行。pos を見ない）に、particles で付いた名詞。"""
+    out = []
+    for v in E.predicate_rows(table):
+        if lemmas is None and not any(n["位置"] == pos for n in v["名詞"]):
+            continue
+        if lemmas is not None and v["原形"] not in lemmas:
+            continue
+        out += [dict(位置=n["位置"], 表示=full(table, n["位置"])) for n in v["名詞"]
+                if n["位置"] != pos and any(p in particles for p in n["助詞"])]
+    return out
 
 
 def resolve(lines, parse, mode=MODES[0]):
@@ -35,10 +70,24 @@ def resolve(lines, parse, mode=MODES[0]):
         for r in table:
             if r["UPOS"] not in NOUNS or r["依存ラベル"] == "compound":
                 continue
-            me = dict(行=ln["ID"], 位置=r["位置"], 句=Y.phrase(table, r["位置"]))
+            me = dict(行=ln["ID"], 位置=r["位置"], 句=Y.phrase(table, r["位置"]),
+                      在る所=[dict(行=ln["ID"], **x) for x in _near(table, r["位置"], PLACE)])
             if r["位置"] in dem:
                 cand = [dict(行=s["行"], 位置=s["位置"]) for s in seen if s["句"] == me["句"]]
-                if not cand:
+                extra = {}
+                if mode == "指差し":
+                    target = [dict(行=ln["ID"], **x) for x in _near(table, None, OBJ, POINT)]
+                    names = {t["表示"] for t in target}
+                    detail = [dict(行=s["行"], 位置=s["位置"], 在る所=s["在る所"], 一致=any(a["表示"] in names for a in s["在る所"]))
+                              for s in seen if s["句"] == me["句"]]
+                    extra = dict(指差しの対象=target, 候補の詳細=detail)
+                    keep = [dict(行=d["行"], 位置=d["位置"]) for d in detail if d["一致"]] if target else cand
+                if mode == "指差し" and target and cand:
+                    if len(keep) == 1:
+                        state, to, why = FIXED, keep[0], "指差しの対象に在る候補が 1 つ"
+                    else:
+                        state, to, why = HOLD, None, "指差しの対象に候補なし" if not keep else "候補が複数"
+                elif not cand:
                     state, to, why = HOLD, None, "候補なし"
                 elif len(cand) == 1:
                     state, to, why = FIXED, cand[0], "候補が 1 つ"
@@ -46,7 +95,8 @@ def resolve(lines, parse, mode=MODES[0]):
                     state, to, why = FIXED, cand[-1], "最も近い候補"
                 else:
                     state, to, why = HOLD, None, "候補が複数"
-                out.append(dict(me, 候補=cand, 状態=state, 指し先=to, 理由=why, 引用の中か="未検証"))
+                out.append(dict(行=me["行"], 位置=me["位置"], 句=me["句"], 候補=cand, 状態=state, 指し先=to, 理由=why,
+                                引用の中か="未検証", **extra))
             seen.append(me)
     return out
 

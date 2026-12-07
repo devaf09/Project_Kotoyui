@@ -1,4 +1,4 @@
-"""栞・指示の読み出し v0.1 の実行。
+"""栞・指示の読み出し v0.2 の実行。
 
   python tools/i49zzzzz_shiori_refer_run.py --input <入力.json> --out <出力.json>
 入力.json = [{ID, 行: [{ID, 文}]}] の並び。人が読んだ答えは入れない。出力は LF。

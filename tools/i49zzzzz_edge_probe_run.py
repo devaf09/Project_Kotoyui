@@ -1,6 +1,6 @@
 """辺の窓口 v0.2（補助付き診断）の実行。
 
-  python tools/i49zzzzz_edge_probe_run.py --input <入力.json> --out <出力.json> [--refer 絞らない|直前]
+  python tools/i49zzzzz_edge_probe_run.py --input <入力.json> --out <出力.json> [--refer 絞らない|直前|指差し]
 入力.json = [{ID, 行, 照会語, 対象, 補助の辺}] の並び。人が読んだ答えは入れない。出力は LF。
 """
 from __future__ import annotations

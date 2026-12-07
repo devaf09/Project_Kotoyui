@@ -135,7 +135,7 @@
 | `i49zzzzz_shiori_event.py` | 栞・述語の読み出し v0.1（掲示板 #500、観察だけ）。 |
 | `i49zzzzz_shiori_match.py` | 栞・出来事の照合 v0.1（掲示板 #503、試験側の仮の窓口）。 |
 | `i49zzzzz_shiori_observe.py` | 試験環境「栞」の観測器 v0.1（掲示板 #459）: 問いと出典つきの文だけを既存の解析に通し、取り出せる物を並べる。 |
-| `i49zzzzz_shiori_refer.py` | 栞・指示の読み出し v0.1（掲示板 #601・#603、小さな読み出し）。 |
+| `i49zzzzz_shiori_refer.py` | 栞・指示の読み出し v0.2（掲示板 #601・#603・#605・#606、小さな読み出し。試験部品）。 |
 | `i49zzzzz_shiori_role.py` | 栞・担い手の読み出し v0.1（掲示板 #579、本線 Q2: 規則＋出来事から、その時点の担い手を読む。小さな接続）。 |
 | `i49zzzzz_shiori_roles.py` | 試験環境「栞」の中だけの参考条件: 役割の対応の数を保存し、未使用の文へ読み出す（掲示板 #465〜#467）。栞・役割の数 v0.1。 |
 | `i49zzzzz_shiori_select.py` | 試験環境「栞」の選択の段・入出力の契約 v0.1（掲示板 #457）: 窓の文だけから「選択／保留／未接続」を受け取り、記録して採点する試験器。 |
@@ -414,7 +414,7 @@
 | `i49zzzzz_shiori_event_run.py` | 栞・述語の読み出し v0.1（掲示板 #500）の実行。 |
 | `i49zzzzz_shiori_match_run.py` | 栞・出来事の照合 v0.1（掲示板 #503）の実行。 |
 | `i49zzzzz_shiori_observe_run.py` | 栞・観測器 v0.1（掲示板 #459）の実行。 |
-| `i49zzzzz_shiori_refer_run.py` | 栞・指示の読み出し v0.1 の実行。 |
+| `i49zzzzz_shiori_refer_run.py` | 栞・指示の読み出し v0.2 の実行。 |
 | `i49zzzzz_shiori_roles_run.py` | 栞・役割の数 v0.1（掲示板 #467）の実行。 |
 | `i49zzzzz_shiori_run.py` | 試験環境「栞」の会話段の実行口。作りは `intervention/i49zzzzz_shiori.py` の頭に書いた。 |
 | `i49zzzzz_shiori_tentative_run.py` | 栞・仮番号の対照 v0.1（掲示板 #486）の実行。 |
