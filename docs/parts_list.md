@@ -136,7 +136,7 @@
 | `i49zzzzz_shiori_roles.py` | 試験環境「栞」の中だけの参考条件: 役割の対応の数を保存し、未使用の文へ読み出す（掲示板 #465〜#467）。栞・役割の数 v0.1。 |
 | `i49zzzzz_shiori_select.py` | 試験環境「栞」の選択の段・入出力の契約 v0.1（掲示板 #457）: 窓の文だけから「選択／保留／未接続」を受け取り、記録して採点する試験器。 |
 | `i49zzzzz_shiori_tentative.py` | 栞・仮番号の対照 v0.1（掲示板 #475・#486、使い捨ての試験状態）。 |
-| `i49zzzzz_shiori_yesno.py` | 栞・肯否の照合 v0.1（掲示板 #561・#563、小さな接続）。 |
+| `i49zzzzz_shiori_yesno.py` | 栞・肯否の照合 v0.2（掲示板 #561・#563・#565、小さな接続）。 |
 | `i49zzzzz_situation200.py` | 200 問の状況波あり／なし（掲示板 #522・#523、試験側の比べ。架空資料）。 |
 | `i49zzzzz_task_reference.py` | I49zzzzz: 状態の読み方を run147 のまま固定し、対象の受け渡しだけを変えて読む（研究担当の案と表 = 掲示板 #83。未確定の試し）。 |
 | `i49zzzzz_unseen176.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #176、固定点 = #177）: 別の書き手の新しい 2 組の二日分で、136 節の一本の履歴を一度だけ数える（未見の確認、作り物）。 |
@@ -409,7 +409,7 @@
 | `i49zzzzz_shiori_roles_run.py` | 栞・役割の数 v0.1（掲示板 #467）の実行。 |
 | `i49zzzzz_shiori_run.py` | 試験環境「栞」の会話段の実行口。作りは `intervention/i49zzzzz_shiori.py` の頭に書いた。 |
 | `i49zzzzz_shiori_tentative_run.py` | 栞・仮番号の対照 v0.1（掲示板 #486）の実行。 |
-| `i49zzzzz_shiori_yesno_run.py` | 栞・肯否の照合 v0.1（掲示板 #561・#563）の実行。 |
+| `i49zzzzz_shiori_yesno_run.py` | 栞・肯否の照合 v0.2（掲示板 #561・#563・#565）の実行。 |
 | `i49zzzzz_situation200_run.py` | 状況波あり／なし v0.1（掲示板 #523）の実行。gold は読まない。 |
 | `i49zzzzz_task_reference_run.py` | I49zzzzz: run147 の状態の読み方を固定し、対象の受け渡しだけを変えて読む。読み方は `intervention/i49zzzzz_task_reference.py` の頭に書いた。 |
 | `i49zzzzz_writer_reference_run.py` | I49zzzzz 段 2（run149）: 別の書き手の会話で、対象の受け渡しを見る。読み方は `intervention/i49zzzzz_writer_reference.py` の頭に書いた。 |

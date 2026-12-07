@@ -1,4 +1,4 @@
-"""栞・肯否の照合 v0.1（掲示板 #561・#563）の実行。
+"""栞・肯否の照合 v0.2（掲示板 #561・#563・#565）の実行。
 
   python tools/i49zzzzz_shiori_yesno_run.py --input <入力.json> --out <出力.json>
 入力.json = [{"ID", "行": [{"ID", "文"}], "問い"}]。人が読んだ答えは入れない。解析器は GiNZA（make_parse と同じ形）。出力は LF。
