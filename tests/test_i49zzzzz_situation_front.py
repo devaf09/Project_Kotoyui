@@ -1,4 +1,4 @@
-"""問いの入口 v0.1 の確かめ（手で書いた語の並び、架空）。"""
+"""問いの入口 v0.2 の確かめ（手で書いた語の並び、架空）。"""
 import os
 import sys
 
@@ -55,3 +55,23 @@ def test_confirmed_wave_answer_is_not_overwritten():
     assert a["状況波"]["状態"] == "確定" and a["回答の出所"] == "状況波" and a["回答"] == a["状況波"]["答え"]
     r = F.run([dict(id="x", lines=[B], question=Q)], parse)
     assert r["回答の出所の集計"] == {"保留": 1}
+
+
+def test_where_question_gets_sourced_place_only_when_item_is_in_the_row():
+    T = "甲は丙札を東の台に置いた。"
+    M = "その後、甲だけが奥へ行った。"
+    QD = "丙札はいまどこ？"
+    S[T] = [(1, "甲", "NOUN", 10, "nsubj", "甲"), (2, "は", "ADP", 1, "case", "は"), (3, "丙", "NOUN", 4, "compound", "丙"),
+            (4, "札", "NOUN", 10, "obj", "札"), (5, "を", "ADP", 4, "case", "を"), (6, "東", "NOUN", 8, "nmod", "東"),
+            (7, "の", "ADP", 6, "case", "の"), (8, "台", "NOUN", 10, "obl", "台"), (9, "に", "ADP", 8, "case", "に"),
+            (10, "置く", "VERB", 0, "ROOT", "置い"), (11, "た", "AUX", 10, "aux", "た"), (12, "。", "PUNCT", 10, "punct", "。")]
+    S[M] = [(1, "後", "NOUN", 6, "obl", "後"), (2, "甲", "NOUN", 6, "nsubj", "甲"), (3, "が", "ADP", 2, "case", "が"),
+            (4, "奥", "NOUN", 6, "obl", "奥"), (5, "へ", "ADP", 4, "case", "へ"), (6, "行く", "VERB", 0, "ROOT", "行っ"),
+            (7, "た", "AUX", 6, "aux", "た"), (8, "。", "PUNCT", 6, "punct", "。")]
+    S[QD] = [(1, "丙", "NOUN", 2, "compound", "丙"), (2, "札", "NOUN", 5, "nsubj", "札"), (3, "は", "ADP", 2, "case", "は"),
+             (4, "いま", "ADV", 5, "advmod", "いま"), (5, "どこ", "PRON", 0, "ROOT", "どこ"), (6, "？", "PUNCT", 5, "punct", "？")]
+    a = F.answer(dict(id="x", lines=[T, M], question=QD), parse)
+    assert a["回答"] == "東の台" and a["回答の出所"] == "物の場所の読み出し"
+    assert a["根拠"] == [dict(行=1, 述語の位置=10, 場所の位置=[8], 共有=False)]
+    b = F.answer(dict(id="x", lines=[M], question=QD), parse)
+    assert b["回答"] == "保留" and b["保留の理由"] == "場所の行なし"
