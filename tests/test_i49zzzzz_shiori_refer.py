@@ -1,4 +1,4 @@
-"""栞・指示の読み出し v0.1 の確かめ（手で書いた語の並び、架空）。"""
+"""栞・指示の読み出し v0.2 の確かめ（手で書いた語の並び、架空）。"""
 import os
 import sys
 
@@ -44,3 +44,42 @@ def test_edge_probe_uses_the_resolved_reference_as_an_automatic_edge():
     d = P.decide(it, parse, "A", "絞らない")
     assert d["答え"] == "道具1" and d["数"] == dict(自動=2, 補助=2)
     assert [e["取得"] for e in d["辺"] if e["種類"] == P.SAME] == [P.AID, P.AUTO]
+
+
+def _in(color):
+    # <color> 器 に 汁 が在る。
+    return [(1, color, "ADJ", 2, "acl", color), (2, "器", "NOUN", 6, "obl", "器"), (3, "に", "ADP", 2, "case", "に"),
+            (4, "汁", "NOUN", 6, "nsubj", "汁"), (5, "が", "ADP", 4, "case", "が"), (6, "在る", "VERB", 0, "ROOT", "在る")]
+
+
+def _say(color, verb="指す", part="を"):
+    # <color> 器 <part> <verb> て、「その 汁 を取れ」と言った。
+    return [(1, color, "ADJ", 2, "acl", color), (2, "器", "NOUN", 4, "obj", "器"), (3, part, "ADP", 2, "case", part),
+            (4, verb, "VERB", 9, "advcl", verb), (5, "その", "DET", 6, "det", "その"), (6, "汁", "NOUN", 8, "obj", "汁"),
+            (7, "を", "ADP", 6, "case", "を"), (8, "取る", "VERB", 9, "ccomp", "取れ"), (9, "言う", "VERB", 0, "ROOT", "言っ")]
+
+
+S.update({"甲に在る": _in("甲い"), "乙に在る": _in("乙い"), "甲を指す": _say("甲い"), "乙を指す": _say("乙い"),
+          "丙を指す": _say("丙い"), "甲を見る": _say("甲い", "見る")})
+
+
+def test_pointing_selects_the_candidate_in_the_pointed_vessel_and_follows_the_swap():
+    a = RF.resolve(L("甲に在る", "乙に在る", "甲を指す"), parse, "指差し")[0]
+    b = RF.resolve(L("甲に在る", "乙に在る", "乙を指す"), parse, "指差し")[0]
+    assert a["指し先"] == dict(行="1", 位置=4) and b["指し先"] == dict(行="2", 位置=4)
+    assert a["理由"] == "指差しの対象に在る候補が 1 つ" and a["指差しの対象"] == [dict(行="3", 位置=2, 表示="甲い器")]
+    assert [d["一致"] for d in a["候補の詳細"]] == [True, False] and a["候補の詳細"][0]["在る所"][0]["位置"] == 2
+
+
+def test_mere_mention_or_unmatched_pointing_does_not_select():
+    c = RF.resolve(L("甲に在る", "乙に在る", "甲を見る"), parse, "指差し")[0]
+    assert c["状態"] == RF.HOLD and c["理由"] == "候補が複数" and c["指差しの対象"] == []
+    d = RF.resolve(L("甲に在る", "乙に在る", "丙を指す"), parse, "指差し")[0]
+    assert d["状態"] == RF.HOLD and d["理由"] == "指差しの対象に候補なし"
+    e = RF.resolve(L("甲に在る", "丙を指す"), parse, "指差し")[0]
+    assert e["状態"] == RF.HOLD and e["理由"] == "指差しの対象に候補なし"
+
+
+def test_without_pointing_the_new_mode_keeps_the_old_rule():
+    r = RF.resolve(L("作る1", "出す"), parse, "指差し")[0]
+    assert r["状態"] == RF.FIXED and r["理由"] == "候補が 1 つ" and r["指し先"] == dict(行="1", 位置=6)
