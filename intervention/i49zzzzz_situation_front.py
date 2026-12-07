@@ -1,4 +1,4 @@
-"""問いの入口 v0.2（掲示板 #568・#569・#574）。通常の入口（状況波あり）の出力に、肯否の照合の状態と出典を届ける窓口。
+"""問いの入口 v0.3（掲示板 #568・#569・#574・#579）。通常の入口（状況波あり）の出力に、肯否の照合の状態と出典を届ける窓口。
 
 旧欄はそのまま残す（「状況波」の欄 = i49zzzzz_situation200.decide の「あり」の出力）。その上に、利用者に返す回答の欄を足す:
   回答・回答の出所・根拠・保留の理由。
@@ -8,22 +8,26 @@
      回答の出所 = 「肯否の照合」、根拠 = 出典の行と述語の位置。
   2b. 状況波が 保留 で、問いに場所の疑問の語（WHERE）が有り、物の場所の読み出しが 場所あり を出典付きで出した時だけ、
      回答をその場所にする。回答の出所 = 「物の場所の読み出し」、根拠 = 出典の行・述語の位置・場所の名詞の位置（v0.2、#574）。
+  2c. 状況波が 保留 で、問いに人の疑問の語（WHO）が有り、担い手の読み出しが 担い手あり を出典付きで出した時だけ、
+     回答をその担い手にする。回答の出所 = 「担い手の読み出し」、根拠 = 出来事の行と規則の行（v0.3、#579）。
   3. それ以外は 保留 のまま。理由を記す（疑問の語の問い／結べる行なし／肯否が割れた／別の行為者だけ）。
      別の行為者の行だけが有る時も 保留 で、「していない」とは言わない。
 行の ID は、入力の行番号（1 始まり）の文字列。題材ごとの分岐は無い。
-手で置いた値: 疑問の語の一覧 WH、場所の疑問の語 WHERE。
+手で置いた値: 疑問の語の一覧 WH、場所の疑問の語 WHERE。人の疑問の語は担い手の読み出しの WHO。
 """
 from __future__ import annotations
 
+import i49zzzzz_shiori_role as R
 import i49zzzzz_shiori_where as W
 import i49zzzzz_shiori_yesno as Y
 import i49zzzzz_situation200 as S
 
-VERSION = "問いの入口 v0.2"
+VERSION = "問いの入口 v0.3"
 WH = ("誰", "どこ", "何", "いつ", "なぜ", "どう", "どれ", "どちら", "どの", "どんな", "いくつ", "いくら", "どなた", "どうして")
 FROM_WAVE = "状況波"
 FROM_YESNO = "肯否の照合"
 FROM_WHERE = "物の場所の読み出し"
+FROM_ROLE = "担い手の読み出し"
 WHERE = ("どこ",)
 
 
@@ -39,7 +43,9 @@ def answer(item, parse, dims=S.RC.DIMS):
     wh = has_wh(item["question"], parse)
     where = any(t[1] in WHERE for t in parse(item["question"]))
     wr = W.decide(lines, item["question"], parse) if where else None
-    out = dict(状況波=old, 肯否の照合=yn, 物の場所=wr, 疑問の語=wh)
+    who = any(t[1] in R.WHO for t in parse(item["question"]))
+    rr = R.decide(lines, item["question"], parse) if who else None
+    out = dict(状況波=old, 肯否の照合=yn, 物の場所=wr, 担い手=rr, 疑問の語=wh)
     if old["状態"] != S.HOLD:
         return dict(out, 回答=old["答え"], 回答の出所=FROM_WAVE, 根拠=[dict(行=n) for n in old["根拠の行"]], 保留の理由=None)
     if not wh and yn["状態"] in ("肯定", "否定"):
@@ -49,8 +55,14 @@ def answer(item, parse, dims=S.RC.DIMS):
         src = [dict(行=int(h["ID"]), 述語の位置=h["述語の位置"], 場所の位置=[p["位置"] for p in h["場所"]],
                     共有=any(n["共有"] for n in h["物"])) for h in wr["出典"]]
         return dict(out, 回答="・".join(wr["場所"]), 回答の出所=FROM_WHERE, 根拠=src, 保留の理由=None)
+    if who and rr["状態"] == R.HAVE:
+        src = [dict(規則の行=int(h["規則の行"]["ID"]), 規則の位置=h["規則の行"]["位置"], 場所=h["場所"]) for h in rr["出典"]]
+        src += [dict(出来事の行=int(e["ID"]), 述語の位置=e["述語の位置"]) for e in rr["出来事の行"]]
+        return dict(out, 回答="・".join(rr["担い手"]), 回答の出所=FROM_ROLE, 根拠=src, 保留の理由=None)
     if where:
         why = "場所の行なし"
+    elif who and rr["理由"] not in (None, "問いに出来事が無い"):
+        why = "担い手: " + rr["理由"]
     elif wh:
         why = "疑問の語の問い（肯否の照合の対象外）"
     elif yn["割れ"]:
@@ -68,4 +80,4 @@ def run(items, parse, dims=S.RC.DIMS):
     for r in res.values():
         k = r["回答の出所"] or S.HOLD
         count[k] = count.get(k, 0) + 1
-    return dict(版=VERSION, 部品=dict(状況波=S.VERSION, 肯否の照合=Y.VERSION, 物の場所=W.VERSION), 出力=res, 回答の出所の集計=count)
+    return dict(版=VERSION, 部品=dict(状況波=S.VERSION, 肯否の照合=Y.VERSION, 物の場所=W.VERSION, 担い手=R.VERSION), 出力=res, 回答の出所の集計=count)

@@ -1,4 +1,4 @@
-"""問いの入口 v0.2 の確かめ（手で書いた語の並び、架空）。"""
+"""問いの入口 v0.3 の確かめ（手で書いた語の並び、架空）。"""
 import os
 import sys
 
@@ -75,3 +75,12 @@ def test_where_question_gets_sourced_place_only_when_item_is_in_the_row():
     assert a["根拠"] == [dict(行=1, 述語の位置=10, 場所の位置=[8], 共有=False)]
     b = F.answer(dict(id="x", lines=[M], question=QD), parse)
     assert b["回答"] == "保留" and b["保留の理由"] == "場所の行なし"
+
+
+def test_who_question_gets_holder_from_rule_and_event():
+    import test_i49zzzzz_shiori_role as TR
+    a = F.answer(dict(id="x", lines=["規則", "東に置いた"], question="問東"), TR.parse)
+    assert a["状況波"]["状態"] == "保留" and a["回答"] == "甲班" and a["回答の出所"] == "担い手の読み出し"
+    assert a["根拠"] == [dict(規則の行=1, 規則の位置=11, 場所="東の台"), dict(出来事の行=2, 述語の位置=10)]
+    b = F.answer(dict(id="x", lines=["規則", "北に置いた"], question="問北"), TR.parse)
+    assert b["回答"] == "保留" and b["保留の理由"] == "担い手: 場所に合う規則なし"
