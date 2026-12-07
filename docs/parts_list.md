@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 722 個。
+全部で 724 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -74,7 +74,7 @@
 | `i49zzzzz_attach.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #168）: 後報はどの用件を確かめたか（後報 → 記録の対応だけを測る。下流は固定）。 |
 | `i49zzzzz_attr_surface.py` | 返事の対象を語板の属性で選ぶ比べ v0.1（掲示板 #535・#536、持ち主の案「属性全体を浮かび上がらせる」。試験側の部品）。 |
 | `i49zzzzz_demo_log.py` | I49zzzzz 段 5 の下調べ: 短い実演日誌で教えた「物・動作 → 作業」を、返事から読み出せるか（研究担当の案 = 掲示板 #102。未確定の試し）。 |
-| `i49zzzzz_edge_probe.py` | 辺の窓口 v0.1（試験側の仮の窓口、補助付き診断。掲示板 #596・#598・#599）。通常の入口の成績には数えない。 |
+| `i49zzzzz_edge_probe.py` | 辺の窓口 v0.2（試験側の仮の窓口、補助付き診断。掲示板 #596・#598・#599・#603）。通常の入口の成績には数えない。 |
 | `i49zzzzz_outside_link.py` | I49zzzzz 段 4 の下調べ: 作業の名前の名詞と、返事の述語が、外の文で係り受けとして一緒に出るかを数える（研究担当の案 (iii) = 掲示板 #99。未確定の試し）。 |
 | `i49zzzzz_p0b.py` | I49zzzzz P0-B（研究担当の指定 = 掲示板 #181・#201、固定点 = #202）: 同じ入力・候補・判定で、表し方だけを替える（145 節、作り物）。 |
 | `i49zzzzz_p0b10.py` | I49zzzzz P0-B の続き（研究担当の指定 = 掲示板 #232）: 束の長さをそろえた 16 行・2 束で、周りの行と提示順が親の選択に効くかを見る短い診断（154 節、合成診断）。 |
@@ -135,6 +135,7 @@
 | `i49zzzzz_shiori_event.py` | 栞・述語の読み出し v0.1（掲示板 #500、観察だけ）。 |
 | `i49zzzzz_shiori_match.py` | 栞・出来事の照合 v0.1（掲示板 #503、試験側の仮の窓口）。 |
 | `i49zzzzz_shiori_observe.py` | 試験環境「栞」の観測器 v0.1（掲示板 #459）: 問いと出典つきの文だけを既存の解析に通し、取り出せる物を並べる。 |
+| `i49zzzzz_shiori_refer.py` | 栞・指示の読み出し v0.1（掲示板 #601・#603、小さな読み出し）。 |
 | `i49zzzzz_shiori_role.py` | 栞・担い手の読み出し v0.1（掲示板 #579、本線 Q2: 規則＋出来事から、その時点の担い手を読む。小さな接続）。 |
 | `i49zzzzz_shiori_roles.py` | 試験環境「栞」の中だけの参考条件: 役割の対応の数を保存し、未使用の文へ読み出す（掲示板 #465〜#467）。栞・役割の数 v0.1。 |
 | `i49zzzzz_shiori_select.py` | 試験環境「栞」の選択の段・入出力の契約 v0.1（掲示板 #457）: 窓の文だけから「選択／保留／未接続」を受け取り、記録して採点する試験器。 |
@@ -396,7 +397,7 @@
 | `i49zzzzz_alias_note_run.py` | I49zzzzz 段 6（run156）: 本人が一度説明した呼び名を、後の返事の読みに使えるか（研究担当の案 = 掲示板 #114）。読み方は `intervention/i49zzzzz_demo_log.py` の `measure_alias` の上に書いた。 |
 | `i49zzzzz_attr_surface_run.py` | 属性で対象を選ぶ比べ v0.1（掲示板 #535・#536）の実行。採点の表は読まない。 |
 | `i49zzzzz_demo_log_run.py` | I49zzzzz 段 5 の下調べ: 短い実演日誌で教えた「物・動作 → 作業」を、対の会話の返事から読み出す。読み方は `intervention/i49zzzzz_demo_log.py` の頭に書いた。 |
-| `i49zzzzz_edge_probe_run.py` | 辺の窓口 v0.1（補助付き診断）の実行。 |
+| `i49zzzzz_edge_probe_run.py` | 辺の窓口 v0.2（補助付き診断）の実行。 |
 | `i49zzzzz_p0b33_run.py` | I49zzzzz P0-B の続き（掲示板 #351）: run153・run154 の会話で、板の答えと保存済みの日誌の答えを並べる。読み方は `intervention/i49zzzzz_p0b33.py` の頭に書いた。 |
 | `i49zzzzz_p0b34_run.py` | I49zzzzz P0-B の続き（掲示板 #358）: 同じ日誌・候補・会話で、文の波で読んだ答えと保存済みの従来方式の答えを並べる。読み方は `intervention/i49zzzzz_p0b34.py` の頭に書いた。 |
 | `i49zzzzz_p0b35_run.py` | I49zzzzz P0-B の続き（掲示板 #361）: 両方に通る版で波が断定した会話に、既存の聞き返し部品を繋ぐ。作りは `intervention/i49zzzzz_p0b35.py` の頭に書いた。 |
@@ -413,6 +414,7 @@
 | `i49zzzzz_shiori_event_run.py` | 栞・述語の読み出し v0.1（掲示板 #500）の実行。 |
 | `i49zzzzz_shiori_match_run.py` | 栞・出来事の照合 v0.1（掲示板 #503）の実行。 |
 | `i49zzzzz_shiori_observe_run.py` | 栞・観測器 v0.1（掲示板 #459）の実行。 |
+| `i49zzzzz_shiori_refer_run.py` | 栞・指示の読み出し v0.1 の実行。 |
 | `i49zzzzz_shiori_roles_run.py` | 栞・役割の数 v0.1（掲示板 #467）の実行。 |
 | `i49zzzzz_shiori_run.py` | 試験環境「栞」の会話段の実行口。作りは `intervention/i49zzzzz_shiori.py` の頭に書いた。 |
 | `i49zzzzz_shiori_tentative_run.py` | 栞・仮番号の対照 v0.1（掲示板 #486）の実行。 |
