@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 710 個。
+全部で 712 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -72,6 +72,7 @@
 | `i49zzzz_target_verb.py` | I49zzzz: 対象に掛かる述語と、その後ろの言い方から、状態を学ぶ（研究担当と持ち主の案 (b) = 掲示板 #81。未確定の試し）。 |
 | `i49zzzzz_askback.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #172）: 未確認の時に一度だけ人に聞き返す介入（回答を得られる時の効果を測る参照試験。作り物）。 |
 | `i49zzzzz_attach.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #168）: 後報はどの用件を確かめたか（後報 → 記録の対応だけを測る。下流は固定）。 |
+| `i49zzzzz_attr_surface.py` | 返事の対象を語板の属性で選ぶ比べ v0.1（掲示板 #535・#536、持ち主の案「属性全体を浮かび上がらせる」。試験側の部品）。 |
 | `i49zzzzz_demo_log.py` | I49zzzzz 段 5 の下調べ: 短い実演日誌で教えた「物・動作 → 作業」を、返事から読み出せるか（研究担当の案 = 掲示板 #102。未確定の試し）。 |
 | `i49zzzzz_outside_link.py` | I49zzzzz 段 4 の下調べ: 作業の名前の名詞と、返事の述語が、外の文で係り受けとして一緒に出るかを数える（研究担当の案 (iii) = 掲示板 #99。未確定の試し）。 |
 | `i49zzzzz_p0b.py` | I49zzzzz P0-B（研究担当の指定 = 掲示板 #181・#201、固定点 = #202）: 同じ入力・候補・判定で、表し方だけを替える（145 節、作り物）。 |
@@ -387,6 +388,7 @@
 | `i49zzzy_state_words_run.py` | I49zzzy: 状態の言い換えを、語で読めるか。読み方は `intervention/i49zzzy_state_words.py` の頭に書いた。 |
 | `i49zzzz_target_verb_run.py` | I49zzzz: 対象に掛かる述語と後ろの言い方から、状態を学ぶ。読み方は `intervention/i49zzzz_target_verb.py` の頭に書いた。 |
 | `i49zzzzz_alias_note_run.py` | I49zzzzz 段 6（run156）: 本人が一度説明した呼び名を、後の返事の読みに使えるか（研究担当の案 = 掲示板 #114）。読み方は `intervention/i49zzzzz_demo_log.py` の `measure_alias` の上に書いた。 |
+| `i49zzzzz_attr_surface_run.py` | 属性で対象を選ぶ比べ v0.1（掲示板 #535・#536）の実行。採点の表は読まない。 |
 | `i49zzzzz_demo_log_run.py` | I49zzzzz 段 5 の下調べ: 短い実演日誌で教えた「物・動作 → 作業」を、対の会話の返事から読み出す。読み方は `intervention/i49zzzzz_demo_log.py` の頭に書いた。 |
 | `i49zzzzz_p0b33_run.py` | I49zzzzz P0-B の続き（掲示板 #351）: run153・run154 の会話で、板の答えと保存済みの日誌の答えを並べる。読み方は `intervention/i49zzzzz_p0b33.py` の頭に書いた。 |
 | `i49zzzzz_p0b34_run.py` | I49zzzzz P0-B の続き（掲示板 #358）: 同じ日誌・候補・会話で、文の波で読んだ答えと保存済みの従来方式の答えを並べる。読み方は `intervention/i49zzzzz_p0b34.py` の頭に書いた。 |
