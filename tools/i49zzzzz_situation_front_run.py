@@ -1,4 +1,4 @@
-"""問いの入口 v0.2（掲示板 #568・#569・#574）の実行。
+"""問いの入口 v0.3（掲示板 #568・#569・#574・#579）の実行。
 
   python tools/i49zzzzz_situation_front_run.py --input <入力.jsonl> --out <出力.json>
 入力.jsonl の 1 行 = {"id", "lines", "question"}（状況波あり／なし と同じ形）。人が読んだ答えは入れない。出力は LF。
