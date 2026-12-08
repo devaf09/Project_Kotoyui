@@ -1,6 +1,6 @@
 """問いの入口 v0.3（掲示板 #568・#569・#574・#579）の実行。
 
-  python tools/i49zzzzz_situation_front_run.py --input <入力.jsonl> --out <出力.json>
+  python tools/i49zzzzz_situation_front_run.py --input <入力.jsonl> --out <出力.json> [--version v0.3|v0.4]（既定は v0.3）
 入力.jsonl の 1 行 = {"id", "lines", "question"}（状況波あり／なし と同じ形）。人が読んだ答えは入れない。出力は LF。
 """
 from __future__ import annotations
@@ -22,9 +22,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--input", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--version", default="v0.3", choices=("v0.3", "v0.4"))
     a = ap.parse_args()
     from i49zzzzz_shiori_run import make_parse
-    s = json.dumps(F.run(S.load(a.input), make_parse()), ensure_ascii=False, indent=1)
+    s = json.dumps(F.run(S.load(a.input), make_parse(), version=F.VERSION4 if a.version == "v0.4" else None), ensure_ascii=False, indent=1)
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         f.write(s)
     print(s)
