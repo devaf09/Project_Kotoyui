@@ -1,6 +1,6 @@
 """最小の認知循環の完成試験 v1（掲示板 #625）の観測の道具。部品は変えない。測るだけ。
 
-  python tools/i49zzzzz_cycle_run.py --input <仕様.json> --out <出力.json> [--version v0.3|v0.4]（入口の欄の版。既定は v0.3）
+  python tools/i49zzzzz_cycle_run.py --input <仕様.json> --out <出力.json> [--version v0.3|v0.4|v0.5]（入口の欄の版。既定は v0.3）
 仕様.json = {"初期": [行], "初期の問い": [問い], "分岐": {名: [行]}, "問い": [問い], "後の入力": [行],
             "未見": {名: [行]}, "未見の問い": [問い], "未見の元": [分岐の名]}
 行は本文の文字列（話者と「」を含む、原文のまま）。人が読んだ答え・期待は入れない。
@@ -62,7 +62,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--input", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--version", default="v0.3", choices=("v0.3", "v0.4"))
+    ap.add_argument("--version", default="v0.3", choices=("v0.3", "v0.4", "v0.5"))
     a = ap.parse_args()
     import i49zzzzz_shiori_where as W
     import i49zzzzz_situation_front as F
@@ -70,7 +70,7 @@ def main():
     parse = make_parse()
     with open(a.input, encoding="utf-8") as f:
         spec = json.load(f)
-    ver = F.VERSION4 if a.version == "v0.4" else F.VERSION
+    ver = {"v0.4": F.VERSION4, "v0.5": F.VERSION5}.get(a.version, F.VERSION)
     fn = F.ANSWERS[ver]
     res = observe(spec, lambda rows, st: W.keep(rows, parse, state=st), lambda st, q: W.read(st, q, parse),
                   lambda lines, q: fn(dict(id="x", lines=lines, question=q), parse))

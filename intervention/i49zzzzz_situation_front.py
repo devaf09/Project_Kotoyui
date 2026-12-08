@@ -15,6 +15,11 @@
 行の ID は、入力の行番号（1 始まり）の文字列。題材ごとの分岐は無い。
 v0.4（掲示板 #631 の 1、answer4）: 決まり 1 を外す。旧欄の選んだ結果は「返事の宛先」の欄（状態・行・問いの件・発話・根拠の行）に出すだけにし、
   回答は決まり 2・2b・2c・3 だけで決める。v0.3（answer）は残し、既定のまま。旧い成績は v0.3 で再現する。
+v0.5（持ち主の依頼 12/09「可能な限り導入を始めて」、answer5）: v0.4 の決まり 2b だけを差し替える。場所の問いで物の場所の読み出しが 場所あり の時、
+  本文の行を順に「出どころで数える思考の波」（i49zzzzz_source_wave、更新あり・否定を除く、待ち 0 刻み）に受けさせて読む。
+  波の読みが 選好あり か 場所あり（候補 1 つ）なら、回答はその場所。回答の出所 = 「思考の波の読み」、根拠 = 票に成った行と出どころ。
+  割れ なら 保留（理由「報告が割れた」）。どちらでも候補・支持・出典・不明の出典を「思考の波」の欄に付ける。消さない。
+  入口は状態を持ち越さない（問いの度に本文から作り直す）。時間で薄れる働きは入口では出ない。ほかの決まり（2・2c・3・返事の宛先）は v0.4 のまま。
 手で置いた値: 疑問の語の一覧 WH、場所の疑問の語 WHERE。人の疑問の語は担い手の読み出しの WHO。
 """
 from __future__ import annotations
@@ -23,6 +28,7 @@ import i49zzzzz_shiori_role as R
 import i49zzzzz_shiori_where as W
 import i49zzzzz_shiori_yesno as Y
 import i49zzzzz_situation200 as S
+import i49zzzzz_source_wave as SW
 
 VERSION = "問いの入口 v0.3"
 WH = ("誰", "どこ", "何", "いつ", "なぜ", "どう", "どれ", "どちら", "どの", "どんな", "いくつ", "いくら", "どなた", "どうして")
@@ -31,6 +37,8 @@ FROM_YESNO = "肯否の照合"
 FROM_WHERE = "物の場所の読み出し"
 FROM_ROLE = "担い手の読み出し"
 WHERE = ("どこ",)
+FROM_THINK = "思考の波の読み"
+SPLIT_WHY = "報告が割れた"
 
 
 def has_wh(question, parse):
@@ -95,8 +103,36 @@ def answer4(item, parse, dims=S.RC.DIMS):
     return _content(dict(状況波=old, 肯否の照合=yn, 物の場所=wr, 担い手=rr, 疑問の語=wh, 返事の宛先=dest), yn, wh, where, wr, who, rr)
 
 
+def wave_read(item, parse, dims=S.RC.DIMS):
+    """本文の行を順に、出どころで数える思考の波に受けさせて、問いを読む（待ち 0 刻み）。"""
+    st = SW.new("出どころ", dims, update=True, skip_neg=True)
+    for i, s in enumerate(item["lines"]):
+        st = SW.receive(st, dict(ID=str(i + 1), 文=s), parse)
+    return SW.read(st, item["question"], parse), {k: v for k, v in st["説明"].items()}
+
+
+def answer5(item, parse, dims=S.RC.DIMS):
+    """v0.5。v0.4 の場所の問いの答え方だけを、出どころで数える思考の波の読みに差し替える。"""
+    old, yn, wh, where, wr, who, rr = _parts(item, parse, dims)
+    done = old["状態"] != S.HOLD
+    dest = dict(状態=old["状態"], 行=old["宛先"], 問いの件=old["問いの件"], 発話=old["答え"] if done else None, 根拠の行=old["根拠の行"])
+    out = dict(状況波=old, 肯否の照合=yn, 物の場所=wr, 担い手=rr, 疑問の語=wh, 返事の宛先=dest, 思考の波=None)
+    if not (where and wr["状態"] == "場所あり"):
+        return _content(out, yn, wh, where, wr, who, rr)
+    tw, ex = wave_read(item, parse, dims)
+    out["思考の波"] = dict(版=SW.VERSION, 波の版=SW.T.VERSION, 状態=tw["状態"], 候補=tw["候補"], 支持の差=tw["支持の差"], 支持の比=tw["支持の比"],
+                       説明の読み=ex)
+    if tw["状態"] not in (SW.T.HAVE, SW.T.ONE):
+        return dict(out, 回答=S.HOLD, 回答の出所=None, 根拠=[], 保留の理由=SPLIT_WHY)
+    best = [c for c in tw["候補"] if c["場所"] in tw["答え"]]
+    src = [dict(行=int(e["ID"]), 出どころ=e["出どころ"], 説明の行=e["説明の行"]) for c in best for p in c["出典"] for e in p["行"]
+           if not e.get("取り下げ")]
+    return dict(out, 回答="・".join(tw["答え"]), 回答の出所=FROM_THINK, 根拠=src or [dict(行=int(n)) for c in best for n in c["場所の行"]],
+                保留の理由=None)
+
+
 def run(items, parse, dims=S.RC.DIMS, version=None):
-    """version = None か VERSION → v0.3（今までと同じ出力）。VERSION4 → v0.4。"""
+    """version = None か VERSION → v0.3（今までと同じ出力）。VERSION4 → v0.4。VERSION5 → v0.5。"""
     ver = version or VERSION
     fn = ANSWERS[ver]
     res = {it["id"]: fn(it, parse, dims) for it in items}
@@ -107,5 +143,6 @@ def run(items, parse, dims=S.RC.DIMS, version=None):
     return dict(版=ver, 部品=dict(状況波=S.VERSION, 肯否の照合=Y.VERSION, 物の場所=W.VERSION, 担い手=R.VERSION), 出力=res, 回答の出所の集計=count)
 
 
-ANSWERS = {VERSION: answer, "問いの入口 v0.4": answer4}
+ANSWERS = {VERSION: answer, "問いの入口 v0.4": answer4, "問いの入口 v0.5": answer5}
 VERSION4 = "問いの入口 v0.4"
+VERSION5 = "問いの入口 v0.5"
