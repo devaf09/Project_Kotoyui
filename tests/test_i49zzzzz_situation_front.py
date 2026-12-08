@@ -84,3 +84,25 @@ def test_who_question_gets_holder_from_rule_and_event():
     assert a["根拠"] == [dict(規則の行=1, 規則の位置=11, 場所="東の台"), dict(出来事の行=2, 述語の位置=10)]
     b = F.answer(dict(id="x", lines=["規則", "北に置いた"], question="問北"), TR.parse)
     assert b["回答"] == "保留" and b["保留の理由"] == "担い手: 場所に合う規則なし"
+
+
+def test_v04_shows_wave_result_as_destination_and_never_as_answer():
+    it = dict(id="x", lines=[P, R], question=Q)
+    old, new = F.answer(it, parse), F.answer4(it, parse)
+    assert old["回答の出所"] == "状況波" and "返事の宛先" not in old
+    d = new["返事の宛先"]
+    assert d == dict(状態="確定", 行=old["状況波"]["宛先"], 問いの件=old["状況波"]["問いの件"], 発話=old["状況波"]["答え"], 根拠の行=old["状況波"]["根拠の行"])
+    assert new["回答の出所"] != "状況波" and new["回答"] != old["状況波"]["答え"] and new["状況波"] == old["状況波"]
+    assert new["回答"] == "保留" and new["保留の理由"] == "結べる行なし"       # 宛先が決まっても、中身を読めなければ保留
+
+
+def test_v04_keeps_sourced_answers_and_v03_stays_default():
+    for lines, q in (([B], Q), ([B, A], Q), ([A], QW)):
+        it = dict(id="x", lines=lines, question=q)
+        old, new = F.answer(it, parse), F.answer4(it, parse)
+        assert new["返事の宛先"]["状態"] == "保留" and new["返事の宛先"]["発話"] is None
+        assert {k: v for k, v in new.items() if k != "返事の宛先"} == old       # 旧欄が保留の問いは、宛先の欄が増えるだけ
+    items = [dict(id="x", lines=[P, R], question=Q)]
+    assert F.run(items, parse) == F.run(items, parse, version=F.VERSION) and F.run(items, parse)["版"] == "問いの入口 v0.3"
+    r4 = F.run(items, parse, version=F.VERSION4)
+    assert r4["版"] == "問いの入口 v0.4" and r4["回答の出所の集計"] == {"保留": 1} and F.run(items, parse)["回答の出所の集計"] == {"状況波": 1}

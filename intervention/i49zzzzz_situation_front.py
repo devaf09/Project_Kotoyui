@@ -13,6 +13,8 @@
   3. それ以外は 保留 のまま。理由を記す（疑問の語の問い／結べる行なし／肯否が割れた／別の行為者だけ）。
      別の行為者の行だけが有る時も 保留 で、「していない」とは言わない。
 行の ID は、入力の行番号（1 始まり）の文字列。題材ごとの分岐は無い。
+v0.4（掲示板 #631 の 1、answer4）: 決まり 1 を外す。旧欄の選んだ結果は「返事の宛先」の欄（状態・行・問いの件・発話・根拠の行）に出すだけにし、
+  回答は決まり 2・2b・2c・3 だけで決める。v0.3（answer）は残し、既定のまま。旧い成績は v0.3 で再現する。
 手で置いた値: 疑問の語の一覧 WH、場所の疑問の語 WHERE。人の疑問の語は担い手の読み出しの WHO。
 """
 from __future__ import annotations
@@ -35,8 +37,7 @@ def has_wh(question, parse):
     return any(t[1] in WH for t in parse(question))
 
 
-def answer(item, parse, dims=S.RC.DIMS):
-    """item = {id, lines, question}。→ 旧欄（状況波）＋ 肯否の照合 ＋ 利用者向けの回答。"""
+def _parts(item, parse, dims):
     old = S.decide(item, S.MODES[1], dims)
     lines = [dict(ID=str(i + 1), 文=s) for i, s in enumerate(item["lines"])]
     yn = Y.decide(lines, item["question"], parse)
@@ -45,9 +46,11 @@ def answer(item, parse, dims=S.RC.DIMS):
     wr = W.decide(lines, item["question"], parse) if where else None
     who = any(t[1] in R.WHO for t in parse(item["question"]))
     rr = R.decide(lines, item["question"], parse) if who else None
-    out = dict(状況波=old, 肯否の照合=yn, 物の場所=wr, 担い手=rr, 疑問の語=wh)
-    if old["状態"] != S.HOLD:
-        return dict(out, 回答=old["答え"], 回答の出所=FROM_WAVE, 根拠=[dict(行=n) for n in old["根拠の行"]], 保留の理由=None)
+    return old, yn, wh, where, wr, who, rr
+
+
+def _content(out, yn, wh, where, wr, who, rr):
+    """本文の中身を読めた読み出し（決まり 2・2b・2c）だけで回答を決める。読めなければ保留と理由（決まり 3）。"""
     if not wh and yn["状態"] in ("肯定", "否定"):
         src = [dict(行=int(h["ID"]), 述語の位置=h["述語の位置"], 否定=h["否定"]) for h in yn["出典"]]
         return dict(out, 回答=yn["状態"], 回答の出所=FROM_YESNO, 根拠=src, 保留の理由=None)
@@ -74,10 +77,35 @@ def answer(item, parse, dims=S.RC.DIMS):
     return dict(out, 回答=S.HOLD, 回答の出所=None, 根拠=[], 保留の理由=why)
 
 
-def run(items, parse, dims=S.RC.DIMS):
-    res = {it["id"]: answer(it, parse, dims) for it in items}
+def answer(item, parse, dims=S.RC.DIMS):
+    """v0.3。item = {id, lines, question}。→ 旧欄（状況波）＋ 肯否の照合 ＋ 利用者向けの回答。"""
+    old, yn, wh, where, wr, who, rr = _parts(item, parse, dims)
+    out = dict(状況波=old, 肯否の照合=yn, 物の場所=wr, 担い手=rr, 疑問の語=wh)
+    if old["状態"] != S.HOLD:
+        return dict(out, 回答=old["答え"], 回答の出所=FROM_WAVE, 根拠=[dict(行=n) for n in old["根拠の行"]], 保留の理由=None)
+    return _content(out, yn, wh, where, wr, who, rr)
+
+
+def answer4(item, parse, dims=S.RC.DIMS):
+    """v0.4（掲示板 #631 の 1）。旧欄（状況波）の選んだ結果は「返事の宛先」の欄に出すだけで、回答には使わない。
+    回答と根拠は、本文の中身を読めた読み出し（決まり 2・2b・2c）だけから決める。読めない問いは保留。宛先が決まっていても同じ。"""
+    old, yn, wh, where, wr, who, rr = _parts(item, parse, dims)
+    done = old["状態"] != S.HOLD
+    dest = dict(状態=old["状態"], 行=old["宛先"], 問いの件=old["問いの件"], 発話=old["答え"] if done else None, 根拠の行=old["根拠の行"])
+    return _content(dict(状況波=old, 肯否の照合=yn, 物の場所=wr, 担い手=rr, 疑問の語=wh, 返事の宛先=dest), yn, wh, where, wr, who, rr)
+
+
+def run(items, parse, dims=S.RC.DIMS, version=None):
+    """version = None か VERSION → v0.3（今までと同じ出力）。VERSION4 → v0.4。"""
+    ver = version or VERSION
+    fn = ANSWERS[ver]
+    res = {it["id"]: fn(it, parse, dims) for it in items}
     count = {}
     for r in res.values():
         k = r["回答の出所"] or S.HOLD
         count[k] = count.get(k, 0) + 1
-    return dict(版=VERSION, 部品=dict(状況波=S.VERSION, 肯否の照合=Y.VERSION, 物の場所=W.VERSION, 担い手=R.VERSION), 出力=res, 回答の出所の集計=count)
+    return dict(版=ver, 部品=dict(状況波=S.VERSION, 肯否の照合=Y.VERSION, 物の場所=W.VERSION, 担い手=R.VERSION), 出力=res, 回答の出所の集計=count)
+
+
+ANSWERS = {VERSION: answer, "問いの入口 v0.4": answer4}
+VERSION4 = "問いの入口 v0.4"
