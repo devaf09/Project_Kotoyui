@@ -12,6 +12,8 @@
   6. 出典（行・述語の位置・場所の名詞の位置）を必ず返す。
 未対応（未検証）: 自動詞と他動詞の区別（共有の決まり 3 は、後ろの述語が人だけの移動でも物を共有してしまう）、
   場所の助詞が人に付く場合（相手の名が場所として出る）、予定・引用・仮定、同じ名の別の物。
+段の分け方（#623 の候補 1 の下準備。出力は変えない）: keep = 本文を受けた時に、場所の助詞の名詞を持つ述語の行を保存する（問いを見ない）。
+  read = 問いが来た時に、保存した行と問いだけを読む（本文を見ない）。decide = keep → read。
 手で置いた値: 場所の助詞 PLACE、目的語の助詞 OBJ、連用の係り方 LINK、場所の表示に足す修飾の助詞 OF。疑問の語は問いの入口の一覧と同じ。
 """
 from __future__ import annotations
@@ -61,29 +63,45 @@ def rows_of(text, parse):
     return out
 
 
-def decide(lines, question, parse):
-    """lines = [{ID, 文}]（原文の順）。→ 状態（場所あり／未確定）と、最後の場所・履歴・出典。"""
-    items = items_of(question, parse)
-    hist, skipped, no_item = [], [], []
+def keep(lines, parse, state=None):
+    """受けた時の段。lines = [{ID, 文}]（原文の順）→ 保存した行（場所の助詞の名詞を持つ述語の行だけ）。問いは見ない。
+    state を与えると、その後ろに足す（元の state は変えない）。各行 = ID・述語の位置・原形・場所・ほかの名詞・否定・疑問。"""
+    kept = list(state["行"]) if state else []
     for ln in lines:
         for r in rows_of(ln["文"], parse):
             places = [n for n in r["名詞"] if any(p in PLACE for p in n["助詞"])]
             if not places:
                 continue
-            mine = [n for n in r["名詞"] if n["句"] in items and n not in places]
-            rec = dict(ID=ln["ID"], 述語の位置=r["位置"], 原形=r["原形"],
-                       場所=[dict(位置=p["位置"], 句=p["句"], 表示=p["表示"]) for p in places],
-                       物=[dict(位置=n["位置"], 句=n["句"], 共有=n["共有"]) for n in mine])
-            if not mine:
-                no_item.append(rec)
-            elif r["否定"] or r["疑問"]:
-                skipped.append(dict(rec, 否定=r["否定"], 疑問=r["疑問"]))
-            else:
-                hist.append(rec)
+            kept.append(dict(ID=ln["ID"], 述語の位置=r["位置"], 原形=r["原形"],
+                             場所=[dict(位置=p["位置"], 句=p["句"], 表示=p["表示"]) for p in places],
+                             ほかの名詞=[dict(位置=n["位置"], 句=n["句"], 共有=n["共有"]) for n in r["名詞"] if n not in places],
+                             否定=r["否定"], 疑問=r["疑問"]))
+    return dict(版=VERSION, 行=kept)
+
+
+def read(state, question, parse):
+    """問いの段。保存した行（keep の出力）と問いだけを読む。本文は読まない。→ decide と同じ形。"""
+    items = items_of(question, parse)
+    hist, skipped, no_item = [], [], []
+    for k in state["行"]:
+        mine = [n for n in k["ほかの名詞"] if n["句"] in items]
+        rec = dict(ID=k["ID"], 述語の位置=k["述語の位置"], 原形=k["原形"], 場所=k["場所"], 物=mine)
+        if not mine:
+            no_item.append(rec)
+        elif k["否定"] or k["疑問"]:
+            skipped.append(dict(rec, 否定=k["否定"], 疑問=k["疑問"]))
+        else:
+            hist.append(rec)
     last = hist[-1] if hist else None
     return dict(問い=question, 問いの物=items, 状態="場所あり" if last else "未確定",
                 場所=[p["表示"] for p in last["場所"]] if last else [], 出典=[last] if last else [],
                 履歴=hist, 数えない行=skipped, 物が付かない行=no_item, 文の種類="未検証")
+
+
+def decide(lines, question, parse):
+    """lines = [{ID, 文}]（原文の順）。→ 状態（場所あり／未確定）と、最後の場所・履歴・出典。
+    中身は keep（受けた時）→ read（問いの時）の 2 段。出力は分ける前と同じ。"""
+    return read(keep(lines, parse), question, parse)
 
 
 def run(items, parse):
