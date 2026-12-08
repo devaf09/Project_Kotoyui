@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 725 個。
+全部で 727 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -145,6 +145,7 @@
 | `i49zzzzz_situation200.py` | 200 問の状況波あり／なし（掲示板 #522・#523、試験側の比べ。架空資料）。 |
 | `i49zzzzz_situation_front.py` | 問いの入口 v0.3（掲示板 #568・#569・#574・#579）。通常の入口（状況波あり）の出力に、肯否の照合の状態と出典を届ける窓口。 |
 | `i49zzzzz_task_reference.py` | I49zzzzz: 状態の読み方を run147 のまま固定し、対象の受け渡しだけを変えて読む（研究担当の案と表 = 掲示板 #83。未確定の試し）。 |
+| `i49zzzzz_think_wave.py` | 思考の波の経路 v0.1（責任者の依頼 12/08 22:46、試験部品。通常の入口には繋がない）。 |
 | `i49zzzzz_unseen176.py` | I49zzzzz 段 9 の続き（研究担当の指定 = 掲示板 #176、固定点 = #177）: 別の書き手の新しい 2 組の二日分で、136 節の一本の履歴を一度だけ数える（未見の確認、作り物）。 |
 | `i49zzzzz_writer_reference.py` | I49zzzzz 段 2: 別の書き手の会話で、相づち・割り込みを挟んでも対象を受け渡せるか（run149。研究担当の案と場面の指定 = 掲示板 #85。未確定の試し）。 |
 
@@ -423,6 +424,7 @@
 | `i49zzzzz_situation200_run.py` | 状況波あり／なし v0.1（掲示板 #523）の実行。gold は読まない。 |
 | `i49zzzzz_situation_front_run.py` | 問いの入口 v0.3（掲示板 #568・#569・#574・#579）の実行。 |
 | `i49zzzzz_task_reference_run.py` | I49zzzzz: run147 の状態の読み方を固定し、対象の受け渡しだけを変えて読む。読み方は `intervention/i49zzzzz_task_reference.py` の頭に書いた。 |
+| `i49zzzzz_think_wave_run.py` | 思考の波の経路 v0.1 の観測の道具（完成試験 v1 の仕様のファイルをそのまま使う。試験部品の診断で、通常の入口の結果ではない）。 |
 | `i49zzzzz_writer_reference_run.py` | I49zzzzz 段 2（run149）: 別の書き手の会話で、対象の受け渡しを見る。読み方は `intervention/i49zzzzz_writer_reference.py` の頭に書いた。 |
 
 ### そのほか
