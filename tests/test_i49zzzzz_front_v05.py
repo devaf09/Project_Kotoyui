@@ -47,6 +47,7 @@ def test_same_source_saying_a_new_place_is_an_update_not_a_split():
         assert a5["回答"] == "裏の台" == a4["回答"] and a5["回答の出所"] == F.FROM_THINK and [r["行"] for r in a5["根拠"]] == [2]
         front, back = a5["思考の波"]["候補"]
         assert abs(front["支持"]) < 0.05 and abs(back["支持"] - 1) < 0.05 and front["出典"][0]["行"][0]["取り下げ"] == "2"   # 前の報告は消さず、印だけ
+        assert a5["思考の波"]["支持の比"] is None or a5["思考の波"]["支持の比"] > 0                          # 分母が 0 以下の比は未定義
 
 
 def test_single_candidate_and_non_place_questions_stay_as_in_v04():
