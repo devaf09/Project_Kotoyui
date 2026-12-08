@@ -3,322 +3,324 @@
 `python tools/make_sections_index.py` で作り直す（手で書き換えない）。元は [i49_inner_vessel.md](i49_inner_vessel.md) の見出しで、題はその写し。
 読み方の案内と、今の状態（使っている・閉じた・未接続）は [experiments_index.md](experiments_index.md) の 6 節。部品と道具の一覧は [parts_list.md](parts_list.md)。
 掲示板の欄は、その節に出てくる投稿の番号（出た順、8 個まで）。ファイルの欄は、その節に出てくる部品と道具（出た順、4 個まで）。
+入口か部品・初見か開発 の欄は、見出しに書いてある語を機械で拾った物（通常入口 = 「通常入口」「通常の入口」、部品 = 「試験部品」「参照試験」「診断」など、初見 = 「未見」「初見」、開発 = 「開発」「作り物」「追試」「架空資料」）。見出しに無ければ「—」で、「—」は未分類の意味。
+渡した情報 の欄は、本文に出る決まった語（札を渡・作成者の札・試験側が・明示して渡・参照の列・参照（）を拾った物。語が出るだけで、渡した事の判定ではない（「渡さない」と書いた節も拾う）。読む時の手掛かりに使う。
 全部で 247 節。
 
 
 ## 1〜10 節: 内面の器と思考のループ（速さの違う波 20 本、時間が進む器）
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 1 | 考え方 | — | — | 5 |
-| 2 | 最小版（`intervention/i49a_inner_vessel.py`） | — | `intervention/i49a_inner_vessel.py` | 12 |
-| 3 | 物差し（案） | — | — | 29 |
-| 4 | 関門の結果（`tests/test_i49a_inner_vessel.py`、8 本） | — | — | 40 |
-| 5 | 試運転（自作の入力: 話題 A 60 刻み、黙る 60、話題 B 60、黙る 200、また A 30） | — | — | 49 |
-| 6 | 物差し 6 の小さな試し（I49b、`tools/i49b_read_long.py`） | — | `tools/i49b_read_long.py`<br>`tools/past/i49b_wave_plot.py` | 56 |
-| 7 | 自発的に話す思考ループの最小版（I49c、`intervention/i49c_think_loop.py`、持ち主の案・未確定） | — | `intervention/i49c_think_loop.py`<br>`tools/i49c_read_words.py` | 117 |
-| 8 | 思考のループと感情・状態のループを分けた最小版（I49d、`intervention/past/i49d_two_loops.py`、持ち主の案・未確定） | — | `intervention/past/i49d_two_loops.py`<br>`tools/i49d_assoc.py`<br>`tools/past/i49d_odd.py`<br>`tools/past/i49d_trial.py`<br>ほか | 162 |
-| 9 | 3 人で読む案の一歩目（I49e、`tools/i49e_read_together.py`、持ち主の案・未確定） | — | `tools/i49e_read_together.py`<br>`intervention/past/i49e_listen.py`<br>`tools/past/i49e_listen_count.py`<br>`intervention/past/i49e_three.py`<br>ほか | 224 |
-| 10 | 足りない物の一覧と、矢印つきの思考のループの図（2026-11-23 夜、持ち主の頼み） | — | `tools/past/fig_i49_loop.py` | 838 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 1 | 考え方 | — | — | — | — | — | 5 |
+| 2 | 最小版（`intervention/i49a_inner_vessel.py`） | — | — | — | — | `intervention/i49a_inner_vessel.py` | 12 |
+| 3 | 物差し（案） | — | — | — | — | — | 29 |
+| 4 | 関門の結果（`tests/test_i49a_inner_vessel.py`、8 本） | — | — | — | — | — | 40 |
+| 5 | 試運転（自作の入力: 話題 A 60 刻み、黙る 60、話題 B 60、黙る 200、また A 30） | — | — | — | — | — | 49 |
+| 6 | 物差し 6 の小さな試し（I49b、`tools/i49b_read_long.py`） | — | — | — | — | `tools/i49b_read_long.py`<br>`tools/past/i49b_wave_plot.py` | 56 |
+| 7 | 自発的に話す思考ループの最小版（I49c、`intervention/i49c_think_loop.py`、持ち主の案・未確定） | — | — | — | — | `intervention/i49c_think_loop.py`<br>`tools/i49c_read_words.py` | 117 |
+| 8 | 思考のループと感情・状態のループを分けた最小版（I49d、`intervention/past/i49d_two_loops.py`、持ち主の案・未確定） | — | — | — | — | `intervention/past/i49d_two_loops.py`<br>`tools/i49d_assoc.py`<br>`tools/past/i49d_odd.py`<br>`tools/past/i49d_trial.py`<br>ほか | 162 |
+| 9 | 3 人で読む案の一歩目（I49e、`tools/i49e_read_together.py`、持ち主の案・未確定） | — | — | — | — | `tools/i49e_read_together.py`<br>`intervention/past/i49e_listen.py`<br>`tools/past/i49e_listen_count.py`<br>`intervention/past/i49e_three.py`<br>ほか | 224 |
+| 10 | 足りない物の一覧と、矢印つきの思考のループの図（2026-11-23 夜、持ち主の頼み） | — | — | — | — | `tools/past/fig_i49_loop.py` | 838 |
 
 ## 11〜48 節: 関係の表・波で解く形・席・束ね方
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 11 | 語を鍵にした数の表を持たず、向きのずれだけで答える（I49j、`intervention/i49j_shift_vec.py`、`tools/i49j_shift_vec_run.py`、持ち主の案・未確定） | — | `intervention/i49j_shift_vec.py`<br>`tools/i49j_shift_vec_run.py` | 887 |
-| 12 | 語の向きを、座り方から足し算で作り直す（I49k、`intervention/i49k_seat_vec.py`、`tools/i49k_seat_vec_run.py`、持ち主の案「語板を再設計する必要があるかも」から・未確定） | — | `intervention/i49k_seat_vec.py`<br>`tools/i49k_seat_vec_run.py`<br>`tools/past/i49k_amount_run.py` | 918 |
-| 13 | 位相で席を回す形、表なしで解く形、行のうねりで作る向き（I49l、`intervention/i49k_seat_vec.py` の bind と Unbind、`intervention/past/i49l_line_vec.py`、`tools/past/i49l_phase_line_run.py`、持ち主の案・未確定） | — | `intervention/i49k_seat_vec.py`<br>`intervention/past/i49l_line_vec.py`<br>`tools/past/i49l_phase_line_run.py` | 958 |
-| 14 | 単語ではなく属性でそろえる（I49m、`intervention/i49m_attr_base.py`、`tools/i49m_attr_run.py`、持ち主の案・未確定） | — | `intervention/i49m_attr_base.py`<br>`tools/i49m_attr_run.py`<br>`tools/i49m_why_drop.py` | 1044 |
-| 15 | 1 行に出た語だけで波を作る（I49n、`SeatVec(bind="なし").hear_line`、`tools/i49n_line_words_run.py`、持ち主の案・未確定） | — | `tools/i49n_line_words_run.py` | 1155 |
-| 16 | 小さい自作の世界での総当たり（I49q、`tools/past/i49q_small_world.py`、`tools/past/i49q_small_world_mix.py`、持ち主の案・未確定） | — | `tools/past/i49q_small_world.py`<br>`tools/past/i49q_small_world_mix.py`<br>`tools/past/i49q_small_world_attr.py`<br>`tools/past/i49q_small_world_gate.py` | 1194 |
-| 17 | 乗りすぎの分と、材料の分を分ける（I49o、`tools/past/i49o_line_load_run.py`） | — | `tools/past/i49o_line_load_run.py` | 1261 |
-| 18 | 語の波そのものを、聞くたびに動かす形（I49p、`intervention/past/i49p_live_vec.py`、`tools/past/i49p_live_run.py`、持ち主の案・未確定） | — | `intervention/past/i49p_live_vec.py`<br>`tools/past/i49p_live_run.py`<br>`tools/past/fig_i49_real_compare.py` | 1284 |
-| 19 | 理由の図と、本物に近づけた小さい世界（I49q の続き） | — | `tools/past/fig_i49q_why_mixing.py`<br>`tools/past/i49q_small_world_stream.py`<br>`tools/past/i49q_small_world_grow.py` | 1315 |
-| 20 | 席の印（I49r、`SeatVec(mark=True)`、`tools/past/i49r_seat_mark_run.py`） | — | `tools/past/i49r_seat_mark_run.py` | 1355 |
-| 21 | 表との差は、どの問いで出ているか（I49s、`tools/past/i49s_where_gap.py`） | — | `tools/past/i49s_where_gap.py` | 1383 |
-| 22 | 共振の揺らぎの余地（I49t、`tools/past/i49t_room_run.py`） | — | `tools/past/i49t_room_run.py` | 1412 |
-| 23 | 並んだ上位から、話の流れで選び直す（I49u、`intervention/i49u_flow_pick.py`、`tools/i49u_flow_run.py`） | — | `intervention/i49u_flow_pick.py`<br>`tools/i49u_flow_run.py` | 1433 |
-| 24 | 2 つの席を同時に隠す問いと、掛け算で選ぶ形（I49v、`tools/past/i49v_two_hidden_run.py`、持ち主の案・未確定） | — | `tools/past/i49v_two_hidden_run.py` | 1458 |
-| 25 | 正しい物と、正しいと言える物を両方数える（I49w、`tools/i49w_also_right_run.py`） | — | `tools/i49w_also_right_run.py` | 1487 |
-| 26 | 見せた 2 語の点を、足すか掛けるか（I49x、`tools/past/i49x_and_run.py`） | — | `tools/past/i49x_and_run.py` | 1513 |
-| 27 | 正解が上位なのに 1 位になれない問いで、何が 1 位を取っているか（I49y、`tools/past/i49y_who_wins_run.py`） | — | `tools/past/i49y_who_wins_run.py` | 1540 |
-| 28 | 仮の板（薄れる板、席ごとの板）で選び直す（I49z、`tools/past/i49z_board_run.py`、持ち主の案・未確定） | — | `tools/past/i49z_board_run.py` | 1563 |
-| 29 | 行の折り畳みの決まりを、仮の板に入れる（I49za、`FlowPick(usual=…)`、`tools/i49za_fold_run.py`、持ち主の案・未確定） | — | `tools/i49za_fold_run.py` | 1590 |
-| 30 | いいとこ取りの形（I49zb、`intervention/i49zb_mix.py`、`tools/i49zb_mix_run.py`、持ち主の案・未確定） | — | `intervention/i49zb_mix.py`<br>`tools/i49zb_mix_run.py` | 1616 |
-| 31 | 仮の板に、語そのものの波を持たせる（I49zd、`tools/past/i49zd_word_board_run.py`） | — | `tools/past/i49zd_word_board_run.py` | 1664 |
-| 32 | 仮の板の語を、足さずに並べて一斉に走査する（I49ze、`FlowPick(board="並べる")`、`tools/past/i49ze_row_board_run.py`） | — | `tools/past/i49ze_row_board_run.py` | 1689 |
-| 33 | 板が崩れていた理由を分ける（I49zf、`FlowPick(gate=…)`、`tools/past/i49zf_gate_run.py`） | — | `tools/past/i49zf_gate_run.py` | 1715 |
-| 34 | 波は固定のまま、読む時の振幅だけを誤差で直す（I49zg、`intervention/i49zg_amp_read.py`、`tools/past/i49zg_amp_run.py`） | — | `intervention/i49zg_amp_read.py`<br>`tools/past/i49zg_amp_run.py` | 1747 |
-| 35 | いいとこ取りの形に、振幅を直す形を入れる（I49zh、`tools/past/i49zh_mix_amp_run.py`） | — | `tools/past/i49zh_mix_amp_run.py` | 1777 |
-| 36 | 小さい世界で、語の位相を誤差で動かす（I49zi、`tools/past/i49zi_small_grad.py`。持ち主の案の第 2 段、未確定の試し） | — | `tools/past/i49zi_small_grad.py` | 1800 |
-| 37 | 本番の材料で、語の位相を誤差で動かす（I49zj、`intervention/i49zj_phase_read.py`、`tools/past/i49zj_phase_run.py`。第 2 段、未確定の試し） | — | `intervention/i49zj_phase_read.py`<br>`tools/past/i49zj_phase_run.py` | 1831 |
-| 38 | 位相と振幅を直す解く形を、表と組んだ形と出た語に重ねる（I49zk、`tools/i49zk_mix_phase_run.py`） | — | `tools/i49zk_mix_phase_run.py` | 1862 |
-| 39 | 誤差で直した後も、属性が近い語に負ける形は残っているか（I49zl、`tools/past/i49zl_who_wins_after_run.py`） | — | `tools/past/i49zl_who_wins_after_run.py` | 1896 |
-| 40 | 属性の波に、語ごとの固有の位相を足す（I49zm、`intervention/i49zm_two_channel.py`、`tools/i49zm_two_channel_run.py`。持ち主の案、未確定の試し） | — | `intervention/i49zm_two_channel.py`<br>`tools/i49zm_two_channel_run.py` | 1914 |
-| 41 | 属性＋固有の位相の形で、属性が近い語に負ける問いは減ったか（I49zn、`tools/past/i49zn_who_wins_two_run.py`） | — | `tools/past/i49zn_who_wins_two_run.py` | 1943 |
-| 42 | 全部の問いと答えをテキストに出し、ローカル AI に違和感を見てもらう（I49zo、`tools/past/i49zo_dump_answers.py`。持ち主の案、未確定の試し） | — | `tools/past/i49zo_dump_answers.py` | 1960 |
-| 43 | 切り出しを通さない材料で数え直す（I49zp、`tools/i49zp_text_talks_run.py`。材料は持ち主のテキスト、リポジトリには入れない） | — | `tools/i49zp_text_talks_run.py` | 1983 |
-| 44 | 席を増やす（I49zq・I49zr、`intervention/past/i49zq_frame.py`、`tools/past/i49zr_frame_run.py`。持ち主が選んだ次の段階の 1 つ目） | — | `intervention/past/i49zq_frame.py`<br>`tools/past/i49zr_frame_run.py` | 2051 |
-| 45 | 選び直しを、切り出しを通さない材料で数え直す（I49zt、`tools/past/i49zt_repick_clean_run.py`） | — | `tools/past/i49zt_repick_clean_run.py` | 2097 |
-| 46 | 「属性が近い語に負ける」を、切り出しを通さない材料で数え直す（I49zu、`tools/past/i49zu_who_wins_clean_run.py`） | — | `tools/past/i49zu_who_wins_clean_run.py` | 2121 |
-| 47 | 席を増やすと、「属性の似た語に負ける」問いは減るか（I49zv、`tools/past/i49zv_frame_who_wins_run.py`） | — | `tools/past/i49zv_frame_who_wins_run.py` | 2140 |
-| 48 | 2 語の組を、広げてから掛けて束ねる（I49zw、`intervention/i49zw_dense_pair.py`、`tools/i49zw_dense_pair_run.py`。持ち主がもらった助言から、未確定の試し） | — | `intervention/i49zw_dense_pair.py`<br>`tools/i49zw_dense_pair_run.py` | 2158 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 11 | 語を鍵にした数の表を持たず、向きのずれだけで答える（I49j、`intervention/i49j_shift_vec.py`、`tools/i49j_shift_vec_run.py`、持ち主の案・未確定） | — | — | — | — | `intervention/i49j_shift_vec.py`<br>`tools/i49j_shift_vec_run.py` | 887 |
+| 12 | 語の向きを、座り方から足し算で作り直す（I49k、`intervention/i49k_seat_vec.py`、`tools/i49k_seat_vec_run.py`、持ち主の案「語板を再設計する必要があるかも」から・未確定） | — | — | — | — | `intervention/i49k_seat_vec.py`<br>`tools/i49k_seat_vec_run.py`<br>`tools/past/i49k_amount_run.py` | 918 |
+| 13 | 位相で席を回す形、表なしで解く形、行のうねりで作る向き（I49l、`intervention/i49k_seat_vec.py` の bind と Unbind、`intervention/past/i49l_line_vec.py`、`tools/past/i49l_phase_line_run.py`、持ち主の案・未確定） | — | — | — | — | `intervention/i49k_seat_vec.py`<br>`intervention/past/i49l_line_vec.py`<br>`tools/past/i49l_phase_line_run.py` | 958 |
+| 14 | 単語ではなく属性でそろえる（I49m、`intervention/i49m_attr_base.py`、`tools/i49m_attr_run.py`、持ち主の案・未確定） | — | — | — | — | `intervention/i49m_attr_base.py`<br>`tools/i49m_attr_run.py`<br>`tools/i49m_why_drop.py` | 1044 |
+| 15 | 1 行に出た語だけで波を作る（I49n、`SeatVec(bind="なし").hear_line`、`tools/i49n_line_words_run.py`、持ち主の案・未確定） | — | — | — | — | `tools/i49n_line_words_run.py` | 1155 |
+| 16 | 小さい自作の世界での総当たり（I49q、`tools/past/i49q_small_world.py`、`tools/past/i49q_small_world_mix.py`、持ち主の案・未確定） | — | — | — | — | `tools/past/i49q_small_world.py`<br>`tools/past/i49q_small_world_mix.py`<br>`tools/past/i49q_small_world_attr.py`<br>`tools/past/i49q_small_world_gate.py` | 1194 |
+| 17 | 乗りすぎの分と、材料の分を分ける（I49o、`tools/past/i49o_line_load_run.py`） | — | — | — | — | `tools/past/i49o_line_load_run.py` | 1261 |
+| 18 | 語の波そのものを、聞くたびに動かす形（I49p、`intervention/past/i49p_live_vec.py`、`tools/past/i49p_live_run.py`、持ち主の案・未確定） | — | — | — | — | `intervention/past/i49p_live_vec.py`<br>`tools/past/i49p_live_run.py`<br>`tools/past/fig_i49_real_compare.py` | 1284 |
+| 19 | 理由の図と、本物に近づけた小さい世界（I49q の続き） | — | — | — | — | `tools/past/fig_i49q_why_mixing.py`<br>`tools/past/i49q_small_world_stream.py`<br>`tools/past/i49q_small_world_grow.py` | 1315 |
+| 20 | 席の印（I49r、`SeatVec(mark=True)`、`tools/past/i49r_seat_mark_run.py`） | — | — | — | — | `tools/past/i49r_seat_mark_run.py` | 1355 |
+| 21 | 表との差は、どの問いで出ているか（I49s、`tools/past/i49s_where_gap.py`） | — | — | — | — | `tools/past/i49s_where_gap.py` | 1383 |
+| 22 | 共振の揺らぎの余地（I49t、`tools/past/i49t_room_run.py`） | — | — | — | — | `tools/past/i49t_room_run.py` | 1412 |
+| 23 | 並んだ上位から、話の流れで選び直す（I49u、`intervention/i49u_flow_pick.py`、`tools/i49u_flow_run.py`） | — | — | — | — | `intervention/i49u_flow_pick.py`<br>`tools/i49u_flow_run.py` | 1433 |
+| 24 | 2 つの席を同時に隠す問いと、掛け算で選ぶ形（I49v、`tools/past/i49v_two_hidden_run.py`、持ち主の案・未確定） | — | — | — | — | `tools/past/i49v_two_hidden_run.py` | 1458 |
+| 25 | 正しい物と、正しいと言える物を両方数える（I49w、`tools/i49w_also_right_run.py`） | — | — | — | — | `tools/i49w_also_right_run.py` | 1487 |
+| 26 | 見せた 2 語の点を、足すか掛けるか（I49x、`tools/past/i49x_and_run.py`） | — | — | — | — | `tools/past/i49x_and_run.py` | 1513 |
+| 27 | 正解が上位なのに 1 位になれない問いで、何が 1 位を取っているか（I49y、`tools/past/i49y_who_wins_run.py`） | — | — | — | — | `tools/past/i49y_who_wins_run.py` | 1540 |
+| 28 | 仮の板（薄れる板、席ごとの板）で選び直す（I49z、`tools/past/i49z_board_run.py`、持ち主の案・未確定） | — | — | — | — | `tools/past/i49z_board_run.py` | 1563 |
+| 29 | 行の折り畳みの決まりを、仮の板に入れる（I49za、`FlowPick(usual=…)`、`tools/i49za_fold_run.py`、持ち主の案・未確定） | — | — | — | — | `tools/i49za_fold_run.py` | 1590 |
+| 30 | いいとこ取りの形（I49zb、`intervention/i49zb_mix.py`、`tools/i49zb_mix_run.py`、持ち主の案・未確定） | — | — | — | — | `intervention/i49zb_mix.py`<br>`tools/i49zb_mix_run.py` | 1616 |
+| 31 | 仮の板に、語そのものの波を持たせる（I49zd、`tools/past/i49zd_word_board_run.py`） | — | — | — | — | `tools/past/i49zd_word_board_run.py` | 1664 |
+| 32 | 仮の板の語を、足さずに並べて一斉に走査する（I49ze、`FlowPick(board="並べる")`、`tools/past/i49ze_row_board_run.py`） | — | — | — | — | `tools/past/i49ze_row_board_run.py` | 1689 |
+| 33 | 板が崩れていた理由を分ける（I49zf、`FlowPick(gate=…)`、`tools/past/i49zf_gate_run.py`） | — | — | — | — | `tools/past/i49zf_gate_run.py` | 1715 |
+| 34 | 波は固定のまま、読む時の振幅だけを誤差で直す（I49zg、`intervention/i49zg_amp_read.py`、`tools/past/i49zg_amp_run.py`） | — | — | — | — | `intervention/i49zg_amp_read.py`<br>`tools/past/i49zg_amp_run.py` | 1747 |
+| 35 | いいとこ取りの形に、振幅を直す形を入れる（I49zh、`tools/past/i49zh_mix_amp_run.py`） | — | — | — | — | `tools/past/i49zh_mix_amp_run.py` | 1777 |
+| 36 | 小さい世界で、語の位相を誤差で動かす（I49zi、`tools/past/i49zi_small_grad.py`。持ち主の案の第 2 段、未確定の試し） | — | — | — | — | `tools/past/i49zi_small_grad.py` | 1800 |
+| 37 | 本番の材料で、語の位相を誤差で動かす（I49zj、`intervention/i49zj_phase_read.py`、`tools/past/i49zj_phase_run.py`。第 2 段、未確定の試し） | — | — | — | — | `intervention/i49zj_phase_read.py`<br>`tools/past/i49zj_phase_run.py` | 1831 |
+| 38 | 位相と振幅を直す解く形を、表と組んだ形と出た語に重ねる（I49zk、`tools/i49zk_mix_phase_run.py`） | — | — | — | — | `tools/i49zk_mix_phase_run.py` | 1862 |
+| 39 | 誤差で直した後も、属性が近い語に負ける形は残っているか（I49zl、`tools/past/i49zl_who_wins_after_run.py`） | — | — | — | — | `tools/past/i49zl_who_wins_after_run.py` | 1896 |
+| 40 | 属性の波に、語ごとの固有の位相を足す（I49zm、`intervention/i49zm_two_channel.py`、`tools/i49zm_two_channel_run.py`。持ち主の案、未確定の試し） | — | — | — | — | `intervention/i49zm_two_channel.py`<br>`tools/i49zm_two_channel_run.py` | 1914 |
+| 41 | 属性＋固有の位相の形で、属性が近い語に負ける問いは減ったか（I49zn、`tools/past/i49zn_who_wins_two_run.py`） | — | — | — | — | `tools/past/i49zn_who_wins_two_run.py` | 1943 |
+| 42 | 全部の問いと答えをテキストに出し、ローカル AI に違和感を見てもらう（I49zo、`tools/past/i49zo_dump_answers.py`。持ち主の案、未確定の試し） | — | — | — | — | `tools/past/i49zo_dump_answers.py` | 1960 |
+| 43 | 切り出しを通さない材料で数え直す（I49zp、`tools/i49zp_text_talks_run.py`。材料は持ち主のテキスト、リポジトリには入れない） | — | — | — | — | `tools/i49zp_text_talks_run.py` | 1983 |
+| 44 | 席を増やす（I49zq・I49zr、`intervention/past/i49zq_frame.py`、`tools/past/i49zr_frame_run.py`。持ち主が選んだ次の段階の 1 つ目） | — | — | — | — | `intervention/past/i49zq_frame.py`<br>`tools/past/i49zr_frame_run.py` | 2051 |
+| 45 | 選び直しを、切り出しを通さない材料で数え直す（I49zt、`tools/past/i49zt_repick_clean_run.py`） | — | — | — | — | `tools/past/i49zt_repick_clean_run.py` | 2097 |
+| 46 | 「属性が近い語に負ける」を、切り出しを通さない材料で数え直す（I49zu、`tools/past/i49zu_who_wins_clean_run.py`） | — | — | — | — | `tools/past/i49zu_who_wins_clean_run.py` | 2121 |
+| 47 | 席を増やすと、「属性の似た語に負ける」問いは減るか（I49zv、`tools/past/i49zv_frame_who_wins_run.py`） | — | — | — | — | `tools/past/i49zv_frame_who_wins_run.py` | 2140 |
+| 48 | 2 語の組を、広げてから掛けて束ねる（I49zw、`intervention/i49zw_dense_pair.py`、`tools/i49zw_dense_pair_run.py`。持ち主がもらった助言から、未確定の試し） | — | — | — | — | `intervention/i49zw_dense_pair.py`<br>`tools/i49zw_dense_pair_run.py` | 2158 |
 
 ## 49〜57 節: 介入の板・外付けの覚え・足りない物の一覧
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 49 | 介入の板（I49zx、`intervention/i49zx_teach_board.py`、`tools/i49zx_teach_board_run.py`。介入の設計案の 1 つ目の段階、未確定の試し） | — | `intervention/i49zx_teach_board.py`<br>`tools/i49zx_teach_board_run.py`<br>`tools/i49zx_teach_try.py`<br>`intervention/i49zw_dense_pair.py` | 2241 |
-| 50 | 本体が聞いていない事を教える場面で、介入の板を数える（I49zzb・I49zzc、`tools/i49zx_teach_board_run.py` の `--unheard`・`--ceiling`、2026-11-25） | — | `tools/i49zx_teach_board_run.py` | 2406 |
-| 51 | 介入で教わった事を、本体と同じ形の外付けに持つ（I49zzd、`intervention/i49zzd_taught_body.py`、`tools/i49zx_teach_board_run.py` の `--unheard --ext`、2026-11-25。未確定の試し） | — | `intervention/i49zzd_taught_body.py`<br>`tools/i49zx_teach_board_run.py`<br>`intervention/i49_foundation.py` | 2443 |
-| 52 | 語板の属性の帯ごとに、語の近さへの効き方を数える（I49zzf、`tools/i49zzf_attr_bands.py`、2026-11-25。未確定の試し） | — | `tools/i49zzf_attr_bands.py`<br>`tools/i49zx_teach_board_run.py` | 2537 |
-| 53 | 足りない物の一覧（2026-11-25、持ち主の頼み「例の足りないものとかの一覧をまた作っといて」） | — | — | 2579 |
-| 54 | 数えの揺れの元と、揺らぎを器で育てる初めの試し（I49zzg、`tools/i49zzg_margin.py`、2026-11-25。未確定の試し） | — | `tools/i49zzg_margin.py` | 2636 |
-| 55 | 外付けを使って外れに変わった問いを、具体的に見る（I49zzh、`tools/i49zzh_harm_examples.py`、2026-11-25。未確定の試し） | — | `tools/i49zzh_harm_examples.py` | 2722 |
-| 56 | 外れた時だけ教える場面で、話の終わりの反映は効くか（I49zzd、`tools/i49zx_teach_board_run.py` の `--unheard --ext --direct --reflect --when 外れた時`、2026-11-25。未確定の試し） | — | `tools/i49zx_teach_board_run.py` | 2734 |
-| 57 | 器（内面の波）に届かない語を数える（I49zzi、`tools/i49zzi_vessel_reach.py`、2026-11-25。内面波の実験の前の下調べ、見るだけ） | — | `tools/i49zzi_vessel_reach.py` | 2756 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 49 | 介入の板（I49zx、`intervention/i49zx_teach_board.py`、`tools/i49zx_teach_board_run.py`。介入の設計案の 1 つ目の段階、未確定の試し） | — | — | — | — | `intervention/i49zx_teach_board.py`<br>`tools/i49zx_teach_board_run.py`<br>`tools/i49zx_teach_try.py`<br>`intervention/i49zw_dense_pair.py` | 2241 |
+| 50 | 本体が聞いていない事を教える場面で、介入の板を数える（I49zzb・I49zzc、`tools/i49zx_teach_board_run.py` の `--unheard`・`--ceiling`、2026-11-25） | — | — | — | — | `tools/i49zx_teach_board_run.py` | 2406 |
+| 51 | 介入で教わった事を、本体と同じ形の外付けに持つ（I49zzd、`intervention/i49zzd_taught_body.py`、`tools/i49zx_teach_board_run.py` の `--unheard --ext`、2026-11-25。未確定の試し） | — | — | — | — | `intervention/i49zzd_taught_body.py`<br>`tools/i49zx_teach_board_run.py`<br>`intervention/i49_foundation.py` | 2443 |
+| 52 | 語板の属性の帯ごとに、語の近さへの効き方を数える（I49zzf、`tools/i49zzf_attr_bands.py`、2026-11-25。未確定の試し） | — | — | — | — | `tools/i49zzf_attr_bands.py`<br>`tools/i49zx_teach_board_run.py` | 2537 |
+| 53 | 足りない物の一覧（2026-11-25、持ち主の頼み「例の足りないものとかの一覧をまた作っといて」） | — | — | — | — | — | 2579 |
+| 54 | 数えの揺れの元と、揺らぎを器で育てる初めの試し（I49zzg、`tools/i49zzg_margin.py`、2026-11-25。未確定の試し） | — | — | — | — | `tools/i49zzg_margin.py` | 2636 |
+| 55 | 外付けを使って外れに変わった問いを、具体的に見る（I49zzh、`tools/i49zzh_harm_examples.py`、2026-11-25。未確定の試し） | — | — | — | — | `tools/i49zzh_harm_examples.py` | 2722 |
+| 56 | 外れた時だけ教える場面で、話の終わりの反映は効くか（I49zzd、`tools/i49zx_teach_board_run.py` の `--unheard --ext --direct --reflect --when 外れた時`、2026-11-25。未確定の試し） | — | — | — | — | `tools/i49zx_teach_board_run.py` | 2734 |
+| 57 | 器（内面の波）に届かない語を数える（I49zzi、`tools/i49zzi_vessel_reach.py`、2026-11-25。内面波の実験の前の下調べ、見るだけ） | — | — | — | — | `tools/i49zzi_vessel_reach.py` | 2756 |
 
 ## 58〜68 節: 状況波（時制・口調・間柄）
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 58 | 状況波（時制）の小さな実験（I49zzj、`intervention/i49zzj_tense_wave.py`、`tools/i49zzj_tense_run.py`、2026-11-25。持ち主の案、未確定の試し） | — | `intervention/i49zzj_tense_wave.py`<br>`tools/i49zzj_tense_run.py` | 2773 |
-| 59 | 時制の波を、手で置かずに学習から作る（I49zzk、`intervention/i49zzk_tense_learned.py`、`tools/i49zzk_tense_run.py`、2026-11-25。持ち主の案、未確定の試し） | — | `intervention/i49zzk_tense_learned.py`<br>`tools/i49zzk_tense_run.py` | 2790 |
-| 60 | 時制（状況）の波を、青空文庫の会話で数える（I49zzl、`tools/i49zzl_tense_text_run.py`、2026-11-25。持ち主の案、未確定の試し） | — | `tools/i49zzl_tense_text_run.py` | 2836 |
-| 61 | 前の文の終わりを席にして、続く状況を数える（I49zzm、`tools/i49zzm_prev_tail_run.py`、2026-11-25。未確定の試し） | — | `tools/i49zzm_prev_tail_run.py` | 2854 |
-| 62 | 口調から、話し手と、相手との関係を読めるか（I49zzn、`tools/i49zzn_tone_speaker_run.py`、2026-11-25。持ち主の案、未確定の試し） | — | `tools/i49zzn_tone_speaker_run.py` | 2902 |
-| 63 | 状況波を入れ替えて、出る文の終わりが変わるかを見る（I49zzo、`tools/i49zzo_steer_run.py`、2026-11-25。持ち主の頼み、未確定の試し） | — | `tools/i49zzo_steer_run.py` | 2931 |
-| 64 | 状況波の部品を 1 つにまとめた（`intervention/i49_situation.py`、2026-11-25。整理で、新しい結果は無い） | — | `intervention/i49_situation.py` | 2981 |
-| 65 | 算数の文字の並びから、数字の波に位相の関係が出るか（I49zzp、`intervention/i49zzp_arith_wave.py`、`tools/i49zzp_arith_run.py`、2026-11-26。持ち主の案、未確定の試し） | — | `intervention/i49zzp_arith_wave.py`<br>`tools/i49zzp_arith_run.py` | 2993 |
-| 66 | 状況波を位相の形に置き換える（I49zzq、`intervention/i49zzq_phase_wave.py`、`tools/i49zzq_phase_run.py`、2026-11-26。持ち主の案、未確定の試し） | — | `intervention/i49zzq_phase_wave.py`<br>`tools/i49zzq_phase_run.py` | 3083 |
-| 67 | 状況波を自然に出た向きへずらして書き替え、違和感チェックに通す（I49zzr、`intervention/i49zzr_air.py`、`tools/i49zzr_air_run.py`、2026-11-26。持ち主の案、未確定の試し） | — | `intervention/i49zzr_air.py`<br>`tools/i49zzr_air_run.py` | 3127 |
-| 68 | 書き替えで中身を守る（I49zzr の続き、`i49zzr_air.varieties` と `rewrites(variety, least)`、2026-11-26。未確定の試し） | — | — | 3210 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 58 | 状況波（時制）の小さな実験（I49zzj、`intervention/i49zzj_tense_wave.py`、`tools/i49zzj_tense_run.py`、2026-11-25。持ち主の案、未確定の試し） | — | — | — | — | `intervention/i49zzj_tense_wave.py`<br>`tools/i49zzj_tense_run.py` | 2773 |
+| 59 | 時制の波を、手で置かずに学習から作る（I49zzk、`intervention/i49zzk_tense_learned.py`、`tools/i49zzk_tense_run.py`、2026-11-25。持ち主の案、未確定の試し） | — | — | — | — | `intervention/i49zzk_tense_learned.py`<br>`tools/i49zzk_tense_run.py` | 2790 |
+| 60 | 時制（状況）の波を、青空文庫の会話で数える（I49zzl、`tools/i49zzl_tense_text_run.py`、2026-11-25。持ち主の案、未確定の試し） | — | — | — | — | `tools/i49zzl_tense_text_run.py` | 2836 |
+| 61 | 前の文の終わりを席にして、続く状況を数える（I49zzm、`tools/i49zzm_prev_tail_run.py`、2026-11-25。未確定の試し） | — | — | — | — | `tools/i49zzm_prev_tail_run.py` | 2854 |
+| 62 | 口調から、話し手と、相手との関係を読めるか（I49zzn、`tools/i49zzn_tone_speaker_run.py`、2026-11-25。持ち主の案、未確定の試し） | — | — | — | — | `tools/i49zzn_tone_speaker_run.py` | 2902 |
+| 63 | 状況波を入れ替えて、出る文の終わりが変わるかを見る（I49zzo、`tools/i49zzo_steer_run.py`、2026-11-25。持ち主の頼み、未確定の試し） | — | — | — | — | `tools/i49zzo_steer_run.py` | 2931 |
+| 64 | 状況波の部品を 1 つにまとめた（`intervention/i49_situation.py`、2026-11-25。整理で、新しい結果は無い） | — | — | — | — | `intervention/i49_situation.py` | 2981 |
+| 65 | 算数の文字の並びから、数字の波に位相の関係が出るか（I49zzp、`intervention/i49zzp_arith_wave.py`、`tools/i49zzp_arith_run.py`、2026-11-26。持ち主の案、未確定の試し） | — | — | — | — | `intervention/i49zzp_arith_wave.py`<br>`tools/i49zzp_arith_run.py` | 2993 |
+| 66 | 状況波を位相の形に置き換える（I49zzq、`intervention/i49zzq_phase_wave.py`、`tools/i49zzq_phase_run.py`、2026-11-26。持ち主の案、未確定の試し） | — | — | — | — | `intervention/i49zzq_phase_wave.py`<br>`tools/i49zzq_phase_run.py` | 3083 |
+| 67 | 状況波を自然に出た向きへずらして書き替え、違和感チェックに通す（I49zzr、`intervention/i49zzr_air.py`、`tools/i49zzr_air_run.py`、2026-11-26。持ち主の案、未確定の試し） | — | — | — | — | `intervention/i49zzr_air.py`<br>`tools/i49zzr_air_run.py` | 3127 |
+| 68 | 書き替えで中身を守る（I49zzr の続き、`i49zzr_air.varieties` と `rewrites(variety, least)`、2026-11-26。未確定の試し） | — | — | — | — | — | 3210 |
 
 ## 69〜84 節: 3 つ組の波・返事を組む・通しでつなぐ
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 69 | 2 つの語を掛け合わせた波で 3 つ組を持つ。外れた時だけ位相を動かす（I49zzs、`intervention/i49zzs_bind.py`、`tools/i49zzs_bind_run.py`、2026-11-26。持ち主の案、未確定の試し） | — | `intervention/i49zzs_bind.py`<br>`tools/i49zzs_bind_run.py` | 3251 |
-| 70 | 状況波と I42 をつなぐ前の確かめ（2026-11-26。持ち主の案、ロードマップの追記 15 の案 1） | — | `intervention/past/i42_fused_flow.py` | 3332 |
-| 71 | 言葉の 3 つ組で、掛け合わせた波を本体と比べる（I49zzt、`intervention/i49zzt_triple.py`、`tools/i49zzt_triple_run.py`、run62、2026-11-26。未確定の試し） | — | `intervention/i49zzt_triple.py`<br>`tools/i49zzt_triple_run.py` | 3338 |
-| 72 | 相手の行の語と、返事の行の語に、数えられるつながりが有るか（I49zzu、`tools/i49zzu_reply_words_run.py`、run65、2026-11-26。持ち主の案 3-1 の前提の確かめ、未確定の試し） | — | `tools/i49zzu_reply_words_run.py` | 3417 |
-| 73 | 意味の印で骨組みを決め、状況波には丁寧の有り無しだけを選ばせる（I49zzv、`tools/i49zzv_frame_polite_run.py`、run67・run68、2026-11-26。持ち主の案 1 と 3-3 の小さい試し、未確定） | — | `tools/i49zzv_frame_polite_run.py` | 3443 |
-| 74 | 前の 3 つ組から、次の 3 つ組を出せるか（I49zzw、`tools/i49zzw_next_triple_run.py`、run69、2026-11-26。持ち主の案 3-1 を 3 つ組の有る材料で確かめる、未確定の試し） | — | `tools/i49zzw_next_triple_run.py` | 3479 |
-| 75 | 3 つの席を合わせて、1 つの返事に組む（I49zzx、`tools/i49zzx_reply_triple_run.py`、run70、2026-11-26。持ち主の輪の ②→③ を小さくつなぐ、未確定の試し） | — | `tools/i49zzx_reply_triple_run.py` | 3506 |
-| 76 | 文の形に組む前の確かめと、形を組む所の直し（I49zzy、`intervention/i49zzy_form.py`、`tools/i49zzy_form_run.py`、2026-11-26。未確定の試し） | — | `intervention/i49zzy_form.py`<br>`tools/i49zzy_form_run.py` | 3588 |
-| 77 | 次の行の語は、話の中でもう出た語か、初めての語か（I49zzz、`tools/i49zzz_talk_memory_run.py`、2026-11-26。持ち主の案 3-2 の前提の確かめ、数えるだけ） | — | `tools/i49zzz_talk_memory_run.py` | 3624 |
-| 78 | 話の中でもう出た語を「持つ／遠ざける」形で、次の語を当てる（I49zzza、`tools/i49zzza_talk_state_run.py`、2026-11-26。77 節の続き、数えだけの形。未確定の試し） | — | `tools/i49zzza_talk_state_run.py` | 3650 |
-| 79 | 広い表と細かい表を、数えの多さを重みにして混ぜる（I49zzy の続き、`intervention/i49zzy_form.py` の mix、2026-11-26。持ち主がもらった案、ロードマップの追記 16 の案 2。未確定の試し） | — | `intervention/i49zzy_form.py` | 3697 |
-| 80 | 会話（相手の行 → 返事）で、だれが・何を・どうした はどれだけ引き継がれるか（I49zzzb、`tools/i49zzzb_dialogue_slots_run.py`、2026-11-26。持ち主の案、追記 16 の案 3-2。数えるだけ） | — | `tools/i49zzzb_dialogue_slots_run.py` | 3723 |
-| 81 | ここまでの部品を通しでつないで、文を出す（I49zzzc、`tools/i49zzzc_loop_run.py`、run74、2026-11-26。持ち主の案、追記 16 の案 3-1。未確定の試し） | — | `tools/i49zzzc_loop_run.py` | 3753 |
-| 82 | 「だれが」を、手書きの集まりではなく、持った波で選ぶ。持った波で動きも引く（I49zzzd、`tools/i49zzzd_hold_run.py`、run76、2026-11-26。持ち主の案、追記 16 の案 1-1 と、81 節の「話題をつなぎ止める所」の確かめ。未確定の試し） | — | `tools/i49zzzd_hold_run.py` | 3780 |
-| 83 | 追記 17・18・19 の案を確かめる道具（I49zzze〜h、2026-11-28。道具と試験だけ。まだ走らせていない） | — | `tools/i49zzze_boundary_run.py`<br>`tools/i49zzzf_theme_run.py`<br>`tools/i49zzzg_doubt_run.py`<br>`intervention/i49zzzh_shelter.py`<br>ほか | 3824 |
-| 84 | 83 節の道具を走らせた（run77〜run81、2026-11-28。持ち主の追記 17・18・19 の確かめ。未確定の試し） | — | — | 3836 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 69 | 2 つの語を掛け合わせた波で 3 つ組を持つ。外れた時だけ位相を動かす（I49zzs、`intervention/i49zzs_bind.py`、`tools/i49zzs_bind_run.py`、2026-11-26。持ち主の案、未確定の試し） | — | — | — | — | `intervention/i49zzs_bind.py`<br>`tools/i49zzs_bind_run.py` | 3251 |
+| 70 | 状況波と I42 をつなぐ前の確かめ（2026-11-26。持ち主の案、ロードマップの追記 15 の案 1） | — | — | — | — | `intervention/past/i42_fused_flow.py` | 3332 |
+| 71 | 言葉の 3 つ組で、掛け合わせた波を本体と比べる（I49zzt、`intervention/i49zzt_triple.py`、`tools/i49zzt_triple_run.py`、run62、2026-11-26。未確定の試し） | — | — | — | — | `intervention/i49zzt_triple.py`<br>`tools/i49zzt_triple_run.py` | 3338 |
+| 72 | 相手の行の語と、返事の行の語に、数えられるつながりが有るか（I49zzu、`tools/i49zzu_reply_words_run.py`、run65、2026-11-26。持ち主の案 3-1 の前提の確かめ、未確定の試し） | — | — | — | — | `tools/i49zzu_reply_words_run.py` | 3417 |
+| 73 | 意味の印で骨組みを決め、状況波には丁寧の有り無しだけを選ばせる（I49zzv、`tools/i49zzv_frame_polite_run.py`、run67・run68、2026-11-26。持ち主の案 1 と 3-3 の小さい試し、未確定） | — | — | — | — | `tools/i49zzv_frame_polite_run.py` | 3443 |
+| 74 | 前の 3 つ組から、次の 3 つ組を出せるか（I49zzw、`tools/i49zzw_next_triple_run.py`、run69、2026-11-26。持ち主の案 3-1 を 3 つ組の有る材料で確かめる、未確定の試し） | — | — | — | — | `tools/i49zzw_next_triple_run.py` | 3479 |
+| 75 | 3 つの席を合わせて、1 つの返事に組む（I49zzx、`tools/i49zzx_reply_triple_run.py`、run70、2026-11-26。持ち主の輪の ②→③ を小さくつなぐ、未確定の試し） | — | — | — | — | `tools/i49zzx_reply_triple_run.py` | 3506 |
+| 76 | 文の形に組む前の確かめと、形を組む所の直し（I49zzy、`intervention/i49zzy_form.py`、`tools/i49zzy_form_run.py`、2026-11-26。未確定の試し） | — | — | — | — | `intervention/i49zzy_form.py`<br>`tools/i49zzy_form_run.py` | 3588 |
+| 77 | 次の行の語は、話の中でもう出た語か、初めての語か（I49zzz、`tools/i49zzz_talk_memory_run.py`、2026-11-26。持ち主の案 3-2 の前提の確かめ、数えるだけ） | — | — | — | — | `tools/i49zzz_talk_memory_run.py` | 3624 |
+| 78 | 話の中でもう出た語を「持つ／遠ざける」形で、次の語を当てる（I49zzza、`tools/i49zzza_talk_state_run.py`、2026-11-26。77 節の続き、数えだけの形。未確定の試し） | — | — | — | — | `tools/i49zzza_talk_state_run.py` | 3650 |
+| 79 | 広い表と細かい表を、数えの多さを重みにして混ぜる（I49zzy の続き、`intervention/i49zzy_form.py` の mix、2026-11-26。持ち主がもらった案、ロードマップの追記 16 の案 2。未確定の試し） | — | — | — | — | `intervention/i49zzy_form.py` | 3697 |
+| 80 | 会話（相手の行 → 返事）で、だれが・何を・どうした はどれだけ引き継がれるか（I49zzzb、`tools/i49zzzb_dialogue_slots_run.py`、2026-11-26。持ち主の案、追記 16 の案 3-2。数えるだけ） | — | — | — | — | `tools/i49zzzb_dialogue_slots_run.py` | 3723 |
+| 81 | ここまでの部品を通しでつないで、文を出す（I49zzzc、`tools/i49zzzc_loop_run.py`、run74、2026-11-26。持ち主の案、追記 16 の案 3-1。未確定の試し） | — | — | — | — | `tools/i49zzzc_loop_run.py` | 3753 |
+| 82 | 「だれが」を、手書きの集まりではなく、持った波で選ぶ。持った波で動きも引く（I49zzzd、`tools/i49zzzd_hold_run.py`、run76、2026-11-26。持ち主の案、追記 16 の案 1-1 と、81 節の「話題をつなぎ止める所」の確かめ。未確定の試し） | — | — | — | — | `tools/i49zzzd_hold_run.py` | 3780 |
+| 83 | 追記 17・18・19 の案を確かめる道具（I49zzze〜h、2026-11-28。道具と試験だけ。まだ走らせていない） | — | — | — | — | `tools/i49zzze_boundary_run.py`<br>`tools/i49zzzf_theme_run.py`<br>`tools/i49zzzg_doubt_run.py`<br>`intervention/i49zzzh_shelter.py`<br>ほか | 3824 |
+| 84 | 83 節の道具を走らせた（run77〜run81、2026-11-28。持ち主の追記 17・18・19 の確かめ。未確定の試し） | — | — | — | — | — | 3836 |
 
 ## 85〜101 節: 先の向きを読む・場面の席・状態の表・問い掛けが指す状態
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 85 | 内面の波から、先の文の向きを読めるか（I49zzzi、`intervention/i49zzzi_ahead.py`、`tools/i49zzzi_ahead_run.py`、run83、2026-11-30。持ち主の案、追記 20。未確定の試し） | — | `intervention/i49zzzi_ahead.py`<br>`tools/i49zzzi_ahead_run.py` | 3916 |
-| 86 | 外の予想の仕組み（Chronos-2）を、同じ問いに当てる（I49zzzi の続き、`tools/i49zzzi_outside_run.py`、run84、2026-11-30。持ち主の案、追記 20。未確定の試し） | — | `tools/i49zzzi_outside_run.py` | 3954 |
-| 87 | 場面を、人物・場所・物・目標の席で持つ比べの道具（I49zzzj、`intervention/i49zzzj_scene.py`、`tools/i49zzzj_scene_run.py`、2026-11-30。道具と試験だけ。本番の表はまだ無い） | — | `intervention/i49zzzj_scene.py`<br>`tools/i49zzzj_scene_run.py` | 3992 |
-| 88 | 場面を席で持つ比べを、作ってもらった表で走らせた（I49zzzj、run85・run86、2026-11-30。未確定の試し） | — | — | 4007 |
-| 89 | 人が付けた対話の状態で、同じ比べをした（I49zzzj、`tools/i49zzzj_jmwoz_items.py`、run87・run88、2026-11-30。未確定の試し） | — | `tools/i49zzzj_jmwoz_items.py` | 4036 |
-| 90 | 寄り道と戻りの有る表（v2）と、席を束で持つ読み方（I49zzzj、run89〜run91、2026-11-30。未確定の試し） | — | — | 4068 |
-| 91 | 同じ 2 択を、ラベルを見ずに文だけで選ぶ比べ役（I49zzzk、`intervention/i49zzzk_text_scene.py`、`tools/i49zzzk_text_scene_run.py`、run92、2026-11-30。未確定の試し） | — | `intervention/i49zzzk_text_scene.py`<br>`tools/i49zzzk_text_scene_run.py` | 4102 |
-| 92 | 同じ 2 択を、語（見出し語と属性の向き）で選ぶ（I49zzzl、`intervention/i49zzzl_word_scene.py`、`tools/i49zzzl_word_scene_run.py`、run93、2026-11-30。未確定の試し） | — | `intervention/i49zzzl_word_scene.py`<br>`tools/i49zzzl_word_scene_run.py` | 4133 |
-| 93 | 名詞の使われ方から「後にも残るか」を数えて学び、鍵の重みにする（I49zzzm、`intervention/i49zzzm_stay.py`、`tools/i49zzzm_stay_run.py`、run94・run95、2026-11-30。未確定の試し。外れ） | — | `intervention/i49zzzm_stay.py`<br>`tools/i49zzzm_stay_run.py` | 4163 |
-| 94 | 人が話した話し合いで、話題が戻る所の続きを文だけで選ぶ（I49zzzn、`intervention/i49zzzn_real_detour.py`、`tools/i49zzzn_real_detour_run.py`、run96、2026-11-30。未確定の試し） | — | `intervention/i49zzzn_real_detour.py`<br>`tools/i49zzzn_real_detour_run.py` | 4195 |
-| 95 | 履歴だけが違う対で、直近だけの読み方と、状態を持つ読み方を比べる（I49zzzo、`intervention/i49zzzo_pairs.py`、`tools/i49zzzo_pairs_run.py`、run97、2026-11-30。研究担当の案。未確定の試し） | — | `intervention/i49zzzo_pairs.py`<br>`tools/i49zzzo_pairs_run.py` | 4230 |
-| 96 | 文から状態を読んで、状態の表に入れる（I49zzzp、`intervention/i49zzzp_state_text.py`、`tools/i49zzzp_state_text_run.py`、run98・99、2026-11-30。未確定の試し） | — | `intervention/i49zzzp_state_text.py`<br>`tools/i49zzzp_state_text_run.py` | 4265 |
-| 97 | 合図を替えた対と、別の題材で学んだ状態の言い方（I49zzzo・I49zzzp、run102・103、2026-11-30。研究担当の表。未確定の試し） | #25 | — | 4350 |
-| 98 | 問い掛けがどの状態を指すかを、状態の言い方との近さで読む（I49zzzq、`intervention/i49zzzq_cue.py`、`tools/i49zzzq_cue_run.py`、run104、2026-11-30。未確定の試し） | — | `intervention/i49zzzq_cue.py`<br>`tools/i49zzzq_cue_run.py` | 4398 |
-| 99 | 人の印を使わずに通す: 文の向きと問い掛けの向きを掛ける（I49zzzq のつないだ形、run105、2026-11-30。未確定の試し） | — | — | 4430 |
-| 100 | 問い掛けが指す状態を、学んだ例から読む（I49zzzr、`intervention/i49zzzr_cue_state.py`、`tools/i49zzzr_cue_state_run.py`、run107〜109、2026-11-30。研究担当の案。未確定の試し） | #28 | `intervention/i49zzzr_cue_state.py`<br>`tools/i49zzzr_cue_state_run.py` | 4465 |
-| 101 | 言い換えの版で比べる: 学びの例を足す前と後（I49zzzr、run114、版 31e57f3、2026-11-30。研究担当の案。未確定の試し） | #32・#31 | — | 4569 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 85 | 内面の波から、先の文の向きを読めるか（I49zzzi、`intervention/i49zzzi_ahead.py`、`tools/i49zzzi_ahead_run.py`、run83、2026-11-30。持ち主の案、追記 20。未確定の試し） | — | — | — | — | `intervention/i49zzzi_ahead.py`<br>`tools/i49zzzi_ahead_run.py` | 3916 |
+| 86 | 外の予想の仕組み（Chronos-2）を、同じ問いに当てる（I49zzzi の続き、`tools/i49zzzi_outside_run.py`、run84、2026-11-30。持ち主の案、追記 20。未確定の試し） | — | — | — | — | `tools/i49zzzi_outside_run.py` | 3954 |
+| 87 | 場面を、人物・場所・物・目標の席で持つ比べの道具（I49zzzj、`intervention/i49zzzj_scene.py`、`tools/i49zzzj_scene_run.py`、2026-11-30。道具と試験だけ。本番の表はまだ無い） | — | — | — | — | `intervention/i49zzzj_scene.py`<br>`tools/i49zzzj_scene_run.py` | 3992 |
+| 88 | 場面を席で持つ比べを、作ってもらった表で走らせた（I49zzzj、run85・run86、2026-11-30。未確定の試し） | — | — | — | — | — | 4007 |
+| 89 | 人が付けた対話の状態で、同じ比べをした（I49zzzj、`tools/i49zzzj_jmwoz_items.py`、run87・run88、2026-11-30。未確定の試し） | — | — | — | — | `tools/i49zzzj_jmwoz_items.py` | 4036 |
+| 90 | 寄り道と戻りの有る表（v2）と、席を束で持つ読み方（I49zzzj、run89〜run91、2026-11-30。未確定の試し） | — | — | — | — | — | 4068 |
+| 91 | 同じ 2 択を、ラベルを見ずに文だけで選ぶ比べ役（I49zzzk、`intervention/i49zzzk_text_scene.py`、`tools/i49zzzk_text_scene_run.py`、run92、2026-11-30。未確定の試し） | — | — | — | — | `intervention/i49zzzk_text_scene.py`<br>`tools/i49zzzk_text_scene_run.py` | 4102 |
+| 92 | 同じ 2 択を、語（見出し語と属性の向き）で選ぶ（I49zzzl、`intervention/i49zzzl_word_scene.py`、`tools/i49zzzl_word_scene_run.py`、run93、2026-11-30。未確定の試し） | — | — | — | — | `intervention/i49zzzl_word_scene.py`<br>`tools/i49zzzl_word_scene_run.py` | 4133 |
+| 93 | 名詞の使われ方から「後にも残るか」を数えて学び、鍵の重みにする（I49zzzm、`intervention/i49zzzm_stay.py`、`tools/i49zzzm_stay_run.py`、run94・run95、2026-11-30。未確定の試し。外れ） | — | — | — | — | `intervention/i49zzzm_stay.py`<br>`tools/i49zzzm_stay_run.py` | 4163 |
+| 94 | 人が話した話し合いで、話題が戻る所の続きを文だけで選ぶ（I49zzzn、`intervention/i49zzzn_real_detour.py`、`tools/i49zzzn_real_detour_run.py`、run96、2026-11-30。未確定の試し） | — | — | — | — | `intervention/i49zzzn_real_detour.py`<br>`tools/i49zzzn_real_detour_run.py` | 4195 |
+| 95 | 履歴だけが違う対で、直近だけの読み方と、状態を持つ読み方を比べる（I49zzzo、`intervention/i49zzzo_pairs.py`、`tools/i49zzzo_pairs_run.py`、run97、2026-11-30。研究担当の案。未確定の試し） | — | — | — | — | `intervention/i49zzzo_pairs.py`<br>`tools/i49zzzo_pairs_run.py` | 4230 |
+| 96 | 文から状態を読んで、状態の表に入れる（I49zzzp、`intervention/i49zzzp_state_text.py`、`tools/i49zzzp_state_text_run.py`、run98・99、2026-11-30。未確定の試し） | — | — | — | — | `intervention/i49zzzp_state_text.py`<br>`tools/i49zzzp_state_text_run.py` | 4265 |
+| 97 | 合図を替えた対と、別の題材で学んだ状態の言い方（I49zzzo・I49zzzp、run102・103、2026-11-30。研究担当の表。未確定の試し） | — | — | — | #25 | — | 4350 |
+| 98 | 問い掛けがどの状態を指すかを、状態の言い方との近さで読む（I49zzzq、`intervention/i49zzzq_cue.py`、`tools/i49zzzq_cue_run.py`、run104、2026-11-30。未確定の試し） | — | — | — | — | `intervention/i49zzzq_cue.py`<br>`tools/i49zzzq_cue_run.py` | 4398 |
+| 99 | 人の印を使わずに通す: 文の向きと問い掛けの向きを掛ける（I49zzzq のつないだ形、run105、2026-11-30。未確定の試し） | — | — | — | — | — | 4430 |
+| 100 | 問い掛けが指す状態を、学んだ例から読む（I49zzzr、`intervention/i49zzzr_cue_state.py`、`tools/i49zzzr_cue_state_run.py`、run107〜109、2026-11-30。研究担当の案。未確定の試し） | — | — | — | #28 | `intervention/i49zzzr_cue_state.py`<br>`tools/i49zzzr_cue_state_run.py` | 4465 |
+| 101 | 言い換えの版で比べる: 学びの例を足す前と後（I49zzzr、run114、版 31e57f3、2026-11-30。研究担当の案。未確定の試し） | — | — | — | #32・#31 | — | 4569 |
 
 ## 102〜126 節: 作業と状態を波で持つ・日誌で教える・呼び名と話者
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 102 | 作業と状態の組を、波で持てるか（I49zzzs、`intervention/i49zzzs_bind_state.py`、`tools/i49zzzs_bind_state_run.py`、run116、2026-11-30。研究担当の案。未確定の試し） | #35・#36 | `intervention/i49zzzs_bind_state.py`<br>`tools/i49zzzs_bind_state_run.py`<br>`tools/i49zzzs_text_keys_run.py` | 4632 |
-| 103 | 取り外せる資料の記録を、波で持つ: 部品の確かめ（I49zzzt、`intervention/i49zzzt_shelf.py`、`tools/i49zzzt_shelf_run.py`、段 1、2026-11-30。持ち主の相談を研究担当がまとめた案。未確定の試し） | #39・#40・#49・#53 | `intervention/i49zzzt_shelf.py`<br>`tools/i49zzzt_shelf_run.py`<br>`intervention/i49zzzt_books.py`<br>`tools/i49zzzt_books_run.py`<br>ほか | 4708 |
-| 104 | 状況波（場面の波）を一緒に入れる: 作り物での確かめ（I49zzzu、`intervention/i49zzzu_scene.py`、`tools/i49zzzu_scene_run.py`、2026-12-01。持ち主の案。未確定の試し） | #49・#52・#54・#51 | `intervention/i49zzzu_scene.py`<br>`tools/i49zzzu_scene_run.py`<br>`intervention/i49zzzu_real.py`<br>`tools/i49zzzu_real_run.py` | 5036 |
-| 105 | 意味の入口を、語板の属性で確かめる: 語だけ（I49zzzv、run127、`intervention/i49zzzv_word_gate.py`、`tools/i49zzzv_word_gate_run.py`、2026-12-01。研究担当の組み方 = 掲示板 #52。未確定の試し） | #52・#67・#53・#57・#74 | `intervention/i49zzzv_word_gate.py`<br>`tools/i49zzzv_word_gate_run.py` | 5159 |
-| 106 | 作業の鍵を、本文から推定する（I49zzzs 段 3、run129、`intervention/i49zzzs_infer_key.py`、`tools/i49zzzs_infer_key_run.py`、2026-12-01。研究担当の返事 Q16 = 掲示板 #52。未確定の試し） | #52・#58・#70 | `intervention/i49zzzs_infer_key.py`<br>`tools/i49zzzs_infer_key_run.py` | 5355 |
-| 107 | 状態を変えない文を挟んでも、覚えている状態が残るか（I49zzzr、run131、`neutral_keep`・`neutral_cost`、`tools/i49zzzr_cue_state_run.py --neutral`、2026-12-01。研究担当の Q14 (3) = 掲示板 #58。未確定の試し） | #58・#61・#66・#74 | `tools/i49zzzr_cue_state_run.py` | 5465 |
-| 108 | 人が話した話し合いで、戻った話題を、場面の単位で見分ける（I49zzzn 段 2、run132、`intervention/i49zzzn_return.py`、`tools/i49zzzn_return_run.py`、2026-12-01。研究担当の返事 Q10 = 掲示板 #54。未確定の試し） | #54・#70・#76 | `intervention/i49zzzn_return.py`<br>`tools/i49zzzn_return_run.py`<br>`intervention/i49zzzx_attr_cut.py`<br>`tools/i49zzzx_attr_cut_run.py` | 5624 |
-| 109 | 人が話した話し合いで、「先を予測する」を、片寄りの無い二択の対で数える（I49zzzw、run139、`intervention/i49zzzw_next.py`、`tools/i49zzzw_next_run.py`、2026-12-01。研究担当の組み方 = 掲示板 #70 の Q24 (2)。未確定の試し） | #70 | `intervention/i49zzzw_next.py`<br>`tools/i49zzzw_next_run.py` | 5807 |
-| 110 | 状態の言い換えを、文字ではなく語で読めるか（I49zzzy、run144、`intervention/i49zzzy_state_words.py`、`tools/i49zzzy_state_words_run.py`、2026-12-01。run142 の続き。未確定の試し） | #78・#79 | `intervention/i49zzzy_state_words.py`<br>`tools/i49zzzy_state_words_run.py`<br>`intervention/i49zzzy_state_order.py` | 5859 |
-| 111 | 対象に掛かる述語と後ろの言い方から、状態を学ぶ（I49zzzz、run147、`intervention/i49zzzz_target_verb.py`、`tools/i49zzzz_target_verb_run.py`、2026-12-01。研究担当と持ち主の案 (b) = 掲示板 #81。未確定の試し） | #81 | `intervention/i49zzzz_target_verb.py`<br>`tools/i49zzzz_target_verb_run.py` | 5961 |
-| 112 | 状態の読み方を固定し、対象の受け渡しだけを変える（I49zzzzz、run148、`intervention/i49zzzzz_task_reference.py`、`tools/i49zzzzz_task_reference_run.py`、2026-12-01。研究担当の案と表 = 掲示板 #83。未確定の試し） | #83 | `intervention/i49zzzzz_task_reference.py`<br>`tools/i49zzzzz_task_reference_run.py` | 6015 |
-| 113 | 別の書き手の会話で、相づち・割り込みを挟んでも対象を受け渡せるか（I49zzzzz 段 2、run149、`intervention/i49zzzzz_writer_reference.py`、`tools/i49zzzzz_writer_reference_run.py`、2026-12-01。研究担当の案と場面の指定 = 掲示板 #85。未確定の試し） | #85 | `intervention/i49zzzzz_writer_reference.py`<br>`tools/i49zzzzz_writer_reference_run.py` | 6064 |
-| 114 | 開いている問いの板を作り、初めての会話に一度だけ当てる（I49zzzzz 段 3、run150、`intervention/i49zzzzz_writer_reference.py` の `board_run`、2026-12-01 夜。研究担当の案と場面の指定 = 掲示板 #91・#93。未確定の試し） | #91・#93・#96・#99 | `intervention/i49zzzzz_writer_reference.py`<br>`intervention/i49zzzzz_outside_link.py` | 6113 |
-| 115 | 同じ履歴で最後の一言だけを替えた対を、一度だけ読む（I49zzzzz 段 4、run151、`intervention/i49zzzzz_outside_link.py` の `pair_score`、`tools/i49zzzzz_writer_reference_run.py --pairs`、2026-12-01 夜。研究担当の案と場面の指定 = 掲示板 #99。未確定の試し） | #99 | `intervention/i49zzzzz_outside_link.py`<br>`tools/i49zzzzz_writer_reference_run.py` | 6202 |
-| 116 | 短い実演日誌で教えた「物・動作 → 作業」を、返事から読み出す（I49zzzzz 段 5 の下調べ、run152 の開発、`intervention/i49zzzzz_demo_log.py`、`tools/i49zzzzz_demo_log_run.py`、2026-12-02 未明。研究担当の案 = 掲示板 #102。未確定の試し。評価ではない） | #102 | `intervention/i49zzzzz_demo_log.py`<br>`tools/i49zzzzz_demo_log_run.py` | 6237 |
-| 117 | 日誌と会話を別の書き手に分け、新しい 8 対に一度だけ当てる（I49zzzzz 段 5、run153、`intervention/i49zzzzz_demo_log.py`、2026-12-02 未明。研究担当の案と場面の指定 = 掲示板 #106。未確定の試し） | #106 | `intervention/i49zzzzz_demo_log.py` | 6269 |
-| 118 | 最後の一言を別の書き手が言い直しても、日誌で教えた関係を使えるか（I49zzzzz 段 5、run154、2026-12-02 未明。研究担当の案 = 掲示板 #109。未確定の試し） | #109 | — | 6302 |
-| 119 | 日誌に無い物の語を、語板の属性が近い物で拾い直せるか（I49zzzzz 段 5 の下調べ、run155 の開発、`intervention/i49zzzzz_demo_log.py` の `measure_attr`、2026-12-02 未明。研究担当の案 = 掲示板 #112 の (a)。未確定の試し。評価ではない） | #112 | `intervention/i49zzzzz_demo_log.py` | 6335 |
-| 120 | 本人が一度説明した呼び名を、後の返事の読みに使えるか（I49zzzzz 段 6、run156、`intervention/i49zzzzz_demo_log.py` の `measure_alias`、`tools/i49zzzzz_alias_note_run.py`、2026-12-02 未明。研究担当の案 = 掲示板 #114・#116。未確定の試し） | #114・#116・#118 | `intervention/i49zzzzz_demo_log.py`<br>`tools/i49zzzzz_alias_note_run.py` | 6365 |
-| 121 | 説明の発言だけから、呼び名の指す物を 1 つに絞る（I49zzzzz 段 6、run158、`intervention/i49zzzzz_demo_log.py` の `narrow`、2026-12-02 未明。研究担当の指定 = 掲示板 #118。未確定の試し） | #118・#121・#124 | `intervention/i49zzzzz_demo_log.py` | 6410 |
-| 122 | 説明の発言を会話の中から自分で見付け、単なる言及は覚えない（I49zzzzz 段 6、run161、`intervention/i49zzzzz_demo_log.py` の `find_note`・`dep_path`、2026-12-02 朝。研究担当の指定 = 掲示板 #124。未確定の試し） | #124・#127 | `intervention/i49zzzzz_demo_log.py`<br>`tools/i49zzzzz_alias_note_run.py` | 6479 |
-| 123 | 同じ呼び名を 2 人が別々の物の意味で説明した時、話者を区別して使えるか（I49zzzzz 段 6、run162、`intervention/i49zzzzz_demo_log.py` の `measure_speakers`、2026-12-02 朝。研究担当の指定 = 掲示板 #129。未確定の試し） | #129・#132 | `intervention/i49zzzzz_demo_log.py` | 6521 |
-| 124 | 正しい経験を渡したまま、話者と呼び名を波で結んで読み出す（I49zzzzz 段 7 の段 0、`intervention/i49zzzzz_demo_log.py` の `measure_wave`・`wave_pick`、2026-12-02 朝。研究担当の指定 = 掲示板 #135・#138。開発。未確定の試し） | #135・#138 | `intervention/i49zzzzz_demo_log.py` | 6571 |
-| 125 | 新しい場面で、話者 × 呼び名 の波の読み出しに境目 (a) を足す（I49zzzzz 段 7 の段 1、run164。研究担当の指定 = 掲示板 #142。未確定の試し） | #142・#146 | — | 6620 |
-| 126 | 経験に場所の語を掛けて、場面だけを替えた会話を読む（I49zzzzz 段 7 の段 2、run165。研究担当の指定 = 掲示板 #146・#149。未確定の試し） | #146・#149 | — | 6689 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 102 | 作業と状態の組を、波で持てるか（I49zzzs、`intervention/i49zzzs_bind_state.py`、`tools/i49zzzs_bind_state_run.py`、run116、2026-11-30。研究担当の案。未確定の試し） | — | — | — | #35・#36 | `intervention/i49zzzs_bind_state.py`<br>`tools/i49zzzs_bind_state_run.py`<br>`tools/i49zzzs_text_keys_run.py` | 4632 |
+| 103 | 取り外せる資料の記録を、波で持つ: 部品の確かめ（I49zzzt、`intervention/i49zzzt_shelf.py`、`tools/i49zzzt_shelf_run.py`、段 1、2026-11-30。持ち主の相談を研究担当がまとめた案。未確定の試し） | — | — | — | #39・#40・#49・#53 | `intervention/i49zzzt_shelf.py`<br>`tools/i49zzzt_shelf_run.py`<br>`intervention/i49zzzt_books.py`<br>`tools/i49zzzt_books_run.py`<br>ほか | 4708 |
+| 104 | 状況波（場面の波）を一緒に入れる: 作り物での確かめ（I49zzzu、`intervention/i49zzzu_scene.py`、`tools/i49zzzu_scene_run.py`、2026-12-01。持ち主の案。未確定の試し） | — | 開発 | — | #49・#52・#54・#51 | `intervention/i49zzzu_scene.py`<br>`tools/i49zzzu_scene_run.py`<br>`intervention/i49zzzu_real.py`<br>`tools/i49zzzu_real_run.py` | 5036 |
+| 105 | 意味の入口を、語板の属性で確かめる: 語だけ（I49zzzv、run127、`intervention/i49zzzv_word_gate.py`、`tools/i49zzzv_word_gate_run.py`、2026-12-01。研究担当の組み方 = 掲示板 #52。未確定の試し） | — | — | — | #52・#67・#53・#57・#74 | `intervention/i49zzzv_word_gate.py`<br>`tools/i49zzzv_word_gate_run.py` | 5159 |
+| 106 | 作業の鍵を、本文から推定する（I49zzzs 段 3、run129、`intervention/i49zzzs_infer_key.py`、`tools/i49zzzs_infer_key_run.py`、2026-12-01。研究担当の返事 Q16 = 掲示板 #52。未確定の試し） | — | — | — | #52・#58・#70 | `intervention/i49zzzs_infer_key.py`<br>`tools/i49zzzs_infer_key_run.py` | 5355 |
+| 107 | 状態を変えない文を挟んでも、覚えている状態が残るか（I49zzzr、run131、`neutral_keep`・`neutral_cost`、`tools/i49zzzr_cue_state_run.py --neutral`、2026-12-01。研究担当の Q14 (3) = 掲示板 #58。未確定の試し） | — | — | — | #58・#61・#66・#74 | `tools/i49zzzr_cue_state_run.py` | 5465 |
+| 108 | 人が話した話し合いで、戻った話題を、場面の単位で見分ける（I49zzzn 段 2、run132、`intervention/i49zzzn_return.py`、`tools/i49zzzn_return_run.py`、2026-12-01。研究担当の返事 Q10 = 掲示板 #54。未確定の試し） | — | — | — | #54・#70・#76 | `intervention/i49zzzn_return.py`<br>`tools/i49zzzn_return_run.py`<br>`intervention/i49zzzx_attr_cut.py`<br>`tools/i49zzzx_attr_cut_run.py` | 5624 |
+| 109 | 人が話した話し合いで、「先を予測する」を、片寄りの無い二択の対で数える（I49zzzw、run139、`intervention/i49zzzw_next.py`、`tools/i49zzzw_next_run.py`、2026-12-01。研究担当の組み方 = 掲示板 #70 の Q24 (2)。未確定の試し） | — | — | — | #70 | `intervention/i49zzzw_next.py`<br>`tools/i49zzzw_next_run.py` | 5807 |
+| 110 | 状態の言い換えを、文字ではなく語で読めるか（I49zzzy、run144、`intervention/i49zzzy_state_words.py`、`tools/i49zzzy_state_words_run.py`、2026-12-01。run142 の続き。未確定の試し） | — | — | — | #78・#79 | `intervention/i49zzzy_state_words.py`<br>`tools/i49zzzy_state_words_run.py`<br>`intervention/i49zzzy_state_order.py` | 5859 |
+| 111 | 対象に掛かる述語と後ろの言い方から、状態を学ぶ（I49zzzz、run147、`intervention/i49zzzz_target_verb.py`、`tools/i49zzzz_target_verb_run.py`、2026-12-01。研究担当と持ち主の案 (b) = 掲示板 #81。未確定の試し） | — | — | — | #81 | `intervention/i49zzzz_target_verb.py`<br>`tools/i49zzzz_target_verb_run.py` | 5961 |
+| 112 | 状態の読み方を固定し、対象の受け渡しだけを変える（I49zzzzz、run148、`intervention/i49zzzzz_task_reference.py`、`tools/i49zzzzz_task_reference_run.py`、2026-12-01。研究担当の案と表 = 掲示板 #83。未確定の試し） | — | — | — | #83 | `intervention/i49zzzzz_task_reference.py`<br>`tools/i49zzzzz_task_reference_run.py` | 6015 |
+| 113 | 別の書き手の会話で、相づち・割り込みを挟んでも対象を受け渡せるか（I49zzzzz 段 2、run149、`intervention/i49zzzzz_writer_reference.py`、`tools/i49zzzzz_writer_reference_run.py`、2026-12-01。研究担当の案と場面の指定 = 掲示板 #85。未確定の試し） | — | — | — | #85 | `intervention/i49zzzzz_writer_reference.py`<br>`tools/i49zzzzz_writer_reference_run.py` | 6064 |
+| 114 | 開いている問いの板を作り、初めての会話に一度だけ当てる（I49zzzzz 段 3、run150、`intervention/i49zzzzz_writer_reference.py` の `board_run`、2026-12-01 夜。研究担当の案と場面の指定 = 掲示板 #91・#93。未確定の試し） | — | — | — | #91・#93・#96・#99 | `intervention/i49zzzzz_writer_reference.py`<br>`intervention/i49zzzzz_outside_link.py` | 6113 |
+| 115 | 同じ履歴で最後の一言だけを替えた対を、一度だけ読む（I49zzzzz 段 4、run151、`intervention/i49zzzzz_outside_link.py` の `pair_score`、`tools/i49zzzzz_writer_reference_run.py --pairs`、2026-12-01 夜。研究担当の案と場面の指定 = 掲示板 #99。未確定の試し） | — | — | — | #99 | `intervention/i49zzzzz_outside_link.py`<br>`tools/i49zzzzz_writer_reference_run.py` | 6202 |
+| 116 | 短い実演日誌で教えた「物・動作 → 作業」を、返事から読み出す（I49zzzzz 段 5 の下調べ、run152 の開発、`intervention/i49zzzzz_demo_log.py`、`tools/i49zzzzz_demo_log_run.py`、2026-12-02 未明。研究担当の案 = 掲示板 #102。未確定の試し。評価ではない） | — | 開発 | — | #102 | `intervention/i49zzzzz_demo_log.py`<br>`tools/i49zzzzz_demo_log_run.py` | 6237 |
+| 117 | 日誌と会話を別の書き手に分け、新しい 8 対に一度だけ当てる（I49zzzzz 段 5、run153、`intervention/i49zzzzz_demo_log.py`、2026-12-02 未明。研究担当の案と場面の指定 = 掲示板 #106。未確定の試し） | — | — | — | #106 | `intervention/i49zzzzz_demo_log.py` | 6269 |
+| 118 | 最後の一言を別の書き手が言い直しても、日誌で教えた関係を使えるか（I49zzzzz 段 5、run154、2026-12-02 未明。研究担当の案 = 掲示板 #109。未確定の試し） | — | — | — | #109 | — | 6302 |
+| 119 | 日誌に無い物の語を、語板の属性が近い物で拾い直せるか（I49zzzzz 段 5 の下調べ、run155 の開発、`intervention/i49zzzzz_demo_log.py` の `measure_attr`、2026-12-02 未明。研究担当の案 = 掲示板 #112 の (a)。未確定の試し。評価ではない） | — | 開発 | — | #112 | `intervention/i49zzzzz_demo_log.py` | 6335 |
+| 120 | 本人が一度説明した呼び名を、後の返事の読みに使えるか（I49zzzzz 段 6、run156、`intervention/i49zzzzz_demo_log.py` の `measure_alias`、`tools/i49zzzzz_alias_note_run.py`、2026-12-02 未明。研究担当の案 = 掲示板 #114・#116。未確定の試し） | — | — | — | #114・#116・#118 | `intervention/i49zzzzz_demo_log.py`<br>`tools/i49zzzzz_alias_note_run.py` | 6365 |
+| 121 | 説明の発言だけから、呼び名の指す物を 1 つに絞る（I49zzzzz 段 6、run158、`intervention/i49zzzzz_demo_log.py` の `narrow`、2026-12-02 未明。研究担当の指定 = 掲示板 #118。未確定の試し） | — | — | — | #118・#121・#124 | `intervention/i49zzzzz_demo_log.py` | 6410 |
+| 122 | 説明の発言を会話の中から自分で見付け、単なる言及は覚えない（I49zzzzz 段 6、run161、`intervention/i49zzzzz_demo_log.py` の `find_note`・`dep_path`、2026-12-02 朝。研究担当の指定 = 掲示板 #124。未確定の試し） | — | — | — | #124・#127 | `intervention/i49zzzzz_demo_log.py`<br>`tools/i49zzzzz_alias_note_run.py` | 6479 |
+| 123 | 同じ呼び名を 2 人が別々の物の意味で説明した時、話者を区別して使えるか（I49zzzzz 段 6、run162、`intervention/i49zzzzz_demo_log.py` の `measure_speakers`、2026-12-02 朝。研究担当の指定 = 掲示板 #129。未確定の試し） | — | — | 「参照（」 | #129・#132 | `intervention/i49zzzzz_demo_log.py` | 6521 |
+| 124 | 正しい経験を渡したまま、話者と呼び名を波で結んで読み出す（I49zzzzz 段 7 の段 0、`intervention/i49zzzzz_demo_log.py` の `measure_wave`・`wave_pick`、2026-12-02 朝。研究担当の指定 = 掲示板 #135・#138。開発。未確定の試し） | — | 開発 | 「参照（」 | #135・#138 | `intervention/i49zzzzz_demo_log.py` | 6571 |
+| 125 | 新しい場面で、話者 × 呼び名 の波の読み出しに境目 (a) を足す（I49zzzzz 段 7 の段 1、run164。研究担当の指定 = 掲示板 #142。未確定の試し） | — | — | — | #142・#146 | — | 6620 |
+| 126 | 経験に場所の語を掛けて、場面だけを替えた会話を読む（I49zzzzz 段 7 の段 2、run165。研究担当の指定 = 掲示板 #146・#149。未確定の試し） | — | — | — | #146・#149 | — | 6689 |
 
 ## 127〜129 節: 読み落としの読み直し・今の問いへの返事の見分け
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 127 | 初回に読み落とした一言を一度だけ読み直す（I49zzzzz 段 8 の下調べ、小さい作り物） | #152 | `intervention/i49zzzzz_reread.py` | 6731 |
-| 128 | 中身で読み直す所を選ぶ（I49zzzzz 段 8 の開発比べ、小さい作り物） | #154 | `intervention/i49zzzzz_reread.py` | 6764 |
-| 129 | 今の問いへの返事を、中身が同じでも見分ける（I49zzzzz 段 8 の続き、run166） | #158・#161 | — | 6802 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 127 | 初回に読み落とした一言を一度だけ読み直す（I49zzzzz 段 8 の下調べ、小さい作り物） | — | 開発 | 「参照（」 | #152 | `intervention/i49zzzzz_reread.py` | 6731 |
+| 128 | 中身で読み直す所を選ぶ（I49zzzzz 段 8 の開発比べ、小さい作り物） | — | 開発 | 「参照（」 | #154 | `intervention/i49zzzzz_reread.py` | 6764 |
+| 129 | 今の問いへの返事を、中身が同じでも見分ける（I49zzzzz 段 8 の続き、run166） | — | — | 「参照（」 | #158・#161 | — | 6802 |
 
 ## 130〜144 節: 休止中の振り返り・持ち越す経験・後報・聞き返し・訂正を戻す（P0-A）
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 130 | 休止中の振り返り（I49zzzzz 段 9 の下調べ、作り物 2 日分） | #159・#162 | `intervention/i49zzzzz_reflect.py` | 6835 |
-| 131 | 解釈の変更と、その変更を成功と数える経験を分ける（I49zzzzz 段 9 の続き、作り物） | #164 | `intervention/i49zzzzz_reflect.py` | 6868 |
-| 132 | 持ち越す経験の表し方を替える: 点差の組 / 問いの波 / 文字の二つ組（I49zzzzz 段 9 の続き、作り物） | #166 | `intervention/i49zzzzz_reflect_wave.py` | 6898 |
-| 133 | 後報はどの用件を確かめたか（I49zzzzz 段 9 の続き、作り物） | #168・#162 | `intervention/i49zzzzz_attach.py` | 6932 |
-| 134 | 用件に固有の手掛かりが照会に出ていたか（I49zzzzz 段 9 の続き、作り物） | #170 | `intervention/i49zzzzz_attach.py` | 6967 |
-| 135 | 未確認の時に一度だけ聞き返す（I49zzzzz 段 9 の続き、作り物の参照試験） | #172 | `intervention/i49zzzzz_askback.py` | 6996 |
-| 136 | 各段の実出力をつないだ一本の履歴（I49zzzzz 段 9 の続き、作り物） | #174 | `intervention/i49zzzzz_pipeline.py` | 7031 |
-| 137 | 別の書き手の新しい 2 組の二日分で、一本の履歴を一度だけ数える（I49zzzzz 段 9 の続き、未見の確認） | #176・#177 | `intervention/i49zzzzz_unseen176.py` | 7067 |
-| 138 | 反証が付いた初日の誤った訂正を、出典を選んで戻す（I49zzzzz 段 9 の続き、P0-A の 1 段目、作り物） | #181・#183 | `intervention/i49zzzzz_rollback.py` | 7096 |
-| 139 | 戻した訂正が、次の振り返りでまた入る件を切り分ける（I49zzzzz 段 9 の続き、開発比べ、作り物） | #185・#186 | `intervention/i49zzzzz_rollback.py` | 7128 |
-| 140 | 戻した後に届く発話: 言い直しと再観察、再評価と競合、点差の照合（I49zzzzz 段 9 の続き、開発比べ、作り物） | #188・#189 | `intervention/i49zzzzz_rollback2.py` | 7161 |
-| 141 | 点差の 2 つの欄と、寄与を 1 / 1/2 / 0 にする感度比べ（I49zzzzz 段 9 の続き、P0-A の 2 段目の入口、作り物） | #191・#192 | `intervention/i49zzzzz_rollback3.py` | 7208 |
-| 142 | 開発列 Z（寄与 0・出典を残す・現在の点差）を全部に通す、出典の入れ替え（I49zzzzz 段 9 の続き、作り物） | #194・#195 | `intervention/i49zzzzz_rollback4.py` | 7266 |
-| 143 | 波から対象の寄与を引く算術の確認（I49zzzzz 段 9 の続き、作り物。算術だけ） | #194・#196 | `intervention/i49zzzzz_rollback5.py` | 7309 |
-| 144 | 記録の鍵だけを替えて、波の読み出しの漏れを項ごとに分ける（I49zzzzz 段 9 の続き、作り物。算術だけ） | #198・#199・#201 | `intervention/i49zzzzz_rollback6.py` | 7341 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 130 | 休止中の振り返り（I49zzzzz 段 9 の下調べ、作り物 2 日分） | — | 開発 | — | #159・#162 | `intervention/i49zzzzz_reflect.py` | 6835 |
+| 131 | 解釈の変更と、その変更を成功と数える経験を分ける（I49zzzzz 段 9 の続き、作り物） | — | 開発 | 「参照（」 | #164 | `intervention/i49zzzzz_reflect.py` | 6868 |
+| 132 | 持ち越す経験の表し方を替える: 点差の組 / 問いの波 / 文字の二つ組（I49zzzzz 段 9 の続き、作り物） | — | 開発 | — | #166 | `intervention/i49zzzzz_reflect_wave.py` | 6898 |
+| 133 | 後報はどの用件を確かめたか（I49zzzzz 段 9 の続き、作り物） | — | 開発 | 「参照（」 | #168・#162 | `intervention/i49zzzzz_attach.py` | 6932 |
+| 134 | 用件に固有の手掛かりが照会に出ていたか（I49zzzzz 段 9 の続き、作り物） | — | 開発 | — | #170 | `intervention/i49zzzzz_attach.py` | 6967 |
+| 135 | 未確認の時に一度だけ聞き返す（I49zzzzz 段 9 の続き、作り物の参照試験） | 部品 | 開発 | 「参照の列」 | #172 | `intervention/i49zzzzz_askback.py` | 6996 |
+| 136 | 各段の実出力をつないだ一本の履歴（I49zzzzz 段 9 の続き、作り物） | — | 開発 | 「札を渡」・「作成者の札」・「参照の列」・「参照（」 | #174 | `intervention/i49zzzzz_pipeline.py` | 7031 |
+| 137 | 別の書き手の新しい 2 組の二日分で、一本の履歴を一度だけ数える（I49zzzzz 段 9 の続き、未見の確認） | — | 初見 | — | #176・#177 | `intervention/i49zzzzz_unseen176.py` | 7067 |
+| 138 | 反証が付いた初日の誤った訂正を、出典を選んで戻す（I49zzzzz 段 9 の続き、P0-A の 1 段目、作り物） | — | 開発 | 「作成者の札」・「参照（」 | #181・#183 | `intervention/i49zzzzz_rollback.py` | 7096 |
+| 139 | 戻した訂正が、次の振り返りでまた入る件を切り分ける（I49zzzzz 段 9 の続き、開発比べ、作り物） | — | 開発 | — | #185・#186 | `intervention/i49zzzzz_rollback.py` | 7128 |
+| 140 | 戻した後に届く発話: 言い直しと再観察、再評価と競合、点差の照合（I49zzzzz 段 9 の続き、開発比べ、作り物） | — | 開発 | — | #188・#189 | `intervention/i49zzzzz_rollback2.py` | 7161 |
+| 141 | 点差の 2 つの欄と、寄与を 1 / 1/2 / 0 にする感度比べ（I49zzzzz 段 9 の続き、P0-A の 2 段目の入口、作り物） | — | 開発 | — | #191・#192 | `intervention/i49zzzzz_rollback3.py` | 7208 |
+| 142 | 開発列 Z（寄与 0・出典を残す・現在の点差）を全部に通す、出典の入れ替え（I49zzzzz 段 9 の続き、作り物） | — | 開発 | — | #194・#195 | `intervention/i49zzzzz_rollback4.py` | 7266 |
+| 143 | 波から対象の寄与を引く算術の確認（I49zzzzz 段 9 の続き、作り物。算術だけ） | — | 開発 | — | #194・#196 | `intervention/i49zzzzz_rollback5.py` | 7309 |
+| 144 | 記録の鍵だけを替えて、波の読み出しの漏れを項ごとに分ける（I49zzzzz 段 9 の続き、作り物。算術だけ） | — | 開発 | — | #198・#199・#201 | `intervention/i49zzzzz_rollback6.py` | 7341 |
 
 ## 145〜192 節: 表し方の比べ・行の検索・離れた根拠・聞き返しの入口（P0-B）
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 145 | P0-B: 同じ入力・候補・判定で、表し方だけを替える（I49zzzzz 段 9 の続き、作り物。算術だけ） | #181・#201・#202 | `intervention/i49zzzzz_p0b.py` | 7384 |
-| 146 | P0-B の続き: 言い換えた問いから目的の記録を引けるか（I49zzzzz 段 9 の続き、作り物） | #204・#205・#202・#207 | `intervention/i49zzzzz_p0b2.py` | 7450 |
-| 147 | P0-B の続き: 問いの直前の発話で、引く記録が入れ替わるか（I49zzzzz 段 9 の続き、作り物） | #207・#210・#211・#214 | `intervention/i49zzzzz_p0b3.py` | 7506 |
-| 148 | P0-B の続き: 302 行の合成資料で、根拠の行を探せるか（I49zzzzz 段 9 の続き、作り物） | #210・#214・#215・#213・#217 | `intervention/i49zzzzz_p0b4.py` | 7555 |
-| 149 | P0-B の続き: 行の検索が効く範囲の追試 2 つ（I49zzzzz 段 9 の続き、作り物） | #217・#218・#220 | `intervention/i49zzzzz_p0b5.py` | 7598 |
-| 150 | P0-B の続き: 役を外から渡した時、貸し手を保存して取り出せるか（I49zzzzz 段 9 の続き、作り物。上限確認） | #220・#221・#223 | `intervention/i49zzzzz_p0b6.py` | 7633 |
-| 151 | P0-B の続き: 正解の行が既知の時、人名の位置が変わっても貸し手を同定できるか（I49zzzzz 段 9 の続き、作り物） | #223・#224 | `intervention/i49zzzzz_p0b7.py` | 7664 |
-| 152 | P0-B の続き: 検索で選んだ行の参照を、役の読み出しまで保てるか（I49zzzzz 段 9 の続き、作り物。試験用の接続） | #226・#227 | `intervention/i49zzzzz_p0b8.py` | 7702 |
-| 153 | P0-B の続き: 既存の木で、親を選んでから子を読み直すと行の検索は変わるか（I49zzzzz 段 9 の続き、作り物） | #229・#230 | `intervention/i49zzzzz_p0b9.py` | 7731 |
-| 154 | P0-B の続き: 束の長さをそろえた 16 行・2 束で、周りの行と提示順は親の選択に効くか（I49zzzzz 段 9 の続き、合成診断） | #232・#233・#235 | `intervention/i49zzzzz_p0b10.py` | 7766 |
-| 155 | P0-B の続き: 自然な短い場面で、答えに必要な 2 行を両方拾えるか（I49zzzzz 段 9 の続き、1 場面の手順の検算） | #239・#243 | `intervention/i49zzzzz_p0b11.py` | 7798 |
-| 156 | P0-B の続き: 最初に見つけた行から、離れた根拠へ戻れるか（I49zzzzz 段 9 の続き、1 場面の開発用診断） | #246・#247 | `intervention/i49zzzzz_p0b12.py` | 7828 |
-| 157 | P0-B の続き: 2 行目で同じ物を名詞で呼ぶ版と「それ」で呼ぶ版で、根拠を拾えるか（I49zzzzz 段 9 の続き、1 場面の開発用診断） | #249・#250・#251 | `intervention/i49zzzzz_p0b13.py` | 7858 |
-| 158 | P0-B の続き: まだ分からない事を尋ね直すと、離れた根拠に届くか（I49zzzzz 段 9 の続き、人が第二段の問いを組んだ開発診断） | #253・#254 | `intervention/i49zzzzz_p0b14.py` | 7889 |
-| 159 | P0-B の続き: 未知の道具の場面で、問いに要る関係が検索で残ったかを盲検で点検する（I49zzzzz 段 9 の続き、1 場面の盲検） | #258・#259・#260・#262・#257 | `intervention/i49zzzzz_p0b15.py` | 7922 |
-| 160 | P0-B の続き: 見つけた行の前後を読むだけで、用途の根拠に届くか（I49zzzzz 段 9 の続き、条件を見た後の追試・開発診断） | #262・#263 | `intervention/i49zzzzz_p0b16.py` | 7963 |
-| 161 | P0-B の続き: 操作と効果の間に一言を挟むと、前後 1 行は効果に届かなくなるか（I49zzzzz 段 9 の続き、未見の場面の対で位置の効果を検算） | #265・#266・#263・#268・#262 | `intervention/i49zzzzz_p0b17.py` | 7994 |
-| 162 | P0-B の続き: 場所を示す修飾を外した問いの言い換えで、効果の行は予算に残るか（I49zzzzz 段 9 の続き、既知資料への事後診断） | #268・#269 | `intervention/i49zzzzz_p0b18.py` | 8030 |
-| 163 | P0-B の続き: 似て非なる答えの対で、目的と結果を問う二問に平らな上位 3 行は何を返すか（I49zzzzz 段 9 の続き、札を伏せた 1 対） | #271・#272・#273・#274・#276 | `intervention/i49zzzzz_p0b19.py` | 8059 |
-| 164 | P0-B の続き: 未見の出来事を予測するための過去の事例の検索で、関係が同じ事例と語が似るだけの事例のどちらが先に返るか（I49zzzzz 段 9 の続き、札を伏せた 1 対） | #276・#277・#278・#279・#281 | `intervention/i49zzzzz_p0b20.py` | 8096 |
-| 165 | P0-B の続き: 過去の例が無ければ分からない合成課題で、事例の選択と、選んだ記録からの結果の受け渡しを分ける（I49zzzzz 段 9 の続き、1 対の合成課題） | #281・#282・#284 | `intervention/i49zzzzz_p0b21.py` | 8134 |
-| 166 | P0-B の続き: 出来事の中の照応を外から渡すと、別の物・別の名前の経験を関係で引けるか（I49zzzzz 段 9 の続き、上限診断） | #284・#287 | `intervention/i49zzzzz_p0b22.py` | 8166 |
-| 167 | P0-B の続き: 個体 ID の代わりに本文の名詞句をそのまま渡すと、166 節と同じ算式は何を選ぶか（I49zzzzz 段 9 の続き、開発診断。この系列の区切り） | #287・#288 | `intervention/i49zzzzz_p0b23.py` | 8198 |
-| 168 | P0-B の続き: 持ち主の行だけを替えた 3 版で、取得行と、取得行から人が答えられる事は分かれるか（I49zzzzz 段 9 の続き、開発用診断） | #303・#306・#307 | `intervention/i49zzzzz_p0b24.py` | 8228 |
-| 169 | P0-B の続き: 対象に合う部分を人が渡した時、今の採点器で 3 つの答えの候補を区別できるか（I49zzzzz 段 9 の続き、診断） | #309・#311・#312 | `intervention/i49zzzzz_p0b25.py` | 8260 |
-| 170 | P0-B の続き: 111 節の抜き出し器で、2 つの候補それぞれから掛かる先の述語を引くと、問いの述語に届く候補が 1 つに決まるか（I49zzzzz 段 9 の続き、外側の診断） | #314・#316・#317 | `intervention/i49zzzzz_p0b26.py` | 8295 |
-| 171 | P0-B の続き: 170 節の 1 つ目の節の接続の言い方だけを替えると、問いの述語は節の頭に残るか（I49zzzzz 段 9 の続き、外側の診断。この題材の語形の追試の区切り） | #319・#320 | `intervention/i49zzzzz_p0b27.py` | 8325 |
-| 172 | P0-B の続き: 別の書き手・別の題材の短い会話で、届ける物・相手・予定を問うと、上位 2 行・4 行に何が返るか（I49zzzzz 段 9 の続き、公開の 1 問診断） | #322・#323 | `intervention/i49zzzzz_p0b28.py` | 8354 |
-| 173 | P0-B の続き: 近傍取得の 2 条件を固定して、直前の発話が別件に成る別の会話に 1 回だけ当てる（I49zzzzz 段 9 の続き、公開の 1 問診断） | #327・#328 | `intervention/i49zzzzz_p0b29.py` | 8381 |
-| 174 | P0-B の続き: 173 節の会話で、156 節の二段のまま予定の行の本文で引き直すと、物の行・宛先の行へ戻れるか（I49zzzzz 段 9 の続き、公開の 1 問診断） | #330・#331 | `intervention/i49zzzzz_p0b30.py` | 8408 |
-| 175 | P0-B の続き: 173 節の会話を、114 節の開いている問いの板にそのまま読ませ、答え待ちを引き継げるか（I49zzzzz 段 9 の続き、公開の 1 問診断） | #333・#334 | `intervention/i49zzzzz_p0b31.py` | 8437 |
-| 176 | P0-B の続き: run150 の 1 会話で、話し手への呼び掛けの位置だけを替えると、板が選ぶ名前は入れ替わるか（I49zzzzz 段 9 の続き、公開の 1 例の対照） | #346・#345・#347 | `intervention/i49zzzzz_p0b32.py` | 8465 |
-| 177 | P0-B の続き: run153・run154 の対の会話で、板の答えと日誌の答えを例ごとに並べる（I49zzzzz 段 9 の続き、既読資料の開発診断） | #351・#352 | `intervention/i49zzzzz_p0b33.py`<br>`tools/i49zzzzz_p0b33_run.py` | 8492 |
-| 178 | P0-B の続き: run153・run154 の対の会話で、文の波で日誌と返事を比べた答えと従来の答えを並べる（I49zzzzz 段 9 の続き、既読資料の開発診断） | #358・#359 | `intervention/i49zzzzz_p0b34.py`<br>`tools/i49zzzzz_p0b34_run.py` | 8526 |
-| 179 | P0-B の続き: 波が断定した両方に通る版に、既存の聞き返し部品を繋ぐ（I49zzzzz 段 9 の続き、既読資料の会話例） | #361・#362 | `intervention/i49zzzzz_p0b35.py`<br>`tools/i49zzzzz_p0b35_run.py` | 8555 |
-| 180 | P0-B の続き: 179 節の聞き返しの入口は、明確な返事にも聞き返すか（I49zzzzz 段 9 の続き、既読資料の開発診断） | #364・#365 | `intervention/i49zzzzz_p0b35.py` | 8580 |
-| 181 | P0-B の続き: 二通りの波が一致したら進み、割れたら一度尋ねる案を、保存済み出力で机上に数え直す（I49zzzzz 段 9 の続き、既読資料の開発用の目安） | #367・#368 | `intervention/i49zzzzz_p0b36.py`<br>`tools/i49zzzzz_p0b36_run.py` | 8606 |
-| 182 | P0-B の続き: 聞き返しの後、作業名を言わない返事で用件に戻れるか（I49zzzzz 段 9 の続き、既読資料の会話例） | #370・#371・#363 | `intervention/i49zzzzz_p0b35.py`<br>`tools/i49zzzzz_p0b35_run.py` | 8635 |
-| 183 | P0-B の続き: 聞き返し直後の三つの返事を、日誌照合と波 2 方式に並べて渡す（I49zzzzz 段 9 の続き、既読資料の会話例） | #373・#374・#370 | `intervention/i49zzzzz_p0b37.py`<br>`tools/i49zzzzz_p0b37_run.py` | 8660 |
-| 184 | P0-B の続き: 主語は同じで、尋ねる関係だけを替えた 4 文の対照（I49zzzzz 段 9 の続き、既読資料の会話例） | #380・#381 | — | 8687 |
-| 185 | P0-B の続き: 別の書き手（Claude）の 6 文で、聞き返し後の返事を同じ方式で測る（I49zzzzz 段 9 の続き、既読資料の会話例） | #383・#385・#380・#384・#382・#386 | — | 8716 |
-| 186 | P0-B の続き: 集団を指す一語だけを置き換えて、作業2 寄りの偏りを分ける（I49zzzzz 段 9 の続き、既読資料の小さな診断） | #388・#389 | — | 8753 |
-| 187 | P0-B の続き: 波の初期選択を、休止中の振り返りに後報 3 種で渡す（I49zzzzz 段 9 の続き、既読資料の小さな対照） | #393・#394 | `intervention/i49zzzzz_p0b40.py`<br>`tools/i49zzzzz_p0b40_run.py` | 8782 |
-| 188 | P0-B の続き: 「言い間違いの訂正」と「別件の追加」を、既存の部品がどこまで分けられるか（机上の対応表、測定なし） | #396 | — | 8818 |
-| 189 | P0-B の続き: 既存の「未確認」の記録で、宛先が未確定の発話を残せるか（机上の照合、測定なし） | #398 | `intervention/i49zzzzz_pipeline.py` | 8836 |
-| 190 | P0-B の続き: 136 節の作例で、同じ後報を二つの部品に通して並べられるか（入力の確認、測定なし） | #400 | `intervention/i49zzzzz_pipeline.py` | 8859 |
-| 191 | P0-B の続き: 同じ後報を、用件の候補と記録の候補へ別々に当てて並べる（架空資料、観測経路の確認） | #402・#403 | `intervention/i49zzzzz_p0b41.py`<br>`tools/i49zzzzz_p0b41_run.py` | 8873 |
-| 192 | P0-B の続き: 宛先を保留した後報に、一度だけ聞き返した返答を当てる（架空資料、191 節の追試） | #405・#406 | — | 8901 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 145 | P0-B: 同じ入力・候補・判定で、表し方だけを替える（I49zzzzz 段 9 の続き、作り物。算術だけ） | — | 開発 | — | #181・#201・#202 | `intervention/i49zzzzz_p0b.py` | 7384 |
+| 146 | P0-B の続き: 言い換えた問いから目的の記録を引けるか（I49zzzzz 段 9 の続き、作り物） | — | 開発 | — | #204・#205・#202・#207 | `intervention/i49zzzzz_p0b2.py` | 7450 |
+| 147 | P0-B の続き: 問いの直前の発話で、引く記録が入れ替わるか（I49zzzzz 段 9 の続き、作り物） | — | 開発 | — | #207・#210・#211・#214 | `intervention/i49zzzzz_p0b3.py` | 7506 |
+| 148 | P0-B の続き: 302 行の合成資料で、根拠の行を探せるか（I49zzzzz 段 9 の続き、作り物） | — | 開発 | — | #210・#214・#215・#213・#217 | `intervention/i49zzzzz_p0b4.py` | 7555 |
+| 149 | P0-B の続き: 行の検索が効く範囲の追試 2 つ（I49zzzzz 段 9 の続き、作り物） | — | 開発 | — | #217・#218・#220 | `intervention/i49zzzzz_p0b5.py` | 7598 |
+| 150 | P0-B の続き: 役を外から渡した時、貸し手を保存して取り出せるか（I49zzzzz 段 9 の続き、作り物。上限確認） | — | 開発 | — | #220・#221・#223 | `intervention/i49zzzzz_p0b6.py` | 7633 |
+| 151 | P0-B の続き: 正解の行が既知の時、人名の位置が変わっても貸し手を同定できるか（I49zzzzz 段 9 の続き、作り物） | — | 開発 | — | #223・#224 | `intervention/i49zzzzz_p0b7.py` | 7664 |
+| 152 | P0-B の続き: 検索で選んだ行の参照を、役の読み出しまで保てるか（I49zzzzz 段 9 の続き、作り物。試験用の接続） | — | 開発 | — | #226・#227 | `intervention/i49zzzzz_p0b8.py` | 7702 |
+| 153 | P0-B の続き: 既存の木で、親を選んでから子を読み直すと行の検索は変わるか（I49zzzzz 段 9 の続き、作り物） | — | 開発 | — | #229・#230 | `intervention/i49zzzzz_p0b9.py` | 7731 |
+| 154 | P0-B の続き: 束の長さをそろえた 16 行・2 束で、周りの行と提示順は親の選択に効くか（I49zzzzz 段 9 の続き、合成診断） | 部品 | — | — | #232・#233・#235 | `intervention/i49zzzzz_p0b10.py` | 7766 |
+| 155 | P0-B の続き: 自然な短い場面で、答えに必要な 2 行を両方拾えるか（I49zzzzz 段 9 の続き、1 場面の手順の検算） | — | — | — | #239・#243 | `intervention/i49zzzzz_p0b11.py` | 7798 |
+| 156 | P0-B の続き: 最初に見つけた行から、離れた根拠へ戻れるか（I49zzzzz 段 9 の続き、1 場面の開発用診断） | 部品 | 開発 | — | #246・#247 | `intervention/i49zzzzz_p0b12.py` | 7828 |
+| 157 | P0-B の続き: 2 行目で同じ物を名詞で呼ぶ版と「それ」で呼ぶ版で、根拠を拾えるか（I49zzzzz 段 9 の続き、1 場面の開発用診断） | 部品 | 開発 | — | #249・#250・#251 | `intervention/i49zzzzz_p0b13.py` | 7858 |
+| 158 | P0-B の続き: まだ分からない事を尋ね直すと、離れた根拠に届くか（I49zzzzz 段 9 の続き、人が第二段の問いを組んだ開発診断） | 部品 | 開発 | — | #253・#254 | `intervention/i49zzzzz_p0b14.py` | 7889 |
+| 159 | P0-B の続き: 未知の道具の場面で、問いに要る関係が検索で残ったかを盲検で点検する（I49zzzzz 段 9 の続き、1 場面の盲検） | — | — | — | #258・#259・#260・#262・#257 | `intervention/i49zzzzz_p0b15.py` | 7922 |
+| 160 | P0-B の続き: 見つけた行の前後を読むだけで、用途の根拠に届くか（I49zzzzz 段 9 の続き、条件を見た後の追試・開発診断） | 部品 | 開発 | — | #262・#263 | `intervention/i49zzzzz_p0b16.py` | 7963 |
+| 161 | P0-B の続き: 操作と効果の間に一言を挟むと、前後 1 行は効果に届かなくなるか（I49zzzzz 段 9 の続き、未見の場面の対で位置の効果を検算） | — | 初見 | — | #265・#266・#263・#268・#262 | `intervention/i49zzzzz_p0b17.py` | 7994 |
+| 162 | P0-B の続き: 場所を示す修飾を外した問いの言い換えで、効果の行は予算に残るか（I49zzzzz 段 9 の続き、既知資料への事後診断） | 部品 | — | — | #268・#269 | `intervention/i49zzzzz_p0b18.py` | 8030 |
+| 163 | P0-B の続き: 似て非なる答えの対で、目的と結果を問う二問に平らな上位 3 行は何を返すか（I49zzzzz 段 9 の続き、札を伏せた 1 対） | — | — | — | #271・#272・#273・#274・#276 | `intervention/i49zzzzz_p0b19.py` | 8059 |
+| 164 | P0-B の続き: 未見の出来事を予測するための過去の事例の検索で、関係が同じ事例と語が似るだけの事例のどちらが先に返るか（I49zzzzz 段 9 の続き、札を伏せた 1 対） | — | 初見 | — | #276・#277・#278・#279・#281 | `intervention/i49zzzzz_p0b20.py` | 8096 |
+| 165 | P0-B の続き: 過去の例が無ければ分からない合成課題で、事例の選択と、選んだ記録からの結果の受け渡しを分ける（I49zzzzz 段 9 の続き、1 対の合成課題） | — | — | — | #281・#282・#284 | `intervention/i49zzzzz_p0b21.py` | 8134 |
+| 166 | P0-B の続き: 出来事の中の照応を外から渡すと、別の物・別の名前の経験を関係で引けるか（I49zzzzz 段 9 の続き、上限診断） | 部品 | — | — | #284・#287 | `intervention/i49zzzzz_p0b22.py` | 8166 |
+| 167 | P0-B の続き: 個体 ID の代わりに本文の名詞句をそのまま渡すと、166 節と同じ算式は何を選ぶか（I49zzzzz 段 9 の続き、開発診断。この系列の区切り） | 部品 | 開発 | — | #287・#288 | `intervention/i49zzzzz_p0b23.py` | 8198 |
+| 168 | P0-B の続き: 持ち主の行だけを替えた 3 版で、取得行と、取得行から人が答えられる事は分かれるか（I49zzzzz 段 9 の続き、開発用診断） | 部品 | 開発 | — | #303・#306・#307 | `intervention/i49zzzzz_p0b24.py` | 8228 |
+| 169 | P0-B の続き: 対象に合う部分を人が渡した時、今の採点器で 3 つの答えの候補を区別できるか（I49zzzzz 段 9 の続き、診断） | 部品 | — | — | #309・#311・#312 | `intervention/i49zzzzz_p0b25.py` | 8260 |
+| 170 | P0-B の続き: 111 節の抜き出し器で、2 つの候補それぞれから掛かる先の述語を引くと、問いの述語に届く候補が 1 つに決まるか（I49zzzzz 段 9 の続き、外側の診断） | 部品 | — | — | #314・#316・#317 | `intervention/i49zzzzz_p0b26.py` | 8295 |
+| 171 | P0-B の続き: 170 節の 1 つ目の節の接続の言い方だけを替えると、問いの述語は節の頭に残るか（I49zzzzz 段 9 の続き、外側の診断。この題材の語形の追試の区切り） | 部品 | 開発 | — | #319・#320 | `intervention/i49zzzzz_p0b27.py` | 8325 |
+| 172 | P0-B の続き: 別の書き手・別の題材の短い会話で、届ける物・相手・予定を問うと、上位 2 行・4 行に何が返るか（I49zzzzz 段 9 の続き、公開の 1 問診断） | 部品 | — | — | #322・#323 | `intervention/i49zzzzz_p0b28.py` | 8354 |
+| 173 | P0-B の続き: 近傍取得の 2 条件を固定して、直前の発話が別件に成る別の会話に 1 回だけ当てる（I49zzzzz 段 9 の続き、公開の 1 問診断） | 部品 | — | — | #327・#328 | `intervention/i49zzzzz_p0b29.py` | 8381 |
+| 174 | P0-B の続き: 173 節の会話で、156 節の二段のまま予定の行の本文で引き直すと、物の行・宛先の行へ戻れるか（I49zzzzz 段 9 の続き、公開の 1 問診断） | 部品 | — | — | #330・#331 | `intervention/i49zzzzz_p0b30.py` | 8408 |
+| 175 | P0-B の続き: 173 節の会話を、114 節の開いている問いの板にそのまま読ませ、答え待ちを引き継げるか（I49zzzzz 段 9 の続き、公開の 1 問診断） | 部品 | — | — | #333・#334 | `intervention/i49zzzzz_p0b31.py` | 8437 |
+| 176 | P0-B の続き: run150 の 1 会話で、話し手への呼び掛けの位置だけを替えると、板が選ぶ名前は入れ替わるか（I49zzzzz 段 9 の続き、公開の 1 例の対照） | — | — | — | #346・#345・#347 | `intervention/i49zzzzz_p0b32.py` | 8465 |
+| 177 | P0-B の続き: run153・run154 の対の会話で、板の答えと日誌の答えを例ごとに並べる（I49zzzzz 段 9 の続き、既読資料の開発診断） | 部品 | 開発 | — | #351・#352 | `intervention/i49zzzzz_p0b33.py`<br>`tools/i49zzzzz_p0b33_run.py` | 8492 |
+| 178 | P0-B の続き: run153・run154 の対の会話で、文の波で日誌と返事を比べた答えと従来の答えを並べる（I49zzzzz 段 9 の続き、既読資料の開発診断） | 部品 | 開発 | — | #358・#359 | `intervention/i49zzzzz_p0b34.py`<br>`tools/i49zzzzz_p0b34_run.py` | 8526 |
+| 179 | P0-B の続き: 波が断定した両方に通る版に、既存の聞き返し部品を繋ぐ（I49zzzzz 段 9 の続き、既読資料の会話例） | — | — | — | #361・#362 | `intervention/i49zzzzz_p0b35.py`<br>`tools/i49zzzzz_p0b35_run.py` | 8555 |
+| 180 | P0-B の続き: 179 節の聞き返しの入口は、明確な返事にも聞き返すか（I49zzzzz 段 9 の続き、既読資料の開発診断） | 部品 | 開発 | — | #364・#365 | `intervention/i49zzzzz_p0b35.py` | 8580 |
+| 181 | P0-B の続き: 二通りの波が一致したら進み、割れたら一度尋ねる案を、保存済み出力で机上に数え直す（I49zzzzz 段 9 の続き、既読資料の開発用の目安） | — | 開発 | — | #367・#368 | `intervention/i49zzzzz_p0b36.py`<br>`tools/i49zzzzz_p0b36_run.py` | 8606 |
+| 182 | P0-B の続き: 聞き返しの後、作業名を言わない返事で用件に戻れるか（I49zzzzz 段 9 の続き、既読資料の会話例） | — | — | — | #370・#371・#363 | `intervention/i49zzzzz_p0b35.py`<br>`tools/i49zzzzz_p0b35_run.py` | 8635 |
+| 183 | P0-B の続き: 聞き返し直後の三つの返事を、日誌照合と波 2 方式に並べて渡す（I49zzzzz 段 9 の続き、既読資料の会話例） | — | — | — | #373・#374・#370 | `intervention/i49zzzzz_p0b37.py`<br>`tools/i49zzzzz_p0b37_run.py` | 8660 |
+| 184 | P0-B の続き: 主語は同じで、尋ねる関係だけを替えた 4 文の対照（I49zzzzz 段 9 の続き、既読資料の会話例） | — | — | — | #380・#381 | — | 8687 |
+| 185 | P0-B の続き: 別の書き手（Claude）の 6 文で、聞き返し後の返事を同じ方式で測る（I49zzzzz 段 9 の続き、既読資料の会話例） | — | — | — | #383・#385・#380・#384・#382・#386 | — | 8716 |
+| 186 | P0-B の続き: 集団を指す一語だけを置き換えて、作業2 寄りの偏りを分ける（I49zzzzz 段 9 の続き、既読資料の小さな診断） | 部品 | — | — | #388・#389 | — | 8753 |
+| 187 | P0-B の続き: 波の初期選択を、休止中の振り返りに後報 3 種で渡す（I49zzzzz 段 9 の続き、既読資料の小さな対照） | — | — | 「試験側が」 | #393・#394 | `intervention/i49zzzzz_p0b40.py`<br>`tools/i49zzzzz_p0b40_run.py` | 8782 |
+| 188 | P0-B の続き: 「言い間違いの訂正」と「別件の追加」を、既存の部品がどこまで分けられるか（机上の対応表、測定なし） | — | — | 「試験側が」 | #396 | — | 8818 |
+| 189 | P0-B の続き: 既存の「未確認」の記録で、宛先が未確定の発話を残せるか（机上の照合、測定なし） | — | — | 「作成者の札」・「試験側が」 | #398 | `intervention/i49zzzzz_pipeline.py` | 8836 |
+| 190 | P0-B の続き: 136 節の作例で、同じ後報を二つの部品に通して並べられるか（入力の確認、測定なし） | — | — | — | #400 | `intervention/i49zzzzz_pipeline.py` | 8859 |
+| 191 | P0-B の続き: 同じ後報を、用件の候補と記録の候補へ別々に当てて並べる（架空資料、観測経路の確認） | 部品 | 開発 | — | #402・#403 | `intervention/i49zzzzz_p0b41.py`<br>`tools/i49zzzzz_p0b41_run.py` | 8873 |
+| 192 | P0-B の続き: 宛先を保留した後報に、一度だけ聞き返した返答を当てる（架空資料、191 節の追試） | — | 開発 | — | #405・#406 | — | 8901 |
 
 ## 193〜219 節: 試験環境の会話段・章読み・窓口・観測器・役割と出来事の照合
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 193 | 試験環境「栞」の会話段: 計測器の受け入れと、予備の 8 会話（架空資料、作り手 2 人、性能の推定には使わない） | #413・#417・#419 | `intervention/i49zzzzz_shiori.py`<br>`tools/i49zzzzz_shiori_run.py` | 8929 |
-| 194 | 試験環境「栞」の会話段: 予備 60 本の追加 52 本（架空資料、作り手 2 人、性能の推定には使わない） | #424・#425・#426・#427 | — | 8991 |
-| 195 | 栞の診断二つ: 宛先の外れの二文字と、聞き返しの診断枠（架空資料、性能の推定には使わない） | #431・#432・#434・#435 | — | 9020 |
-| 196 | 栞の章読み段 v0.1: 開発用の短編 S01 で、章の順次入力・指定位置の出力・再開を一巡する（架空資料、長編の性能は推定しない） | #437・#438・#440 | — | 9047 |
-| 197 | 栞の窓口 v0.2: 開発用の短編 S02 で、上位 3・順位順の追加・前後からの追加を比べる（架空資料、性能の推定には使わない） | #446・#448・#449 | `tools/i49zzzzz_shiori_chapter_run.py` | 9077 |
-| 198 | 栞の窓口 v0.2: 二文の位置だけを入れ替えた対 S03N/F で、追加の二つのやり方を比べる（架空資料、性能の推定には使わない） | #451・#452・#449 | — | 9104 |
-| 199 | 栞の窓口 v0.3: 生の点を残し、明かす文だけを言い換えた S03F2 で B が拾えるかを見る（架空資料、開発後の対照、未知作品の成績に入れない） | #454・#455 | — | 9130 |
-| 200 | 栞の選択の段: 入出力の契約 v0.1 と、既存の部品で埋まる欄（架空資料、ことゆいの回答は未接続） | #457・#459 | `intervention/i49zzzzz_shiori_select.py` | 9158 |
-| 201 | 栞の観測器 v0.1: 「誰が誰に何をしたか」の 3 例を既存の解析に通し、取り出せる物と未接続の所を分ける（架空の例、観測だけ） | #459 | — | 9200 |
-| 202 | 栞の観測器 v0.2: 鍵にするとき落ちる情報を語の表で残し、入れ替え・語順違い・行き先の「に」を並べる（架空の例、観測だけ） | #461 | — | 9242 |
-| 203 | 栞の観測器 v0.2: 同じ 5 本文に「渡したのは誰」と「受け取ったのは誰」を当て、既存の欄で表せる差と、学ぶ必要がありそうな対応を分ける（架空の例、観測だけ） | #463 | — | 9302 |
-| 204 | 栞: 二つの叙述の間の役割の対応を、経験の対から数えられるか（既存の入口の確認と、参考の共起集計。架空の例） | #465・#446 | — | 9340 |
-| 205 | 栞・役割の数 v0.1: 経験の対の数を保存して未使用の文へ支持数を読み出す、5 条件の参考比較（架空の例、栞の中だけ） | #467・#468 | — | 9397 |
-| 206 | 栞の問いからの仮配線 v0.1: 役割を手渡さず、問いの「誰」の係り方から鍵を取って、凍結した表へ読み出す（架空の例、栞の中だけ） | #470・#471 | — | 9451 |
-| 207 | 栞の問いからの仮配線 v0.1 の対照: 渡した物・否定・予定を変えた 4 本文で、支持が出来事の成立を区別するか（架空の例、栞の中だけ） | #473・#476 | — | 9490 |
-| 208 | 栞・属性の表 v0.1 の N/T 比較: 架空の 4 場面×3 問で、柄と時点を人物へ結ぶ枠がどこまで届くか（試験側の枠、栞の中だけ） | #474・#479・#480 | — | 9533 |
-| 209 | 栞・属性の表 v0.1 の参考対照 K3b: 昼の文の省略と参照を試験側が解消すると、昼の行は結べるが、回想に昼が混ざる（架空の例、栞の中だけ） | #482・#483 | — | 9591 |
-| 210 | 栞・仮番号の対照 v0.1: 試験側が切り出した二つの出来事に仮番号を付けても、後報の照合は番号なしと同じ（使い捨ての試験状態、架空の例） | #475・#486・#487 | — | 9637 |
-| 211 | 栞・番号の結び v0.1: 状況の鍵に番号の波を結んでも、後報からの読み出しは基準の「出典照合 → 付番表」と同じ向きで、交差の揺れが乗るだけ（使い捨ての試験状態、架空の例） | #489・#491・#492 | — | 9689 |
-| 212 | 栞・番号の結び v0.2 の対称性の点検: 同じ文を二つの出典に置くと、B0 は厳密に同点、W は番号由来の偏りが残る（使い捨ての試験状態、架空の例） | #494・#495 | — | 9746 |
-| 213 | 出来事が実際に起きたかの入口: 物・否定・予定は語の表には係り先つきで見えるが、支持にも状況波の印にも届かない（既存の出力を 1 回、架空の例） | #497・#498 | — | 9790 |
-| 214 | 栞・述語の読み出し v0.1: 否定がどの出来事に掛かるかは、動詞ごとの行に位置つきで出る。現行の機構は自力では答えない（観察だけ、架空の例） | #500・#501 | — | 9844 |
-| 215 | 栞・出来事の照合 v0.1: 役割付きの照合は、語の同じ逆向きの出来事を分けて、根拠の行を単独 1 位にする。該当なしは順位だけでは出ない（試験側の仮の窓口、架空の例） | #503・#504 | — | 9905 |
-| 216 | 栞・出来事の照合 v0.1 を受け手から述べた文へ: 意味の通る文は役割付きで取り落とし、逆向きの文が単独 1 位になる（試験側の仮の窓口、架空の例） | #506・#507・#504 | — | 9957 |
-| 217 | 栞・向き付き対応の当て v0.1: 凍結した C の表は、受け手から述べた文の n と物にだけ発火し、動詞の違う対照には発火しない（試験側の仮の窓口、架空の例） | #509・#510 | — | 9995 |
-| 218 | 栞・向き付き対応の当て v0.1 で送り主の 2×2: 問いの主語が「が」の時だけ、送り主の支持が甲に戻る（試験側の仮の窓口、架空の例） | #512・#513 | — | 10043 |
-| 219 | 栞: 既存の開発用 24 文の一例を、述語の読み出しと出来事の照合へ渡す（入口と出口の確かめ、新しいコードなし） | #515・#516・#518 | — | 10080 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 193 | 試験環境「栞」の会話段: 計測器の受け入れと、予備の 8 会話（架空資料、作り手 2 人、性能の推定には使わない） | — | 開発 | — | #413・#417・#419 | `intervention/i49zzzzz_shiori.py`<br>`tools/i49zzzzz_shiori_run.py` | 8929 |
+| 194 | 試験環境「栞」の会話段: 予備 60 本の追加 52 本（架空資料、作り手 2 人、性能の推定には使わない） | — | 開発 | — | #424・#425・#426・#427 | — | 8991 |
+| 195 | 栞の診断二つ: 宛先の外れの二文字と、聞き返しの診断枠（架空資料、性能の推定には使わない） | 部品 | 開発 | — | #431・#432・#434・#435 | — | 9020 |
+| 196 | 栞の章読み段 v0.1: 開発用の短編 S01 で、章の順次入力・指定位置の出力・再開を一巡する（架空資料、長編の性能は推定しない） | — | 開発 | — | #437・#438・#440 | — | 9047 |
+| 197 | 栞の窓口 v0.2: 開発用の短編 S02 で、上位 3・順位順の追加・前後からの追加を比べる（架空資料、性能の推定には使わない） | — | 開発 | 「試験側が」 | #446・#448・#449 | `tools/i49zzzzz_shiori_chapter_run.py` | 9077 |
+| 198 | 栞の窓口 v0.2: 二文の位置だけを入れ替えた対 S03N/F で、追加の二つのやり方を比べる（架空資料、性能の推定には使わない） | — | 開発 | — | #451・#452・#449 | — | 9104 |
+| 199 | 栞の窓口 v0.3: 生の点を残し、明かす文だけを言い換えた S03F2 で B が拾えるかを見る（架空資料、開発後の対照、未知作品の成績に入れない） | — | 開発 | — | #454・#455 | — | 9130 |
+| 200 | 栞の選択の段: 入出力の契約 v0.1 と、既存の部品で埋まる欄（架空資料、ことゆいの回答は未接続） | — | 開発 | — | #457・#459 | `intervention/i49zzzzz_shiori_select.py` | 9158 |
+| 201 | 栞の観測器 v0.1: 「誰が誰に何をしたか」の 3 例を既存の解析に通し、取り出せる物と未接続の所を分ける（架空の例、観測だけ） | — | — | — | #459 | — | 9200 |
+| 202 | 栞の観測器 v0.2: 鍵にするとき落ちる情報を語の表で残し、入れ替え・語順違い・行き先の「に」を並べる（架空の例、観測だけ） | — | — | — | #461 | — | 9242 |
+| 203 | 栞の観測器 v0.2: 同じ 5 本文に「渡したのは誰」と「受け取ったのは誰」を当て、既存の欄で表せる差と、学ぶ必要がありそうな対応を分ける（架空の例、観測だけ） | — | — | — | #463 | — | 9302 |
+| 204 | 栞: 二つの叙述の間の役割の対応を、経験の対から数えられるか（既存の入口の確認と、参考の共起集計。架空の例） | — | — | 「試験側が」 | #465・#446 | — | 9340 |
+| 205 | 栞・役割の数 v0.1: 経験の対の数を保存して未使用の文へ支持数を読み出す、5 条件の参考比較（架空の例、栞の中だけ） | — | — | 「試験側が」・「明示して渡」 | #467・#468 | — | 9397 |
+| 206 | 栞の問いからの仮配線 v0.1: 役割を手渡さず、問いの「誰」の係り方から鍵を取って、凍結した表へ読み出す（架空の例、栞の中だけ） | — | — | 「試験側が」 | #470・#471 | — | 9451 |
+| 207 | 栞の問いからの仮配線 v0.1 の対照: 渡した物・否定・予定を変えた 4 本文で、支持が出来事の成立を区別するか（架空の例、栞の中だけ） | — | — | — | #473・#476 | — | 9490 |
+| 208 | 栞・属性の表 v0.1 の N/T 比較: 架空の 4 場面×3 問で、柄と時点を人物へ結ぶ枠がどこまで届くか（試験側の枠、栞の中だけ） | — | — | 「試験側が」 | #474・#479・#480 | — | 9533 |
+| 209 | 栞・属性の表 v0.1 の参考対照 K3b: 昼の文の省略と参照を試験側が解消すると、昼の行は結べるが、回想に昼が混ざる（架空の例、栞の中だけ） | — | — | 「試験側が」 | #482・#483 | — | 9591 |
+| 210 | 栞・仮番号の対照 v0.1: 試験側が切り出した二つの出来事に仮番号を付けても、後報の照合は番号なしと同じ（使い捨ての試験状態、架空の例） | — | — | 「試験側が」 | #475・#486・#487 | — | 9637 |
+| 211 | 栞・番号の結び v0.1: 状況の鍵に番号の波を結んでも、後報からの読み出しは基準の「出典照合 → 付番表」と同じ向きで、交差の揺れが乗るだけ（使い捨ての試験状態、架空の例） | — | — | 「試験側が」 | #489・#491・#492 | — | 9689 |
+| 212 | 栞・番号の結び v0.2 の対称性の点検: 同じ文を二つの出典に置くと、B0 は厳密に同点、W は番号由来の偏りが残る（使い捨ての試験状態、架空の例） | — | — | — | #494・#495 | — | 9746 |
+| 213 | 出来事が実際に起きたかの入口: 物・否定・予定は語の表には係り先つきで見えるが、支持にも状況波の印にも届かない（既存の出力を 1 回、架空の例） | — | — | — | #497・#498 | — | 9790 |
+| 214 | 栞・述語の読み出し v0.1: 否定がどの出来事に掛かるかは、動詞ごとの行に位置つきで出る。現行の機構は自力では答えない（観察だけ、架空の例） | 部品 | — | — | #500・#501 | — | 9844 |
+| 215 | 栞・出来事の照合 v0.1: 役割付きの照合は、語の同じ逆向きの出来事を分けて、根拠の行を単独 1 位にする。該当なしは順位だけでは出ない（試験側の仮の窓口、架空の例） | — | — | — | #503・#504 | — | 9905 |
+| 216 | 栞・出来事の照合 v0.1 を受け手から述べた文へ: 意味の通る文は役割付きで取り落とし、逆向きの文が単独 1 位になる（試験側の仮の窓口、架空の例） | — | — | — | #506・#507・#504 | — | 9957 |
+| 217 | 栞・向き付き対応の当て v0.1: 凍結した C の表は、受け手から述べた文の n と物にだけ発火し、動詞の違う対照には発火しない（試験側の仮の窓口、架空の例） | — | — | — | #509・#510 | — | 9995 |
+| 218 | 栞・向き付き対応の当て v0.1 で送り主の 2×2: 問いの主語が「が」の時だけ、送り主の支持が甲に戻る（試験側の仮の窓口、架空の例） | — | — | — | #512・#513 | — | 10043 |
+| 219 | 栞: 既存の開発用 24 文の一例を、述語の読み出しと出来事の照合へ渡す（入口と出口の確かめ、新しいコードなし） | — | 開発 | — | #515・#516・#518 | — | 10080 |
 
 ## 220〜228 節: 200 問の状況波あり／なし・返事の対象を選ぶ・属性で選ぶ
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 220 | 200 問の状況波あり／なし v0.1: 返答の行の波で宛先を当てると、別の人への返答の誤確定が 50 から 11 に減る（架空資料、試験側の比べ） | #522・#523・#524 | — | 10147 |
-| 221 | 前提と仮定の小さな観察: 今ある三つの読み出しでは、返事によって「決まった」だけが選んで変わる出力は得られない（架空の例、観察だけ） | #528・#529・#530 | — | 10200 |
-| 222 | 返事の対象を選ぶ: 返事の行の波で二つの提案から選ぶと 20/24。字面が重なる対象は全部当たり、重ならない対象は半分（架空の例、試験側の補助あり） | #532・#533 | — | 10270 |
-| 223 | 属性で対象を選ぶ比べ v0.1: 語板の属性をそのまま足すと 16/24。言い換えで指した品は当たるが、人のクラスの数に引かれて別の所が外れる。全語平均を引くと下がる（架空の例、試験側の補助あり） | #535・#537・#539 | — | 10330 |
-| 224 | 人物の入れ替え 4 件: 全帯の足し合わせは、品の種類よりも「人として読まれた名」の側を選ぶ。品を入れ替えても選ぶ行は動かない（架空の例、反証の小試験） | #541・#542 | — | 10400 |
-| 225 | 行全体と参照語だけの比べ（診断用）: 答えた人の語が人のクラスを持たない材料では、行全体でも品の交差が出た。名の語は語板に項目が無く、名の手掛かりは判定できない（架空の例、試験側の補助あり） | #544・#545 | — | 10455 |
-| 226 | 主語 1 語だけを替える対照: 返事の主語を人のクラスを持たない語に替えると、人の寄与差が消え、選択が品の入れ替えに追随した（架空の例） | #547・#548 | — | 10517 |
-| 227 | 提案の選択と否定の読みを同じ件で並べる観察: 二つの信号は別々の部品の中で 4/4 読めるが、合わせる欄が無く、否定の返事も確定として出る（架空の例、試験側の補助あり、観察だけ） | #550・#553・#551・#552 | — | 10567 |
-| 228 | 二段の会話と述語二つの返事: 現行版は 0/6・0/4。肯否の照合 v0.2 は、同じ問いが本文の追加で出典付きの肯定に変わる所だけ通り、問いの言い方と主題の解析で残りは入口が閉じた（架空の例） | #559・#561・#565・#563・#564・#566 | — | 10607 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 220 | 200 問の状況波あり／なし v0.1: 返答の行の波で宛先を当てると、別の人への返答の誤確定が 50 から 11 に減る（架空資料、試験側の比べ） | — | 開発 | — | #522・#523・#524 | — | 10147 |
+| 221 | 前提と仮定の小さな観察: 今ある三つの読み出しでは、返事によって「決まった」だけが選んで変わる出力は得られない（架空の例、観察だけ） | 部品 | — | — | #528・#529・#530 | — | 10200 |
+| 222 | 返事の対象を選ぶ: 返事の行の波で二つの提案から選ぶと 20/24。字面が重なる対象は全部当たり、重ならない対象は半分（架空の例、試験側の補助あり） | — | — | — | #532・#533 | — | 10270 |
+| 223 | 属性で対象を選ぶ比べ v0.1: 語板の属性をそのまま足すと 16/24。言い換えで指した品は当たるが、人のクラスの数に引かれて別の所が外れる。全語平均を引くと下がる（架空の例、試験側の補助あり） | — | — | — | #535・#537・#539 | — | 10330 |
+| 224 | 人物の入れ替え 4 件: 全帯の足し合わせは、品の種類よりも「人として読まれた名」の側を選ぶ。品を入れ替えても選ぶ行は動かない（架空の例、反証の小試験） | — | — | — | #541・#542 | — | 10400 |
+| 225 | 行全体と参照語だけの比べ（診断用）: 答えた人の語が人のクラスを持たない材料では、行全体でも品の交差が出た。名の語は語板に項目が無く、名の手掛かりは判定できない（架空の例、試験側の補助あり） | 部品 | — | 「試験側が」 | #544・#545 | — | 10455 |
+| 226 | 主語 1 語だけを替える対照: 返事の主語を人のクラスを持たない語に替えると、人の寄与差が消え、選択が品の入れ替えに追随した（架空の例） | — | — | — | #547・#548 | — | 10517 |
+| 227 | 提案の選択と否定の読みを同じ件で並べる観察: 二つの信号は別々の部品の中で 4/4 読めるが、合わせる欄が無く、否定の返事も確定として出る（架空の例、試験側の補助あり、観察だけ） | 部品 | — | — | #550・#553・#551・#552 | — | 10567 |
+| 228 | 二段の会話と述語二つの返事: 現行版は 0/6・0/4。肯否の照合 v0.2 は、同じ問いが本文の追加で出典付きの肯定に変わる所だけ通り、問いの言い方と主題の解析で残りは入口が閉じた（架空の例） | — | — | — | #559・#561・#565・#563・#564・#566 | — | 10607 |
 
 ## 229〜242 節: 問いの入口（肯否・物の場所・担い手）と、読み出しの診断
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 229 | 問いの入口 v0.1: 通常の入口の回答の欄で、同じ問いが「保留」から「出典付きの肯定」に変わる 1 対が読めた。別人の行は保留のまま。疑問の語の問いは未接続（架空の例） | #569・#572 | — | 10660 |
-| 230 | 物の現在地: 通常の入口の回答の欄で、置いた場所 → 運んだ先 の更新が出典付きで読め、人だけが動いた文の地名は採らなかった（架空の例、3 件） | #574・#577 | — | 10707 |
-| 231 | 物の現在地の反例 4 件: 予測どおり 3 件で外れた。当たった 1 件も、外れた 1 件と出力が全項目で同じだった（架空の例、直していない） | #579・#580 | — | 10751 |
-| 232 | 配置した時点の担い手: 規則の行と出来事の行を場所の句で結び、通常の入口の回答の欄で 2/2 読めた。第 2 段の一致は、後の行を見ていないだけの一致（架空の例） | #579・#582 | — | 10791 |
-| 233 | 元の 6 件の一括と、時点の比較: 同じ版の 1 回で 6 件とも形は出た。「置いた時点」と「いま」の対は 0/1、適用の対象でない物は誤確定した（架空の例、直していない） | #584・#585 | — | 10841 |
-| 234 | 別の題材（器の印・中身・担い手の配置の交換）: 凍結した入口は 7 件とも保留。入口の 1 か所で止まり、その先にも未接続が 3 か所並んでいた（架空の例、直していない） | #559・#584・#587 | — | 10888 |
-| 235 | 新しい 200 問を凍結した入口で 1 回: 妥当な回答 0、誤確定 34、全件保留の基準（100）に対して保留の正解は 75。届かないだけでなく、問いの型を取り違えて答えた（直していない） | #560・#589・#590・#593 | — | 10922 |
-| 236 | 関係を人が与えた時の読み出しの比べ: 付け直す仮付与と状況の板は 10 件で全件一致。差を作ったのは方式の名ではなく、付け直すかどうかと、個体に結ぶか語に結ぶかだった（補助付き診断） | #559・#589・#593・#594 | — | 10976 |
-| 237 | 工程の題材（何で作ったか）: 凍結した入口は 3 件とも保留。既存の述語の行からは「出来事と、その手段の名詞」の一辺だけが位置付きで読め、入れ替えにも追随した。対象の品までの辺 3 本は無い（新しい実装なし） | #559・#596・#597 | — | 11018 |
-| 238 | 工程の題材で欠けた辺を人が与える: 辺 4 本がそろえば対象から手段までたどれた。修飾の形で 1 本を自動に替えると、反例で過剰に結んだ（補助付き診断） | #598・#599・#600 | — | 11069 |
-| 239 | 指示の語の指し先: 候補が 1 つの文だけ決まり、補助は 1 本外せた。指差しで指し先が入れ替わる対は 0/1、1 つの言及が 2 つの個体を指す文は誤確定した（直していない） | #603・#604 | — | 11120 |
-| 240 | 指差しで指し先を選ぶ方式: 決まりを先に固定し、未使用の対照 4 件で、入れ替わる対の両方を分け、言及だけ・無関係の指差しでは保留した（試験部品。この枝は一区切り） | #606・#608・#607・#609 | — | 11175 |
-| 241 | 独立した書き手の 3 会話を通常の入口で 1 回: 18 回答とも保留。後半を足しても回答は変わらず、入口の最初の部品は発話を 1 つも候補にしなかった（直していない） | #606・#608・#611・#612・#614 | — | 11216 |
-| 242 | 発話の書式だけを変えた対: 引用の記号を付けると候補が戻り、4 条件とも確定に回った。確定した答えは返事の中身ではなく、問いの側の発話そのものだった（直していない） | #616・#617・#614・#619 | — | 11292 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 229 | 問いの入口 v0.1: 通常の入口の回答の欄で、同じ問いが「保留」から「出典付きの肯定」に変わる 1 対が読めた。別人の行は保留のまま。疑問の語の問いは未接続（架空の例） | 通常入口 | — | — | #569・#572 | — | 10660 |
+| 230 | 物の現在地: 通常の入口の回答の欄で、置いた場所 → 運んだ先 の更新が出典付きで読め、人だけが動いた文の地名は採らなかった（架空の例、3 件） | 通常入口 | — | — | #574・#577 | — | 10707 |
+| 231 | 物の現在地の反例 4 件: 予測どおり 3 件で外れた。当たった 1 件も、外れた 1 件と出力が全項目で同じだった（架空の例、直していない） | — | — | — | #579・#580 | — | 10751 |
+| 232 | 配置した時点の担い手: 規則の行と出来事の行を場所の句で結び、通常の入口の回答の欄で 2/2 読めた。第 2 段の一致は、後の行を見ていないだけの一致（架空の例） | 通常入口 | — | — | #579・#582 | — | 10791 |
+| 233 | 元の 6 件の一括と、時点の比較: 同じ版の 1 回で 6 件とも形は出た。「置いた時点」と「いま」の対は 0/1、適用の対象でない物は誤確定した（架空の例、直していない） | — | — | — | #584・#585 | — | 10841 |
+| 234 | 別の題材（器の印・中身・担い手の配置の交換）: 凍結した入口は 7 件とも保留。入口の 1 か所で止まり、その先にも未接続が 3 か所並んでいた（架空の例、直していない） | — | — | — | #559・#584・#587 | — | 10888 |
+| 235 | 新しい 200 問を凍結した入口で 1 回: 妥当な回答 0、誤確定 34、全件保留の基準（100）に対して保留の正解は 75。届かないだけでなく、問いの型を取り違えて答えた（直していない） | — | — | — | #560・#589・#590・#593 | — | 10922 |
+| 236 | 関係を人が与えた時の読み出しの比べ: 付け直す仮付与と状況の板は 10 件で全件一致。差を作ったのは方式の名ではなく、付け直すかどうかと、個体に結ぶか語に結ぶかだった（補助付き診断） | 部品 | — | — | #559・#589・#593・#594 | — | 10976 |
+| 237 | 工程の題材（何で作ったか）: 凍結した入口は 3 件とも保留。既存の述語の行からは「出来事と、その手段の名詞」の一辺だけが位置付きで読め、入れ替えにも追随した。対象の品までの辺 3 本は無い（新しい実装なし） | — | — | — | #559・#596・#597 | — | 11018 |
+| 238 | 工程の題材で欠けた辺を人が与える: 辺 4 本がそろえば対象から手段までたどれた。修飾の形で 1 本を自動に替えると、反例で過剰に結んだ（補助付き診断） | 部品 | — | — | #598・#599・#600 | — | 11069 |
+| 239 | 指示の語の指し先: 候補が 1 つの文だけ決まり、補助は 1 本外せた。指差しで指し先が入れ替わる対は 0/1、1 つの言及が 2 つの個体を指す文は誤確定した（直していない） | — | — | — | #603・#604 | — | 11120 |
+| 240 | 指差しで指し先を選ぶ方式: 決まりを先に固定し、未使用の対照 4 件で、入れ替わる対の両方を分け、言及だけ・無関係の指差しでは保留した（試験部品。この枝は一区切り） | 部品 | — | — | #606・#608・#607・#609 | — | 11175 |
+| 241 | 独立した書き手の 3 会話を通常の入口で 1 回: 18 回答とも保留。後半を足しても回答は変わらず、入口の最初の部品は発話を 1 つも候補にしなかった（直していない） | 通常入口 | — | 「試験側が」 | #606・#608・#611・#612・#614 | — | 11216 |
+| 242 | 発話の書式だけを変えた対: 引用の記号を付けると候補が戻り、4 条件とも確定に回った。確定した答えは返事の中身ではなく、問いの側の発話そのものだった（直していない） | — | — | — | #616・#617・#614・#619 | — | 11292 |
 
 ## 243〜247 節: 最小の認知循環の完成試験と、思考の波の経路
 
-| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |
-|---|---|---|---|---|
-| 243 | 物の場所の読み出しを「受けた時に保存」と「問いで読む」に分ける（下準備。出力は変えない） | #622・#623 | `intervention/i49zzzzz_shiori_where.py` | 11357 |
-| 244 | 最小の認知循環の完成試験 v1 の初回の基準測定: 問いの前の状態は診断の欄で見えたが、保留・選好・引用の読み分け・未見例への利用は出なかった。入口は 29 回中 19 回、前の発話の文字列を回答にした（直していない） | #622・#625・#626・#623 | `tools/i49zzzzz_cycle_run.py` | 11395 |
-| 245 | 思考の波の経路 v0.1: 昔の内面の器を「受けた時に保存する」経路に繋ぐと、割れた報告で保留し、別の話者の報告で選好が出て、待つと薄れた。引用は見分けない（試験部品、開発比べ） | #628 | `intervention/i49a_inner_vessel.py`<br>`intervention/i49zzzzz_think_wave.py` | 11468 |
-| 246 | 問いの入口 v0.4: 旧欄の結果を「返事の宛先」へ移すと、質問の丸写しと別の品の報告を返す回答は消えた。割れた報告を最後の行で断定する点は入口に出たまま残る（通常入口、開発比べ） | #631・#632 | `intervention/i49zzzzz_situation_front.py` | 11526 |
-| 247 | 出どころの読み v0.1: 報告のすぐ前の行から「誰が確かめた事か」を読み、出どころごとに 1 回だけ数えると、引用・伝言の 6 件は割れのまま、自分で確かめた 4 件だけ選好が出た。話者の人数で数える対照は 12 件とも選好（試験部品、開発対照） | #631・#634 | `intervention/i49zzzzz_source_wave.py`<br>`tools/i49zzzzz_source_wave_run.py` | 11576 |
+| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |
+|---|---|---|---|---|---|---|---|
+| 243 | 物の場所の読み出しを「受けた時に保存」と「問いで読む」に分ける（下準備。出力は変えない） | — | — | — | #622・#623 | `intervention/i49zzzzz_shiori_where.py` | 11357 |
+| 244 | 最小の認知循環の完成試験 v1 の初回の基準測定: 問いの前の状態は診断の欄で見えたが、保留・選好・引用の読み分け・未見例への利用は出なかった。入口は 29 回中 19 回、前の発話の文字列を回答にした（直していない） | 部品 | 初見 | — | #622・#625・#626・#623 | `tools/i49zzzzz_cycle_run.py` | 11395 |
+| 245 | 思考の波の経路 v0.1: 昔の内面の器を「受けた時に保存する」経路に繋ぐと、割れた報告で保留し、別の話者の報告で選好が出て、待つと薄れた。引用は見分けない（試験部品、開発比べ） | 部品 | 開発 | — | #628 | `intervention/i49a_inner_vessel.py`<br>`intervention/i49zzzzz_think_wave.py` | 11468 |
+| 246 | 問いの入口 v0.4: 旧欄の結果を「返事の宛先」へ移すと、質問の丸写しと別の品の報告を返す回答は消えた。割れた報告を最後の行で断定する点は入口に出たまま残る（通常入口、開発比べ） | 通常入口 | 開発 | — | #631・#632 | `intervention/i49zzzzz_situation_front.py` | 11526 |
+| 247 | 出どころの読み v0.1: 報告のすぐ前の行から「誰が確かめた事か」を読み、出どころごとに 1 回だけ数えると、引用・伝言の 6 件は割れのまま、自分で確かめた 4 件だけ選好が出た。話者の人数で数える対照は 12 件とも選好（試験部品、開発対照） | 部品 | 開発 | 「試験側が」 | #631・#634 | `intervention/i49zzzzz_source_wave.py`<br>`tools/i49zzzzz_source_wave_run.py` | 11576 |

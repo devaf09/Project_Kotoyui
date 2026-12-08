@@ -4,7 +4,7 @@
 docs/sections_index.md に書く。手では書き換えない。節を足したら、これを回して作り直す（tests/test_sections_index.py が、古くなっていないかを確かめる）。
 題は記録の見出しの写しで、言い換えない。結果の一行は、見出しの「:」より後ろに書いてある物をそのまま使う。
 使い方: python tools/make_sections_index.py [出力.md]
-手で置いた値: テーマの帯の区切り（THEMES）と、1 節に並べる掲示板の番号の数（8）・ファイルの数（4）。
+手で置いた値: 3 つの欄で拾う語の一覧（ENTRY・FRESH・GIVEN）、テーマの帯の区切り（THEMES）と、1 節に並べる掲示板の番号の数（8）・ファイルの数（4）。
 """
 from __future__ import annotations
 
@@ -33,6 +33,21 @@ HEAD = re.compile(r"^## (\d+)\. (.*)$")
 BOARD = re.compile(r"#(\d{2,4})(?!\d)")
 FILE = re.compile(r"(?:intervention|tools)/(?:past/)?[A-Za-z0-9_]+\.py")
 N_BOARD, N_FILE = 8, 4
+# 研究担当の案（#631）で足した 3 つの欄。語を機械で拾うだけで、中身を読んだ判定ではない。拾えなければ「—」。
+ENTRY = (("通常入口", ("通常入口", "通常の入口")), ("部品", ("試験部品", "部品単独", "参照試験", "観測経路", "観察だけ", "診断")))
+FRESH = (("初見", ("未見", "初見")), ("開発", ("開発", "作り物", "追試", "架空資料")))
+GIVEN = ("札を渡", "作成者の札", "試験側が", "明示して渡", "参照の列", "参照（")
+
+
+def tags(title, table):
+    """見出しの語から欄の値を拾う（両方有れば両方）。"""
+    return "・".join(name for name, words in table if any(w in title for w in words)) or "—"
+
+
+def given(body):
+    """本文に出る「測定側から渡した」事を示す語を、決めた一覧からそのまま拾う。"""
+    text = "\n".join(body)
+    return "・".join("「%s」" % w for w in GIVEN if w in text) or "—"
 
 
 def sections(text):
@@ -63,7 +78,8 @@ def row(sec):
     files, nf = uniq(FILE.findall(text), N_FILE)
     b = "・".join("#" + x for x in boards) + (" ほか" if nb > N_BOARD else "")
     f = "<br>".join("`%s`" % x for x in files) + ("<br>ほか" if nf > N_FILE else "")
-    return "| %d | %s | %s | %s | %d |" % (num, title.replace("|", "／"), b or "—", f or "—", pos)
+    return "| %d | %s | %s | %s | %s | %s | %s | %d |" % (num, title.replace("|", "／"), tags(title, ENTRY), tags(title, FRESH), given(body),
+                                                    b or "—", f or "—", pos)
 
 
 def theme_of(num):
@@ -80,13 +96,17 @@ def build(text):
              "`python tools/make_sections_index.py` で作り直す（手で書き換えない）。元は [i49_inner_vessel.md](i49_inner_vessel.md) の見出しで、題はその写し。",
              "読み方の案内と、今の状態（使っている・閉じた・未接続）は [experiments_index.md](experiments_index.md) の 6 節。部品と道具の一覧は [parts_list.md](parts_list.md)。",
              "掲示板の欄は、その節に出てくる投稿の番号（出た順、%d 個まで）。ファイルの欄は、その節に出てくる部品と道具（出た順、%d 個まで）。" % (N_BOARD, N_FILE),
+             "入口か部品・初見か開発 の欄は、見出しに書いてある語を機械で拾った物（通常入口 = 「通常入口」「通常の入口」、部品 = 「試験部品」「参照試験」「診断」など、"
+             "初見 = 「未見」「初見」、開発 = 「開発」「作り物」「追試」「架空資料」）。見出しに無ければ「—」で、「—」は未分類の意味。",
+             "渡した情報 の欄は、本文に出る決まった語（%s）を拾った物。語が出るだけで、渡した事の判定ではない（「渡さない」と書いた節も拾う）。読む時の手掛かりに使う。" % "・".join(GIVEN),
              "全部で %d 節。" % len(secs), ""]
     last = None
     for s in secs:
         t = theme_of(s[0])
         if t != last:
             nums = [x[0] for x in secs if theme_of(x[0]) == t]
-            lines += ["", "## %d〜%d 節: %s" % (nums[0], nums[-1], t), "", "| 節 | 題（記録の見出しの写し） | 掲示板 | 部品・道具 | 行 |", "|---|---|---|---|---|"]
+            lines += ["", "## %d〜%d 節: %s" % (nums[0], nums[-1], t), "", "| 節 | 題（記録の見出しの写し） | 入口か部品 | 初見か開発 | 渡した情報（本文の語） | 掲示板 | 部品・道具 | 行 |",
+                      "|---|---|---|---|---|---|---|---|"]
             last = t
         lines.append(row(s))
     return "\n".join(lines) + "\n"
