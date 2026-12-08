@@ -46,7 +46,7 @@ def observe(spec, SW, F, parse, front_version=None):
                                         説明の読み={k: v for k, v in st["説明"].items()})
             front = F.ANSWERS[front_version](dict(id=wname + "・" + cname, lines=lines, question=q), parse)
             rec["通常の入口"] = dict(版=front_version, 返事の宛先=front["返事の宛先"], 回答の出所=front["回答の出所"], 回答=front["回答"],
-                                保留の理由=front.get("保留の理由"), 回答の根拠=front["根拠"])
+                                保留の理由=front.get("保留の理由"), 回答の根拠=front["根拠"], 思考の波=front.get("思考の波"))
             out[wname + "・" + cname] = rec
     return out
 
