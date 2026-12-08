@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 724 個。
+全部で 725 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -396,6 +396,7 @@
 | `i49zzzz_target_verb_run.py` | I49zzzz: 対象に掛かる述語と後ろの言い方から、状態を学ぶ。読み方は `intervention/i49zzzz_target_verb.py` の頭に書いた。 |
 | `i49zzzzz_alias_note_run.py` | I49zzzzz 段 6（run156）: 本人が一度説明した呼び名を、後の返事の読みに使えるか（研究担当の案 = 掲示板 #114）。読み方は `intervention/i49zzzzz_demo_log.py` の `measure_alias` の上に書いた。 |
 | `i49zzzzz_attr_surface_run.py` | 属性で対象を選ぶ比べ v0.1（掲示板 #535・#536）の実行。採点の表は読まない。 |
+| `i49zzzzz_cycle_run.py` | 最小の認知循環の完成試験 v1（掲示板 #625）の観測の道具。部品は変えない。測るだけ。 |
 | `i49zzzzz_demo_log_run.py` | I49zzzzz 段 5 の下調べ: 短い実演日誌で教えた「物・動作 → 作業」を、対の会話の返事から読み出す。読み方は `intervention/i49zzzzz_demo_log.py` の頭に書いた。 |
 | `i49zzzzz_edge_probe_run.py` | 辺の窓口 v0.2（補助付き診断）の実行。 |
 | `i49zzzzz_p0b33_run.py` | I49zzzzz P0-B の続き（掲示板 #351）: run153・run154 の会話で、板の答えと保存済みの日誌の答えを並べる。読み方は `intervention/i49zzzzz_p0b33.py` の頭に書いた。 |
