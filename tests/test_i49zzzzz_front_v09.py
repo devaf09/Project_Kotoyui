@@ -89,3 +89,12 @@ def test_say2_makes_sentences_for_a_split_hold_a_yes_no_answer_and_each_hop():
     hop = SAY.say2(_ask("甲「丙は表に」", "乙「表は裏の台に」", "己「表は脇の台に」", q=Q), Q, fake)
     assert hop["文"] == "丙は表の台にある。表は、裏の台という報告と脇の台という報告がある。" and hop["辿りの文"] == 1
     assert SAY.say2(_ask(*OFFERS), QY, fake)["文"] is None and SAY.say2(_ask("甲「丙は表に」", q=Q), Q, None)["文"] is None
+
+
+def test_talk_versions_can_answer_one_shot_items_the_same_as_hearing_the_lines_then_asking():
+    item = dict(id="x", lines=[*OFFERS, "丁「丙は運ばない」"], question=QY)
+    one = F.run([item], parse, version=F.VERSION9)
+    assert one["版"] == F.VERSION9 and one["出力"]["x"] == _ask(*item["lines"]) and one["回答の出所の集計"] == {F.J.FROM_REPLY: 1}
+    assert F.run([item], parse, version=F.VERSION7)["出力"]["x"]["回答"] == F.S.HOLD
+    place = dict(id="y", lines=["甲「丙は表に」", "乙「丙は裏に」"], question=Q)
+    assert F.run([place], parse, version=F.VERSION7)["出力"]["y"]["回答"] == F.answer5(place, parse)["回答"] == F.S.HOLD

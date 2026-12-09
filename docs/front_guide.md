@@ -40,8 +40,8 @@
 
 | 道具 | 入力の形 | 使う場面 |
 |---|---|---|
-| `i49zzzzz_situation_front_run.py --version v0.3〜v0.5` | 問いの一覧（本文＋問い） | 1 問ずつ作り直して答える版 |
-| `i49zzzzz_cycle_run.py --version v0.3〜v0.5` | 完成試験の一巡 | 同上 |
+| `i49zzzzz_situation_front_run.py --version v0.3〜v0.5・v0.7・v0.9` | 問いの一覧（本文＋問い） | 1 問ずつ作り直して答える。v0.7・v0.9 は本文の行を順に受けてから 1 回問う（聞き返しなし） |
+| `i49zzzzz_cycle_run.py --version v0.3〜v0.5・v0.7・v0.9` | 完成試験の一巡 | 同上 |
 | `i49zzzzz_source_wave_run.py --front v0.4・v0.5` | 出どころの 12 条件 | 247・248 節 |
 | `i49zzzzz_front_talk_run.py --version v0.6・v0.7 [--waits]` | 完成試験の一巡 | 状態の持ち越しと待ち |
 | `i49zzzzz_front_ask_run.py --versions v0.6,v0.7,v0.8` | 場面と、聞き返しへの返事 | 聞き返し（250・251 節） |
