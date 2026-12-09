@@ -278,6 +278,10 @@ def _seen(res):
         P.mark(PT_OUT, "回答: " + str(res["回答の出所"]), 回答=res["回答"], 根拠=res["根拠"])
     else:
         P.mark(PT_OUT, "保留: " + str(res["保留の理由"]).split(": ")[0], 保留の理由=res["保留の理由"], 内訳=res.get("保留の内訳"))
+    tw = res.get("思考の波")
+    if tw:                                                       # 場所の問い: 票の並び（数だけ。題材の語は入れない）
+        sup = sorted((float(c["支持"]) for c in tw["候補"]), reverse=True)
+        P.mark(PT_VOTE, str(tw["状態"]), 候補の数=len(sup), 支持=sup, 支持の計=sum(sup), 支持の差=tw["支持の差"], 支持の比=tw["支持の比"], 幅=SW.T.MARGIN)
     return res
 
 
@@ -332,4 +336,4 @@ VERSION6 = "問いの入口 v0.6"
 VERSION7 = "問いの入口 v0.7"
 VERSION8 = "問いの入口 v0.8"
 VERSION9 = "問いの入口 v0.9"
-PT_HEAR, PT_BACK, PT_ROAD, PT_OUT, PT_ITEM = "入口.受ける", "入口.聞き返す", "入口.問いの道", "入口.問いの出口", "入口.一問"
+PT_HEAR, PT_BACK, PT_ROAD, PT_OUT, PT_ITEM, PT_VOTE = "入口.受ける", "入口.聞き返す", "入口.問いの道", "入口.問いの出口", "入口.一問", "入口.票"

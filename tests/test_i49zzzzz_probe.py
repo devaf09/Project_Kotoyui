@@ -94,3 +94,13 @@ def test_the_noun_gap_is_counted_only_when_the_nouns_do_not_line_up():
     got = P.at(marks, Y.PT_GAP)
     assert [(m["印"], m["欠け"], m["問いの名詞"], m["本文に在る欠け"]) for m in got] == [
         ("欠け 1（問いの名詞はそれだけ） / 欠けた名詞は本文の述語に付いていない", 1, 1, 0)]
+
+
+def test_the_vote_mark_carries_numbers_only_and_names_the_state_of_the_wave():
+    with P.watch() as marks:
+        L.run([T.DAY1, T.DAY2], T.parse)
+    got = P.at(marks, F.PT_VOTE)
+    assert [m["印"] for m in got] == [F.SW.T.SPLIT, F.SW.T.HAVE, F.SW.T.SPLIT]
+    assert [m["候補の数"] for m in got] == [2, 2, 2] and all(m["幅"] == F.SW.T.MARGIN for m in got)
+    assert [round(x) for x in got[1]["支持"]] == [2, 1] and abs(got[0]["支持の差"]) < F.SW.T.MARGIN <= got[1]["支持の差"]
+    assert not any(w in _dump(got) for w in ("甲", "乙", "丙", "丁", "戊", "表", "裏"))
