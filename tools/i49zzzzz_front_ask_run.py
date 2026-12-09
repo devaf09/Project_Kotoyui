@@ -1,9 +1,9 @@
 """問いの入口 v0.7（聞き返しと訂正の取り下げ）の観測の道具。v0.6 を対照に並べる。
 
-  python tools/i49zzzzz_front_ask_run.py --input <仕様.json> --out <出力.json>
-仕様.json = {"初期": [行], "問い": 文, "場面": {名: {"行": [行], "返事": {名: 行 か null}}}}
+  python tools/i49zzzzz_front_ask_run.py --input <仕様.json> --out <出力.json> [--versions v0.6,v0.7,v0.8]（既定は v0.6,v0.7）
+仕様.json = {"初期": [行], "問い": 文, "場面": {名: {"行": [行], "返事": {名: 行 か 行の一覧 か null}}}}
 人が読んだ答え・期待は入れない（入っていたら止まる）。
-場面ごと・版ごと（v0.6、v0.7）に: 初期＋場面の行を受ける → 1 回目の問い → 聞き返し（ask_back。v0.6 は常に無し）→ 返事ごとに同じ状態から分かれ、
+場面ごと・版ごとに: 初期＋場面の行を受ける → 1 回目の問い → 聞き返し（ask_back。v0.6 は常に無し）→ 返事ごとに同じ状態から分かれ、
 返事の行を受ける（null は返事なし）→ 2 回目の問い。質問が出なかった版でも、返事の行はそのまま受けさせて並べる（聞き返しの決まり無しで同じ行が来た時の対照）。
 手で置いた値: 無し（観測の並べ方だけ）。
 """
@@ -29,13 +29,14 @@ def brief(a, talk):
                 聞き返しの記録=a.get("聞き返しの記録"), 最後に受けた行のした事=talk["波"]["記録"][-1]["刻み"] if talk["波"]["記録"] else None)
 
 
-def observe(spec, F, parse):
+def observe(spec, F, parse, versions=None):
+    versions = versions or (F.VERSION6, F.VERSION7)
     assert set(spec) <= ALLOWED, sorted(set(spec) - ALLOWED)
     q, out = spec["問い"], {}
     for name, sc in spec["場面"].items():
         assert set(sc) <= SCENE, sorted(set(sc) - SCENE)
         rec = dict(行=spec["初期"] + sc["行"], 版={})
-        for ver in (F.VERSION6, F.VERSION7):
+        for ver in versions:
             t = F.open_talk(version=ver)
             for s in rec["行"]:
                 t = F.hear(t, s, parse)
@@ -43,7 +44,9 @@ def observe(spec, F, parse):
             t1, asked = F.ask_back(t, first)
             replies = {}
             for rname, line in sc.get("返事", {}).items():
-                t2 = t1 if line is None else F.hear(t1, line, parse)
+                t2 = t1
+                for one in ([] if line is None else line if isinstance(line, list) else [line]):
+                    t2 = F.hear(t2, one, parse)
                 second = F.ask(t2, q, parse)
                 replies[rname] = dict(返事の行=line, 二回目=brief(second, t2), もう一度の質問=F.ask_back(t2, second)[1])
             rec["版"][ver] = dict(一回目=brief(first, t), 質問=asked, 返事ごと=replies)
@@ -55,12 +58,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--input", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--versions", default="v0.6,v0.7")
     a = ap.parse_args()
     import i49zzzzz_situation_front as F
     from i49zzzzz_shiori_run import make_parse
     with open(a.input, encoding="utf-8") as f:
         spec = json.load(f)
-    res = dict(版=[F.VERSION6, F.VERSION7], 質問の文=F.ASK_BACK, 観測=observe(spec, F, make_parse()))
+    vers = [dict(zip(("v0.6", "v0.7", "v0.8"), (F.VERSION6, F.VERSION7, F.VERSION8)))[v] for v in a.versions.split(",")]
+    res = dict(版=vers, 質問の文=F.ASK_BACK, 観測=observe(spec, F, make_parse(), vers))
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
 
