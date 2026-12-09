@@ -65,3 +65,21 @@ def test_tally_holds_only_point_and_label_names():
         L.run([T.DAY1, T.DAY2], T.parse)
     text = _dump(P.tally(marks))
     assert not any(w in text for w in ("甲", "乙", "丙", "丁", "戊", "表", "裏"))   # 数だけなら題材の語は出ない
+
+
+def test_the_yesno_match_says_how_far_each_question_got():
+    import test_i49zzzzz_shiori_yesno as YT
+    Y = YT.Y
+
+    def label(lines, q):
+        plain = Y.decide(lines, q, YT.parse)
+        with P.watch() as marks:
+            assert _dump(Y.decide(lines, q, YT.parse)) == _dump(plain)          # 開けても出力は同じ
+        return [m["印"] for m in P.at(marks, Y.PT_MATCH)], [m["印"] for m in P.at(marks, Y.PT_ASKED)]
+
+    one = lambda s: [dict(ID="L1", 文=s)]                             # noqa: E731
+    assert label(one("置いた"), "問丙") == (["結べた: 肯定"], ["疑問の述語が本文に無い"])
+    assert label(one("提案"), "問丙だけ") == (["提案だけ"], ["疑問の述語が本文に有る"])
+    assert label(one("乙置かず"), "問丙") == (["別の行為者だけ"], ["疑問の述語が本文に無い"])
+    assert label(one("置いた"), "問丁だけ") == (["同じ原形の述語は有るが名詞が合わない"], ["疑問の述語が本文に無い"])
+    assert label([], "問丙") == (["同じ原形の述語が本文に無い"], ["疑問の述語が本文に無い"])
