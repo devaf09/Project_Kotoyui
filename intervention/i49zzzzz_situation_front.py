@@ -20,6 +20,11 @@ v0.5（持ち主の依頼 12/09「可能な限り導入を始めて」、answer5
   波の読みが 選好あり か 場所あり（候補 1 つ）なら、回答はその場所。回答の出所 = 「思考の波の読み」、根拠 = 票に成った行と出どころ。
   割れ なら 保留（理由「報告が割れた」）。どちらでも候補・支持・出典・不明の出典を「思考の波」の欄に付ける。消さない。
   入口は状態を持ち越さない（問いの度に本文から作り直す）。時間で薄れる働きは入口では出ない。ほかの決まり（2・2c・3・返事の宛先）は v0.4 のまま。
+v0.6（責任者 12/09、状態の持ち越し。open_talk・hear・wait・ask）: 答え方の決まりは v0.5 のまま。違いは状態の持ち方だけ。
+  会話の間、受けた行の一覧と思考の波の状態を持ち続ける。行は来た時に 1 度だけ波に受けさせる。問いは状態を変えない。wait で入力なしに時間が進む。
+  待たなければ、同じ行を同じ順で受けた v0.5 と同じ回答に成る（試験で確かめる）。待つと支持が薄れ、選好が割れに戻りうる（245 節と同じ働き）。
+  場所の問い以外（肯否・担い手・返事の宛先）は、受けた行の一覧から問いの度に読む（v0.4 のまま。波の状態は使わない）。
+  報告が割れて保留した時は「保留の内訳」の欄に、候補の場所ごとの出どころ・出どころ不明の報告の数・場所の行を並べる。回答は保留のまま（244 節の「候補を並べる保留」）。
 手で置いた値: 疑問の語の一覧 WH、場所の疑問の語 WHERE。人の疑問の語は担い手の読み出しの WHO。
 """
 from __future__ import annotations
@@ -111,17 +116,10 @@ def wave_read(item, parse, dims=S.RC.DIMS):
     return SW.read(st, item["question"], parse), {k: v for k, v in st["説明"].items()}
 
 
-def answer5(item, parse, dims=S.RC.DIMS):
-    """v0.5。v0.4 の場所の問いの答え方だけを、出どころで数える思考の波の読みに差し替える。"""
-    old, yn, wh, where, wr, who, rr = _parts(item, parse, dims)
-    done = old["状態"] != S.HOLD
-    dest = dict(状態=old["状態"], 行=old["宛先"], 問いの件=old["問いの件"], 発話=old["答え"] if done else None, 根拠の行=old["根拠の行"])
-    out = dict(状況波=old, 肯否の照合=yn, 物の場所=wr, 担い手=rr, 疑問の語=wh, 返事の宛先=dest, 思考の波=None)
-    if not (where and wr["状態"] == "場所あり"):
-        return _content(out, yn, wh, where, wr, who, rr)
-    tw, ex = wave_read(item, parse, dims)
-    out["思考の波"] = dict(版=SW.VERSION, 波の版=SW.T.VERSION, 状態=tw["状態"], 候補=tw["候補"], 支持の差=tw["支持の差"], 支持の比=tw["支持の比"],
-                       説明の読み=ex)
+def _from_wave(out, tw, ex):
+    """思考の波の読み（tw）から、場所の問いの回答を決める（v0.5 と v0.6 で同じ決まり）。"""
+    out = dict(out, 思考の波=dict(版=SW.VERSION, 波の版=SW.T.VERSION, 状態=tw["状態"], 候補=tw["候補"], 支持の差=tw["支持の差"],
+                             支持の比=tw["支持の比"], 説明の読み=ex))
     if tw["状態"] not in (SW.T.HAVE, SW.T.ONE):
         return dict(out, 回答=S.HOLD, 回答の出所=None, 根拠=[], 保留の理由=SPLIT_WHY)
     best = [c for c in tw["候補"] if c["場所"] in tw["答え"]]
@@ -129,6 +127,53 @@ def answer5(item, parse, dims=S.RC.DIMS):
            if not e.get("取り下げ")]
     return dict(out, 回答="・".join(tw["答え"]), 回答の出所=FROM_THINK, 根拠=src or [dict(行=int(n)) for c in best for n in c["場所の行"]],
                 保留の理由=None)
+
+
+def _base5(item, parse, dims):
+    old, yn, wh, where, wr, who, rr = _parts(item, parse, dims)
+    done = old["状態"] != S.HOLD
+    dest = dict(状態=old["状態"], 行=old["宛先"], 問いの件=old["問いの件"], 発話=old["答え"] if done else None, 根拠の行=old["根拠の行"])
+    out = dict(状況波=old, 肯否の照合=yn, 物の場所=wr, 担い手=rr, 疑問の語=wh, 返事の宛先=dest, 思考の波=None)
+    return out, (yn, wh, where, wr, who, rr)
+
+
+def answer5(item, parse, dims=S.RC.DIMS):
+    """v0.5。v0.4 の場所の問いの答え方だけを、出どころで数える思考の波の読みに差し替える。"""
+    out, rest = _base5(item, parse, dims)
+    where, wr = rest[2], rest[3]
+    if not (where and wr["状態"] == "場所あり"):
+        return _content(out, *rest)
+    return _from_wave(out, *wave_read(item, parse, dims))
+
+
+def open_talk(dims=S.RC.DIMS):
+    """v0.6: 会話の間ずっと持つ状態を作る。受けた行の一覧と、出どころで数える思考の波（更新あり・否定を除く）。"""
+    return dict(版=VERSION6, 行=[], 波=SW.new("出どころ", dims, update=True, skip_neg=True), 待った刻み=0)
+
+
+def hear(talk, text, parse):
+    """1 行受ける。→ 新しい状態（元は変えない）。行の ID は受けた順の番号。"""
+    lines = talk["行"] + [text]
+    return dict(talk, 行=lines, 波=SW.receive(talk["波"], dict(ID=str(len(lines)), 文=text), parse))
+
+
+def wait(talk, n):
+    """入力なしで n 刻み進める。→ 新しい状態。"""
+    return dict(talk, 波=SW.T.wait(talk["波"], n), 待った刻み=talk["待った刻み"] + int(n))
+
+
+def ask(talk, question, parse, dims=S.RC.DIMS):
+    """問い。状態は変えない。場所の問いは持っている波の状態から読む（本文から作り直さない）。ほかの問いは受けた行の一覧から v0.4 と同じに読む。"""
+    out, rest = _base5(dict(id=None, lines=talk["行"], question=question), parse, dims)
+    out = dict(out, 刻み=int(talk["波"]["器"].t), 待った刻み=talk["待った刻み"])
+    where, wr = rest[2], rest[3]
+    if not (where and wr["状態"] == "場所あり"):
+        return _content(out, *rest)
+    res = _from_wave(out, SW.read(talk["波"], question, parse), {k: v for k, v in talk["波"]["説明"].items()})
+    if res["回答"] == S.HOLD:                                      # 保留の時は、割れた候補と出どころを並べて返す（回答は保留のまま）
+        res["保留の内訳"] = [dict(場所=c["場所"], 出どころ=[e["出どころ"] for p in c["出典"] for e in p["行"] if not e.get("取り下げ")],
+                             出どころ不明の報告=len(c["不明の出典"]), 場所の行=c["場所の行"]) for c in res["思考の波"]["候補"]]
+    return res
 
 
 def run(items, parse, dims=S.RC.DIMS, version=None):
@@ -146,3 +191,4 @@ def run(items, parse, dims=S.RC.DIMS, version=None):
 ANSWERS = {VERSION: answer, "問いの入口 v0.4": answer4, "問いの入口 v0.5": answer5}
 VERSION4 = "問いの入口 v0.4"
 VERSION5 = "問いの入口 v0.5"
+VERSION6 = "問いの入口 v0.6"
