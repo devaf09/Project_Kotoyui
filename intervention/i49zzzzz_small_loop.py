@@ -1,0 +1,74 @@
+"""小さな認知循環 v0.1（責任者 12/09 15:25「今ある機構をつないで、一度、小さな認知循環を通してみたい」）。
+
+新しい機構は足さない。今ある部品を 1 本につなぐだけの薄い通し口:
+  読む            = 問いの入口 v0.9 の hear（出どころで数える思考の波）
+  矛盾に気づく    = 場所の問いの保留「報告が割れた」と、保留の内訳（候補と出どころ）
+  聞き返す        = v0.7 の ask_back（決まった質問を 1 回）。返事は台本の次の行（相手が答える。参照試験）
+  判断する        = 入口の回答。割れた保留で、出どころの経験が候補を 1 つ出す時だけ「仮の答え」と書く（下の決まり）
+  経験を残す      = 出どころの経験 v0.1（割れた保留が後で回答に変わった時だけ、支持・反証を出典付きで足す）
+  翌日に使う      = 日ごとに会話の状態（波）は作り直し、経験だけを持ち越す。次の日の割れた保留で、経験の読みが判断に出る
+判断の欄（この通し口で足した唯一の決まり）:
+  回答      = 入口が回答を出した（中身と出所は入口のまま）
+  仮の答え  = 入口は保留（報告が割れた）で、出どころの経験の「経験からの候補」が有る。中身 = その候補、出所 = 出どころの経験、経験の出典を付ける
+  保留      = それ以外の保留（理由は入口のまま）
+入口の回答そのものは変えない（保留は保留のまま）。仮の答えは解答成功に数えない（採点では保留と分けて別の欄に数える）。
+手で置いた値: 判断の 3 つの名、日ごとに波を作り直して経験だけ持ち越す事。しきい値・係数は無い。
+"""
+from __future__ import annotations
+
+import i49zzzzz_situation_front as F
+import i49zzzzz_source_exp as E
+
+VERSION = "小さな認知循環 v0.1"
+ANSWER, LEAN, HOLD = "回答", "仮の答え", "保留"
+
+
+def new():
+    """持ち越す物は経験だけ。"""
+    return dict(版=VERSION, 日=0, 経験=E.new())
+
+
+def judge(answer, lean, exp):
+    """入口の回答と経験の読み → 判断の欄。"""
+    if answer["回答"] != F.S.HOLD:
+        return dict(種類=ANSWER, 中身=answer["回答"], 出所=answer["回答の出所"], 経験の出典=[])
+    if lean and lean["経験からの候補"] is not None:
+        who = [s for r in lean["候補ごと"] if r["場所"] == lean["経験からの候補"] for s in r["出どころ"]]
+        return dict(種類=LEAN, 中身=lean["経験からの候補"], 出所=E.VERSION,
+                    経験の出典=[dict(出どころ=e["出どころ"], 結果=e["結果"], 日=e["出典"].get("日"), 物=e["出典"]["物"]) for e in exp["経験"] if e["出どころ"] in who])
+    return dict(種類=HOLD, 中身=None, 出所=None, 理由=answer["保留の理由"], 経験の出典=[])
+
+
+def day(mind, steps, parse, say=None):
+    """1 日分の台本（行・問い・待つ の並び）を通す。→ (新しい持ち越し, 問いごとの記録)。say = 文にする関数（無ければ文なし）。
+    会話の状態は日ごとに作り直す。経験と、決着していない控えは持ち越す。"""
+    today = mind["日"] + 1
+    t, exp, rows = F.open_talk(version=F.VERSION9), mind["経験"], []
+    for st in steps:
+        assert len(st) == 1 and set(st) <= {"行", "問い", "待つ"}, st
+        if "行" in st:
+            t = F.hear(t, st["行"], parse)
+        elif "待つ" in st:
+            t = F.wait(t, st["待つ"])
+        else:
+            a = F.ask(t, st["問い"], parse)
+            if (a["物の場所"] or {}).get("問いの物"):
+                done = E.settle(exp, a)
+                done = dict(done, 経験=[e if "日" in e["出典"] else dict(e, 出典=dict(e["出典"], 日=today)) for e in done["経験"]])
+                exp = E.note(done, a)
+            ln = E.lean(exp, a)
+            t, q = F.ask_back(t, a)
+            rows.append(dict(日=today, 問い=st["問い"], 受けた行=len(t["行"]), 入口の回答=a["回答"], 回答の出所=a["回答の出所"], 保留の理由=a["保留の理由"],
+                             保留の内訳=a.get("保留の内訳"), 根拠=a["根拠"], 聞き返し=q, 経験の読み=ln, 判断=judge(a, ln, exp),
+                             経験=[dict(出どころ=e["出どころ"], 結果=e["結果"], 物=e["出典"]["物"], 日=e["出典"]["日"]) for e in exp["経験"]],
+                             未確認=[p["物"] for p in exp["未確認"]], 辿り=a["辿り"], 文=say(a, st["問い"]) if say else None))
+    return dict(mind, 日=today, 経験=exp), rows
+
+
+def run(days, parse, say=None, mind=None):
+    """days = [1 日分の台本, ...]。→ {日ごと: [記録], 持ち越し}。"""
+    mind, out = mind or new(), []
+    for steps in days:
+        mind, rows = day(mind, steps, parse, say)
+        out.append(rows)
+    return dict(版=[VERSION, F.VERSION9, E.VERSION], 日ごと=out, 持ち越し=mind)
