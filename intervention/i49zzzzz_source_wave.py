@@ -19,6 +19,10 @@
   同じ出どころの人が、同じ物について前と違う場所を報告した時は、その人の前の場所への票を取り下げて、新しい場所に 1 票入れる（人は 1 つの物に 1 票）。
   取り下げ = 前の (物, 場所) の鍵を逆向きに 1 回聞かせる。同じ行の中に場所が 2 つ有る時は、互いに取り下げない。出典は消さず「取り下げ」の印を付ける。場所は候補に残る。話者の無い行は、1 人の語り手として扱う。
 否定を除く（new の skip_neg=True の時だけ。入口 v0.5 が使う）: 否定の述語・疑問の述語の場所の行は、票にしない（説明の行にもしない）。
+慎重（new の careful=True の時だけ。入口 v0.7 が使う。更新あり・否定を除く が前提）:
+  伝聞・引用で、話者と違う人に帰る票について: その人の同じ報告が取り下げ済みなら数えない。その人が同じ物に別の場所の票を持つなら数えず、「食い違う伝聞」に記録する（伝聞で本人の票を上書きしない）。
+  本人が、前に自分で言った (物, 場所) を否定した行は、その票を取り下げる。本人が改めて言えば数え直す。
+  後からの説明（explain_later）: 聞き返しの返事として受けた、組の無い行。その話者のいちばん新しい報告の票を、読めた出どころに付け直す。
 未対応: 名の無い伝聞（「人から聞いた」）、物が主語の説明、報告の後に来る説明、離れた行の説明、説明が別の報告に掛かる場合、同じ人の言い換えた名。
 手で置いた値: 説明は「すぐ次の行」だけ、人の決め方 3 つ、主語のラベル SUBJ、補助の係り方 FIXED、「の」。ほかは既存の部品の値のまま。
 乱数なし。
@@ -86,9 +90,54 @@ def explain(text, me, speakers, parse):
                 理由=None if srcs else "数えられる述語なし")
 
 
-def new(mode, dims=T.RC.DIMS, update=False, skip_neg=False):
-    assert mode in MODES
-    return dict(T.new(dims), 数え方=mode, 話者=[], 説明={}, 直前=None, 不明={}, 更新=bool(update), 票={}, 否定を除く=bool(skip_neg))
+def new(mode, dims=T.RC.DIMS, update=False, skip_neg=False, careful=False):
+    assert mode in MODES and (not careful or (update and skip_neg))
+    st = dict(T.new(dims), 数え方=mode, 話者=[], 説明={}, 直前=None, 不明={}, 更新=bool(update), 票={}, 否定を除く=bool(skip_neg))
+    if careful:
+        st.update(慎重=True, 取り下げ済み=set(), 食い違う伝聞=[], 報告={}, 後からの説明=[])
+    return st
+
+
+def _withdraw(st, s, noun, place, line_id, steps, why):
+    """s の (noun, place) への票を取り下げる: 前の鍵を逆向きに 1 回聞かせ、出典に印を付ける（消さない）。"""
+    st["聞いた"].discard((s, noun, place))
+    for e in st["鍵"][(noun, place)]:
+        if e["出どころ"] == s and not e.get("取り下げ"):
+            e["取り下げ"] = line_id
+    st["器"].hear(-T.key_of(noun, place, dims=st["器"].D))
+    steps.append(dict(組=[noun, place], 出どころ=s, した事=why))
+    if st.get("慎重"):
+        st["取り下げ済み"].add((s, noun, place))
+
+
+def _cast(st, who, s, pair, line_id, ex_id, steps):
+    """出どころ s の 1 票を入れる。→ 聞かせた回数（0 か 1）。"""
+    if (s,) + pair in st["聞いた"]:
+        steps.append(dict(組=list(pair), 出どころ=s, した事="数えない（同じ出どころ）"))
+        return 0
+    if st.get("慎重") and who is not None and s != who:                      # 伝聞・引用で、ほかの人に帰る票
+        if (s,) + pair in st["取り下げ済み"]:
+            steps.append(dict(組=list(pair), 出どころ=s, した事="数えない（取り下げ済みの報告の引用）"))
+            return 0
+        own = st["票"].get((s, pair[0]))
+        if own is not None and own["場所"] and pair[1] not in own["場所"]:
+            st["食い違う伝聞"].append(dict(ID=line_id, 話者=who, 出どころ=s, 組=list(pair), 本人の場所=list(own["場所"])))
+            steps.append(dict(組=list(pair), 出どころ=s, した事="数えない（本人の報告と食い違う伝聞）"))
+            return 0
+    if st.get("慎重"):
+        st["取り下げ済み"].discard((s,) + pair)                               # 本人が改めて言えば、数え直す
+    vote = st["票"].get((s, pair[0])) if st["更新"] else None
+    if vote is not None and vote["ID"] != line_id:                           # 前の行の票。同じ行の中の別の場所は取り下げない
+        for place in [x for x in vote["場所"] if x != pair[1]]:
+            _withdraw(st, s, pair[0], place, line_id, steps, "取り下げた（同じ出どころの新しい報告）")
+        vote = None
+    if st["更新"]:
+        st["票"][(s, pair[0])] = dict(ID=line_id, 場所=(vote["場所"] if vote else []) + [pair[1]])
+    st["聞いた"].add((s,) + pair)
+    st["鍵"].setdefault(pair, []).append(dict(ID=line_id, 話者=who, 出どころ=s, 説明の行=ex_id))
+    st["器"].hear(T.key_of(*pair, dims=st["器"].D))
+    steps.append(dict(組=list(pair), 出どころ=s, した事="聞かせた"))
+    return 1
 
 
 def receive(state, line, parse):
@@ -97,18 +146,25 @@ def receive(state, line, parse):
     who = T.speaker_of(line["文"])
     before = len(st["保存"]["行"])
     st["保存"] = W.keep([line], parse, state=st["保存"])
-    pairs, skipped = [], False
+    pairs, skipped, steps = [], False, []
     for row in st["保存"]["行"][before:]:
         if st["否定を除く"] and (row["否定"] or row["疑問"]):
             skipped = True
+            if st.get("慎重") and row["否定"] and not row["疑問"]:           # 本人が、前に自分で言った場所を否定した時は、その票を取り下げる
+                for n in row["ほかの名詞"]:
+                    own = st["票"].get((who, n["句"]))
+                    for p in row["場所"]:
+                        if n["句"] != who and own is not None and p["表示"] in own["場所"]:
+                            _withdraw(st, who, n["句"], p["表示"], line["ID"], steps, "取り下げた（本人の否定）")
+                            own["場所"] = [x for x in own["場所"] if x != p["表示"]]
             continue
         for n in row["ほかの名詞"]:
             if n["句"] != who:
                 pairs += [(n["句"], p["表示"]) for p in row["場所"]]
-    steps = []
     if not pairs and skipped:
-        st["器"].tick()
-        steps.append(dict(組=None, した事="時間だけ進めた（否定・疑問の行）"))
+        if not steps:
+            st["器"].tick()
+            steps.append(dict(組=None, した事="時間だけ進めた（否定・疑問の行）"))
     elif not pairs:
         st["器"].tick()
         steps.append(dict(組=None, した事="時間だけ進めた"))
@@ -120,33 +176,58 @@ def receive(state, line, parse):
             ex = None
         srcs = [who] if ex is None else ex["読み"]["出どころ"]
         for pair in pairs:
-            heard = 0
-            for s in srcs:
-                if (s,) + pair in st["聞いた"]:
-                    steps.append(dict(組=list(pair), 出どころ=s, した事="数えない（同じ出どころ）"))
-                    continue
-                vote = st["票"].get((s, pair[0])) if st["更新"] else None
-                if vote is not None and vote["ID"] != line["ID"]:                 # 前の行の票。同じ行の中の別の場所は取り下げない
-                    for place in [x for x in vote["場所"] if x != pair[1]]:
-                        st["聞いた"].discard((s, pair[0], place))
-                        for e in st["鍵"][(pair[0], place)]:
-                            if e["出どころ"] == s and not e.get("取り下げ"):
-                                e["取り下げ"] = line["ID"]
-                        st["器"].hear(-T.key_of(pair[0], place, dims=st["器"].D))
-                        steps.append(dict(組=[pair[0], place], 出どころ=s, した事="取り下げた（同じ出どころの新しい報告）"))
-                    vote = None
-                if st["更新"]:
-                    st["票"][(s, pair[0])] = dict(ID=line["ID"], 場所=(vote["場所"] if vote else []) + [pair[1]])
-                st["聞いた"].add((s,) + pair)
-                st["鍵"].setdefault(pair, []).append(dict(ID=line["ID"], 話者=who, 出どころ=s, 説明の行=ex["ID"] if ex else None))
-                st["器"].hear(T.key_of(*pair, dims=st["器"].D))
-                heard += 1
-                steps.append(dict(組=list(pair), 出どころ=s, した事="聞かせた"))
+            heard = sum(_cast(st, who, s, pair, line["ID"], ex["ID"] if ex else None, steps) for s in srcs)
             if not srcs:
                 st["不明"].setdefault("\t".join(pair), []).append(dict(ID=line["ID"], 話者=who, 説明の行=ex["ID"], 理由=ex["読み"]["理由"]))
                 steps.append(dict(組=list(pair), 出どころ=None, した事="数えない（出どころ不明）"))
             if not heard:
                 st["器"].tick()
+        if st.get("慎重"):
+            st["報告"][who] = dict(ID=line["ID"], 組=[list(p) for p in pairs], 出どころ=list(srcs))
+    if who is not None and who not in st["話者"]:
+        st["話者"].append(who)
+    st["直前"] = line["ID"]
+    st["記録"].append(dict(ID=line["ID"], 話者=who, 刻み=steps))
+    return st
+
+
+def explain_later(state, line, parse):
+    """聞き返しの返事として受けた行（careful の状態だけ）。組の有る行は普通の報告として受ける。
+    組の無い行は、その話者のいちばん新しい報告への、後からの説明として読み、票を付け直す:
+      読みが 不明 なら何もしない。出どころあり なら、その報告で数えていた出どころのうち読みに無い人の票（その報告の行から入った物だけ）を取り下げ、
+      読みに有って数えていなかった人の票を入れる。次の行の報告の説明には使わない。"""
+    assert state.get("慎重")
+    who = T.speaker_of(line["文"])
+    probe = W.keep([line], parse)["行"]
+    if any(n["句"] != who and not (r["否定"] or r["疑問"]) for r in probe for n in r["ほかの名詞"]) or any(r["否定"] for r in probe):
+        return receive(state, line, parse)
+    st = copy.deepcopy(state)
+    st["保存"] = W.keep([line], parse, state=st["保存"])
+    steps = []
+    rep = st["報告"].get(who)
+    ex = explain(line["文"], who, st["話者"], parse) if who is not None else None
+    note = dict(ID=line["ID"], 話者=who, 報告の行=rep["ID"] if rep else None, 読み=ex, 前の出どころ=list(rep["出どころ"]) if rep else None)
+    if rep is None or ex is None:
+        note["した事"] = "結べる報告なし"
+    elif ex["状態"] == UNKNOWN:
+        note["した事"] = "出どころ不明のまま"
+    else:
+        new_srcs = ex["出どころ"]
+        for noun, place in rep["組"]:
+            for s in [x for x in rep["出どころ"] if x not in new_srcs]:
+                if any(e["ID"] == rep["ID"] and e["出どころ"] == s and not e.get("取り下げ") for e in st["鍵"].get((noun, place), [])):
+                    _withdraw(st, s, noun, place, line["ID"], steps, "取り下げた（後からの説明で出どころが変わった）")
+            for s in [x for x in new_srcs if x not in rep["出どころ"]]:
+                _cast(st, who, s, (noun, place), rep["ID"], line["ID"], steps)
+            for u in st["不明"].get(noun + "\t" + place, []):
+                if u["ID"] == rep["ID"] and not u.get("解決"):
+                    u["解決"] = line["ID"]
+        rep["出どころ"] = list(new_srcs)
+        note["した事"] = "付け直した"
+    if not any(x["した事"] == "聞かせた" or x["した事"].startswith("取り下げた") for x in steps):
+        st["器"].tick()
+        steps.append(dict(組=None, した事="時間だけ進めた（後からの説明）"))
+    st["後からの説明"].append(note)
     if who is not None and who not in st["話者"]:
         st["話者"].append(who)
     st["直前"] = line["ID"]

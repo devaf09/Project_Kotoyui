@@ -1,6 +1,6 @@
-"""問いの入口 v0.6（状態の持ち越し）の観測の道具。完成試験 v1 の仕様のファイルをそのまま使う。
+"""問いの入口 v0.6・v0.7（状態の持ち越し）の観測の道具。完成試験 v1 の仕様のファイルをそのまま使う。
 
-  python tools/i49zzzzz_front_talk_run.py --input <仕様.json> --out <出力.json> [--waits 16,256,1024,4096]
+  python tools/i49zzzzz_front_talk_run.py --input <仕様.json> --out <出力.json> [--waits 16,256,1024,4096] [--version v0.6|v0.7]
 仕様.json は tools/i49zzzzz_cycle_run.py と同じ形。人が読んだ答え・期待は入れない。
 観測点: 初期 / 各分岐の 直前（= 初期）・直後・後の入力の後 / 各分岐の直後から n 刻み待った後（--waits の各 n）/ 未見の元の各分岐の直後から未見の各世界。
 各観測点で、問いごとに「持ち越し」= 会話の状態を持ち越した入口（F.ask）の出力を出す。状態は分岐ごとに複製から足す。問いは状態を変えない。
@@ -20,7 +20,7 @@ sys.path.insert(0, HERE)
 SAME = ("回答", "回答の出所", "根拠", "保留の理由", "思考の波")
 
 
-def observe(spec, waits, F, parse):
+def observe(spec, waits, F, parse, version=None):
     def feed(talk, lines):
         for s in lines:
             talk = F.hear(talk, s, parse)
@@ -38,7 +38,7 @@ def observe(spec, waits, F, parse):
         return dict(受けた行=list(talk["行"]), 刻み=int(talk["波"]["器"].t), 待った刻み=talk["待った刻み"], 問い=out)
 
     qs = spec["問い"]
-    t0 = feed(F.open_talk(), spec["初期"])
+    t0 = feed(F.open_talk(version=version), spec["初期"])
     out = {"初期": point(t0, spec.get("初期の問い", qs))}
     kept = {}
     for name, new in spec["分岐"].items():
@@ -61,13 +61,15 @@ def main():
     ap.add_argument("--input", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--waits", default="16,256,1024,4096")
+    ap.add_argument("--version", default="v0.6", choices=("v0.6", "v0.7"))
     a = ap.parse_args()
     import i49zzzzz_situation_front as F
     from i49zzzzz_shiori_run import make_parse
     with open(a.input, encoding="utf-8") as f:
         spec = json.load(f)
     waits = [int(x) for x in a.waits.split(",") if x.strip()]
-    res = dict(入口の版=F.VERSION6, 待ちの刻み=waits, 観測点=observe(spec, waits, F, make_parse()))
+    ver = F.VERSION7 if a.version == "v0.7" else F.VERSION6
+    res = dict(入口の版=ver, 待ちの刻み=waits, 観測点=observe(spec, waits, F, make_parse(), ver))
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
     n = same = 0
