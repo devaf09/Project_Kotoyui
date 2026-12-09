@@ -37,10 +37,14 @@ v0.8（責任者 12/09 の 4「返事の宛先の活用」の小さい試し。o
   宛先が質問の行の時だけ返事として受け、待ちを終える。宛先が質問でない行は普通の行として受け、待ちを続ける。質問の再掲は使わず、待ちを続ける。
   旧欄の宛先は行全体の文字の二つ組の近さで決まる。質問と語が重ならない返事は返事と見なされない。待ちに期限は無い（後から来た、語の重なる行を返事と取りうる）。
   手で置いた値（v0.8）: 入口の発話の話者の名 ASKER。旧欄の決まりは既存のまま。
+v0.9（責任者 12/09「それらも入れてほしい」。open_talk(version=VERSION9)）: 行の受け方と聞き返しは v0.7 のまま。問いの時に、入口の足し
+  （i49zzzzz_front_join）の 3 つの欄を足す: 提案への返事（227 節の合わせる欄）、辿り（236 節の板）、指示の語（239・240 節）。
+  回答が変わるのは、肯否の問いの保留が「提案への返事」で肯定・否定に成る時だけ。辿った先と指示の語は別の欄で、回答は変えない。
 手で置いた値: 疑問の語の一覧 WH、場所の疑問の語 WHERE。人の疑問の語は担い手の読み出しの WHO。
 """
 from __future__ import annotations
 
+import i49zzzzz_front_join as J
 import i49zzzzz_shiori_role as R
 import i49zzzzz_shiori_where as W
 import i49zzzzz_shiori_yesno as Y
@@ -164,7 +168,7 @@ def open_talk(dims=S.RC.DIMS, version=None):
     """会話の間ずっと持つ状態を作る。受けた行の一覧と、出どころで数える思考の波（更新あり・否定を除く）。
     version = None か VERSION6 → v0.6。VERSION7 → v0.7（波は慎重な数え方。聞き返しの記録を持つ）。"""
     ver = version or VERSION6
-    assert ver in (VERSION6, VERSION7, VERSION8)
+    assert ver in (VERSION6, VERSION7, VERSION8, VERSION9)
     talk = dict(版=ver, 行=[], 波=SW.new("出どころ", dims, update=True, skip_neg=True, careful=ver != VERSION6), 待った刻み=0)
     if ver != VERSION6:
         talk["聞き返し"] = dict(済み=[], 待ち=None, 記録=[])
@@ -246,11 +250,29 @@ def ask(talk, question, parse, dims=S.RC.DIMS):
                               食い違う伝聞=talk["波"]["食い違う伝聞"])
     where, wr = rest[2], rest[3]
     if not (where and wr["状態"] == "場所あり"):
-        return _content(out, *rest)
+        return _plus(talk, question, parse, _content(out, *rest), rest)
     res = _from_wave(out, SW.read(talk["波"], question, parse), {k: v for k, v in talk["波"]["説明"].items()})
     if res["回答"] == S.HOLD:                                      # 保留の時は、割れた候補と出どころを並べて返す（回答は保留のまま）
         res["保留の内訳"] = [dict(場所=c["場所"], 出どころ=[e["出どころ"] for p in c["出典"] for e in p["行"] if not e.get("取り下げ")],
                              出どころ不明の報告=len(c["不明の出典"]), 場所の行=c["場所の行"]) for c in res["思考の波"]["候補"]]
+    return _plus(talk, question, parse, res, rest)
+
+
+def _plus(talk, question, parse, res, rest):
+    """v0.9 だけ: 入口の足し（i49zzzzz_front_join）の 3 つの欄を足す。回答が変わるのは「提案への返事」で保留が肯定・否定に成る時だけ。"""
+    if talk["版"] != VERSION9:
+        return res
+    yn, wh = rest[0], rest[1]
+    rep = J.reply(talk["行"], yn, res["返事の宛先"]["行"], wh, parse)
+    res = dict(res, 提案への返事=rep)
+    if rep and res["回答"] == S.HOLD:
+        if rep["状態"] != S.HOLD:
+            res = dict(res, 回答=rep["状態"], 回答の出所=J.FROM_REPLY, 根拠=rep["根拠"], 保留の理由=None)
+        else:
+            res = dict(res, 保留の理由="提案への返事: " + rep["理由"])
+    items = (res["物の場所"] or {}).get("問いの物") or []
+    res["辿り"] = J.chain(talk["波"], question, items[0], res["回答"], parse) if res["回答の出所"] == FROM_THINK and items else []
+    res["指示の語"] = J.refer(talk["行"], items, parse)
     return res
 
 
@@ -272,3 +294,4 @@ VERSION5 = "問いの入口 v0.5"
 VERSION6 = "問いの入口 v0.6"
 VERSION7 = "問いの入口 v0.7"
 VERSION8 = "問いの入口 v0.8"
+VERSION9 = "問いの入口 v0.9"
