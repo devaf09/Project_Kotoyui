@@ -290,7 +290,18 @@ def run(items, parse, dims=S.RC.DIMS, version=None):
     return dict(版=ver, 部品=dict(状況波=S.VERSION, 肯否の照合=Y.VERSION, 物の場所=W.VERSION, 担い手=R.VERSION), 出力=res, 回答の出所の集計=count)
 
 
-ANSWERS = {VERSION: answer, "問いの入口 v0.4": answer4, "問いの入口 v0.5": answer5}
+def _answer_talk(version):
+    """会話の版（v0.7・v0.9）を、1 問ずつ作り直す入力（本文＋問い）にも掛けられるようにする: 本文の行を順に受けてから 1 回問う。聞き返しはしない。"""
+    def fn(item, parse, dims=S.RC.DIMS):
+        t = open_talk(dims, version)
+        for s in item["lines"]:
+            t = hear(t, s, parse)
+        return ask(t, item["question"], parse, dims)
+    return fn
+
+
+ANSWERS = {VERSION: answer, "問いの入口 v0.4": answer4, "問いの入口 v0.5": answer5,
+           "問いの入口 v0.7": _answer_talk("問いの入口 v0.7"), "問いの入口 v0.9": _answer_talk("問いの入口 v0.9")}
 VERSION4 = "問いの入口 v0.4"
 VERSION5 = "問いの入口 v0.5"
 VERSION6 = "問いの入口 v0.6"
