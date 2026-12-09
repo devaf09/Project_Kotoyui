@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 739 個。
+全部で 740 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -415,6 +415,7 @@
 | `i49zzzzz_p0b37_run.py` | I49zzzzz P0-B の続き（掲示板 #373）: 聞き返し直後の返事を、日誌照合・波 2 方式・参考の固有の手掛かりに渡して並べる。作りは `intervention/i49zzzzz_p0b37.py` の頭に書いた。 |
 | `i49zzzzz_p0b40_run.py` | I49zzzzz P0-B の続き（掲示板 #393）: 185 節の初期選択を既存の振り返りに渡す小さな対照。作りは `intervention/i49zzzzz_p0b40.py` の頭に書いた。 |
 | `i49zzzzz_p0b41_run.py` | I49zzzzz P0-B の続き（掲示板 #402）: 同じ後報を用件の候補と記録の候補へ別々に当て、発話番号で並べる。作りは `intervention/i49zzzzz_p0b41.py` の頭に書いた。 |
+| `i49zzzzz_read_aloud_run.py` | 読み聞かせの観測 v0.1（責任者 12/09 17:53「小説を読み聞かせた場合、自分の出力（予想）と実際の文章の差から、なにか学べるかな？」）。 |
 | `i49zzzzz_relation_probe_run.py` | 関係の窓口 v0.1（補助付き診断）の実行。 |
 | `i49zzzzz_reread_context_run.py` | I49zzzzz 段 8 の続き（掲示板 #158）を資料に掛ける道具。資料は掲示板の中だけで、ここには番号と数だけを残す。 |
 | `i49zzzzz_shiori_armband_run.py` | 栞・属性の表 v0.1（掲示板 #474）の実行。 |
