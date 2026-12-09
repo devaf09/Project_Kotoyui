@@ -25,6 +25,13 @@ v0.6（責任者 12/09、状態の持ち越し。open_talk・hear・wait・ask�
   待たなければ、同じ行を同じ順で受けた v0.5 と同じ回答に成る（試験で確かめる）。待つと支持が薄れ、選好が割れに戻りうる（245 節と同じ働き）。
   場所の問い以外（肯否・担い手・返事の宛先）は、受けた行の一覧から問いの度に読む（v0.4 のまま。波の状態は使わない）。
   報告が割れて保留した時は「保留の内訳」の欄に、候補の場所ごとの出どころ・出どころ不明の報告の数・場所の行を並べる。回答は保留のまま（244 節の「候補を並べる保留」）。
+v0.7（責任者 12/09、聞き返しと訂正の取り下げ。open_talk(version=VERSION7)・ask_back）: 答え方の決まりは v0.5・v0.6 のまま。足すのは次の 2 つ。
+  聞き返し（135 節の形）: 報告が割れて保留した時、その物についてまだ聞いていなければ、決まった質問 ASK_BACK を 1 回だけ出す（ask_back）。
+    次に来た 1 行だけを返事として受ける。質問の文をそのまま返した行は使わない。組の無い行は、その話者のいちばん新しい報告への後からの説明として読み、
+    票を付け直す（出どころが読めなければ何もしない）。返事が来なければ保留のまま。保留でない時は聞かない（誤って答えた時は救えない）。
+  訂正の取り下げ（138・139 節の形）: 本人が、前に自分で言った場所を否定したら、その票を取り下げる。取り下げ済みの報告を別の人が引用・伝言しても票は戻らない。
+    本人が改めて言えば数え直す。伝聞では、名指しされた本人の別の場所の票を上書きしない（数えず、食い違う伝聞として記録する）。
+  手で置いた値（v0.7）: 質問の文 ASK_BACK、返事は次の 1 行だけ、付け直す相手はその話者のいちばん新しい報告。
 手で置いた値: 疑問の語の一覧 WH、場所の疑問の語 WHERE。人の疑問の語は担い手の読み出しの WHO。
 """
 from __future__ import annotations
@@ -44,6 +51,7 @@ FROM_ROLE = "担い手の読み出し"
 WHERE = ("どこ",)
 FROM_THINK = "思考の波の読み"
 SPLIT_WHY = "報告が割れた"
+ASK_BACK = "誰が確かめましたか？"
 
 
 def has_wh(question, parse):
@@ -146,15 +154,34 @@ def answer5(item, parse, dims=S.RC.DIMS):
     return _from_wave(out, *wave_read(item, parse, dims))
 
 
-def open_talk(dims=S.RC.DIMS):
-    """v0.6: 会話の間ずっと持つ状態を作る。受けた行の一覧と、出どころで数える思考の波（更新あり・否定を除く）。"""
-    return dict(版=VERSION6, 行=[], 波=SW.new("出どころ", dims, update=True, skip_neg=True), 待った刻み=0)
+def open_talk(dims=S.RC.DIMS, version=None):
+    """会話の間ずっと持つ状態を作る。受けた行の一覧と、出どころで数える思考の波（更新あり・否定を除く）。
+    version = None か VERSION6 → v0.6。VERSION7 → v0.7（波は慎重な数え方。聞き返しの記録を持つ）。"""
+    ver = version or VERSION6
+    assert ver in (VERSION6, VERSION7)
+    talk = dict(版=ver, 行=[], 波=SW.new("出どころ", dims, update=True, skip_neg=True, careful=ver == VERSION7), 待った刻み=0)
+    if ver == VERSION7:
+        talk["聞き返し"] = dict(済み=[], 待ち=None, 記録=[])
+    return talk
 
 
 def hear(talk, text, parse):
-    """1 行受ける。→ 新しい状態（元は変えない）。行の ID は受けた順の番号。"""
+    """1 行受ける。→ 新しい状態（元は変えない）。行の ID は受けた順の番号。
+    v0.7 で聞き返しの返事を待っている時は、次の 1 行だけを返事として受ける: 質問の文をそのまま返した行は使わない（時間だけ進める）。
+    組の無い行は、その話者のいちばん新しい報告への後からの説明として読む。組の有る行は普通の報告。"""
     lines = talk["行"] + [text]
-    return dict(talk, 行=lines, 波=SW.receive(talk["波"], dict(ID=str(len(lines)), 文=text), parse))
+    line = dict(ID=str(len(lines)), 文=text)
+    back = talk.get("聞き返し")
+    if not back or back["待ち"] is None:
+        return dict(talk, 行=lines, 波=SW.receive(talk["波"], line, parse))
+    asked, back = back["待ち"], dict(back, 待ち=None, 記録=list(back["記録"]))
+    if asked["文"] in text:
+        wave = SW.T.wait(talk["波"], 1)
+        back["記録"].append(dict(ID=line["ID"], 質問=asked["番号"], 扱い="質問の再掲（使わない）"))
+    else:
+        wave = SW.explain_later(talk["波"], line, parse)
+        back["記録"].append(dict(ID=line["ID"], 質問=asked["番号"], 扱い="返事として受けた"))
+    return dict(talk, 行=lines, 波=wave, 聞き返し=back)
 
 
 def wait(talk, n):
@@ -162,10 +189,26 @@ def wait(talk, n):
     return dict(talk, 波=SW.T.wait(talk["波"], n), 待った刻み=talk["待った刻み"] + int(n))
 
 
+def ask_back(talk, answer):
+    """v0.7。ask の出力が「報告が割れた」保留で、その問いの物についてまだ聞き返していなければ、決まった質問を 1 回だけ出す。
+    → (新しい状態, 質問 か None)。質問 = {番号, 文, 物}。相手は指定しない。答えの候補・出典・期待は質問に入れない。v0.6 の状態では常に None。"""
+    back = talk.get("聞き返し")
+    if not back or back["待ち"] is not None or answer["回答"] != S.HOLD or answer["保留の理由"] != SPLIT_WHY:
+        return talk, None
+    items = [x for x in answer["物の場所"]["問いの物"] if x not in back["済み"]]
+    if not items:
+        return talk, None
+    q = dict(番号=len(back["済み"]) + 1, 文=ASK_BACK, 物=items)
+    return dict(talk, 聞き返し=dict(済み=back["済み"] + items, 待ち=q, 記録=back["記録"])), q
+
+
 def ask(talk, question, parse, dims=S.RC.DIMS):
     """問い。状態は変えない。場所の問いは持っている波の状態から読む（本文から作り直さない）。ほかの問いは受けた行の一覧から v0.4 と同じに読む。"""
     out, rest = _base5(dict(id=None, lines=talk["行"], question=question), parse, dims)
     out = dict(out, 刻み=int(talk["波"]["器"].t), 待った刻み=talk["待った刻み"])
+    if talk.get("聞き返し"):
+        out["聞き返しの記録"] = dict(済み=talk["聞き返し"]["済み"], 記録=talk["聞き返し"]["記録"], 後からの説明=talk["波"]["後からの説明"],
+                              食い違う伝聞=talk["波"]["食い違う伝聞"])
     where, wr = rest[2], rest[3]
     if not (where and wr["状態"] == "場所あり"):
         return _content(out, *rest)
@@ -192,3 +235,4 @@ ANSWERS = {VERSION: answer, "問いの入口 v0.4": answer4, "問いの入口 v0
 VERSION4 = "問いの入口 v0.4"
 VERSION5 = "問いの入口 v0.5"
 VERSION6 = "問いの入口 v0.6"
+VERSION7 = "問いの入口 v0.7"
