@@ -15,10 +15,12 @@
 """
 from __future__ import annotations
 
+import i49zzzzz_probe as P
 import i49zzzzz_situation_front as F
 
 VERSION = "出どころの経験 v0.1"
 UNKNOWN = "不明"
+PT_NOTE, PT_SETTLE, PT_LEAN = "経験.控える", "経験.決着", "経験.読み"
 
 
 def new():
@@ -31,8 +33,13 @@ def _item(answer):
 
 def note(exp, answer):
     """割れた保留を未確認として控える。同じ物を控え済みなら足さない。→ 新しい経験。"""
-    if answer["回答"] != F.S.HOLD or answer["保留の理由"] != F.SPLIT_WHY or any(p["物"] == _item(answer) for p in exp["未確認"]):
+    if answer["回答"] != F.S.HOLD or answer["保留の理由"] != F.SPLIT_WHY:
+        P.mark(PT_NOTE, "控えない: 割れた保留でない")
         return exp
+    if any(p["物"] == _item(answer) for p in exp["未確認"]):
+        P.mark(PT_NOTE, "控えない: 同じ物を控え済み")
+        return exp
+    P.mark(PT_NOTE, "控えた", 物=_item(answer), 候補の数=len(answer["保留の内訳"]))
     cands = {c["場所"]: [s for s in c["出どころ"] if s != UNKNOWN] for c in answer["保留の内訳"]}
     return dict(exp, 未確認=exp["未確認"] + [dict(物=_item(answer), 刻み=answer["刻み"], 候補=cands)])
 
@@ -40,15 +47,18 @@ def note(exp, answer):
 def settle(exp, answer):
     """同じ物の問いが思考の波の読みで回答に変わっていたら、控えを経験にする。→ 新しい経験。"""
     if answer["回答の出所"] != F.FROM_THINK:
+        P.mark(PT_SETTLE, "決着なし: 思考の波の回答でない", 控えの数=len(exp["未確認"]))
         return exp
     hit = [p for p in exp["未確認"] if p["物"] == _item(answer)]
     if not hit:
+        P.mark(PT_SETTLE, "決着なし: その物の控えが無い", 控えの数=len(exp["未確認"]))
         return exp
     p, add = hit[0], []
     for place, srcs in p["候補"].items():
         for s in srcs:
             add.append(dict(出どころ=s, 結果="支持" if place == answer["回答"] else "反証",
                             出典=dict(物=p["物"], 言った場所=place, 保留した刻み=p["刻み"], 決着した刻み=answer["刻み"], 決着の根拠=answer["根拠"])))
+    P.mark(PT_SETTLE, "決着した", 物=p["物"], 支持=sum(e["結果"] == "支持" for e in add), 反証=sum(e["結果"] == "反証" for e in add))
     return dict(未確認=[x for x in exp["未確認"] if x is not p], 経験=exp["経験"] + add)
 
 
@@ -70,4 +80,5 @@ def lean(exp, answer):
     good = [r["場所"] for r in rows if any(v["支持"] > v["反証"] for v in r["出どころ"].values())]
     known = any(v["支持"] + v["反証"] for r in rows for v in r["出どころ"].values())
     why = "経験なし" if not known else "競合" if len(good) > 1 else "支持の多い出どころが無い" if not good else None
+    P.mark(PT_LEAN, "候補なし: " + why if why else "候補あり", 候補ごと=rows)
     return dict(版=VERSION, 候補ごと=rows, 経験からの候補=good[0] if len(good) == 1 else None, 理由=why)

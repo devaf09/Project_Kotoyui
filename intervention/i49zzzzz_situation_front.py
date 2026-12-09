@@ -47,6 +47,7 @@ v0.9（責任者 12/09「それらも入れてほしい」。open_talk(version=V
 from __future__ import annotations
 
 import i49zzzzz_front_join as J
+import i49zzzzz_probe as P
 import i49zzzzz_shiori_role as R
 import i49zzzzz_shiori_where as W
 import i49zzzzz_shiori_yesno as Y
@@ -185,6 +186,7 @@ def hear(talk, text, parse):
     line = dict(ID=str(len(lines)), 文=text)
     back = talk.get("聞き返し")
     if not back or back["待ち"] is None:
+        P.mark(PT_HEAR, "普通の行", 行=len(lines))
         return dict(talk, 行=lines, 波=SW.receive(talk["波"], line, parse))
     asked = back["待ち"]
     if talk["版"] == VERSION8:
@@ -193,9 +195,11 @@ def hear(talk, text, parse):
     if asked["文"] in text:
         wave = SW.T.wait(talk["波"], 1)
         back["記録"].append(dict(ID=line["ID"], 質問=asked["番号"], 扱い="質問の再掲（使わない）"))
+        P.mark(PT_HEAR, "聞き返しの後: 質問の再掲", 行=len(lines))
     else:
         wave = SW.explain_later(talk["波"], line, parse)
         back["記録"].append(dict(ID=line["ID"], 質問=asked["番号"], 扱い="返事として受けた"))
+        P.mark(PT_HEAR, "聞き返しの後: 返事として受けた", 行=len(lines))
     return dict(talk, 行=lines, 波=wave, 聞き返し=back)
 
 
@@ -219,6 +223,7 @@ def _hear_addressed(talk, lines, line, asked, parse):
     else:
         wave = SW.receive(talk["波"], line, parse)
         back["記録"].append(dict(note, 扱い="宛先が質問でない（普通の行として受け、待ちを続ける）"))
+    P.mark(PT_HEAR, "聞き返しの後（宛先で決める）: " + back["記録"][-1]["扱い"].split("（")[0], 行=len(lines), 宛先の近さ=near)
     return dict(talk, 行=lines, 波=wave, 聞き返し=back)
 
 
@@ -231,11 +236,16 @@ def ask_back(talk, answer):
     """v0.7。ask の出力が「報告が割れた」保留で、その問いの物についてまだ聞き返していなければ、決まった質問を 1 回だけ出す。
     → (新しい状態, 質問 か None)。質問 = {番号, 文, 物}。相手は指定しない。答えの候補・出典・期待は質問に入れない。v0.6 の状態では常に None。"""
     back = talk.get("聞き返し")
-    if not back or back["待ち"] is not None or answer["回答"] != S.HOLD or answer["保留の理由"] != SPLIT_WHY:
+    why = ("聞き返しを持たない版" if not back else "返事を待っている" if back["待ち"] is not None else "回答が出ている" if answer["回答"] != S.HOLD
+           else "割れた保留でない" if answer["保留の理由"] != SPLIT_WHY else None)
+    if why:
+        P.mark(PT_BACK, "聞かない: " + why, 保留の理由=answer["保留の理由"])
         return talk, None
     items = [x for x in answer["物の場所"]["問いの物"] if x not in back["済み"]]
     if not items:
+        P.mark(PT_BACK, "聞かない: その物は聞き返し済み")
         return talk, None
+    P.mark(PT_BACK, "聞いた", 物=items)
     q = dict(番号=len(back["済み"]) + 1, 文=ASK_BACK, 物=items)
     new = dict(済み=back["済み"] + items, 待ち=q, 記録=back["記録"])
     if talk["版"] == VERSION8:
@@ -252,12 +262,23 @@ def ask(talk, question, parse, dims=S.RC.DIMS):
                               食い違う伝聞=talk["波"]["食い違う伝聞"])
     where, wr = rest[2], rest[3]
     if not (where and wr["状態"] == "場所あり"):
-        return _plus(talk, question, parse, _content(out, *rest), rest)
+        P.mark(PT_ROAD, "内容の道: " + ("場所の問いでない" if not where else "場所の問いだが物の場所の欄が「場所あり」でない"), 物の場所の状態=wr["状態"] if wr else None, 受けた行=len(talk["行"]))
+        return _seen(_plus(talk, question, parse, _content(out, *rest), rest))
+    P.mark(PT_ROAD, "波の道: 場所の問い", 受けた行=len(talk["行"]))
     res = _from_wave(out, SW.read(talk["波"], question, parse), {k: v for k, v in talk["波"]["説明"].items()})
     if res["回答"] == S.HOLD:                                      # 保留の時は、割れた候補と出どころを並べて返す（回答は保留のまま）
         res["保留の内訳"] = [dict(場所=c["場所"], 出どころ=[e["出どころ"] for p in c["出典"] for e in p["行"] if not e.get("取り下げ")],
                              出どころ不明の報告=len(c["不明の出典"]), 場所の行=c["場所の行"]) for c in res["思考の波"]["候補"]]
-    return _plus(talk, question, parse, res, rest)
+    return _seen(_plus(talk, question, parse, res, rest))
+
+
+def _seen(res):
+    """覗き口: 問いの出口。回答が出たか、どの出所か、保留ならその理由。出力はそのまま返す。"""
+    if res["回答"] != S.HOLD:
+        P.mark(PT_OUT, "回答: " + str(res["回答の出所"]), 回答=res["回答"], 根拠=res["根拠"])
+    else:
+        P.mark(PT_OUT, "保留: " + str(res["保留の理由"]).split(": ")[0], 保留の理由=res["保留の理由"], 内訳=res.get("保留の内訳"))
+    return res
 
 
 def _plus(talk, question, parse, res, rest):
@@ -282,7 +303,10 @@ def run(items, parse, dims=S.RC.DIMS, version=None):
     """version = None か VERSION → v0.3（今までと同じ出力）。VERSION4 → v0.4。VERSION5 → v0.5。"""
     ver = version or VERSION
     fn = ANSWERS[ver]
-    res = {it["id"]: fn(it, parse, dims) for it in items}
+    res = {}
+    for it in items:
+        P.mark(PT_ITEM, "始まり", id=it["id"], 行数=len(it["lines"]))
+        res[it["id"]] = fn(it, parse, dims)
     count = {}
     for r in res.values():
         k = r["回答の出所"] or S.HOLD
@@ -308,3 +332,4 @@ VERSION6 = "問いの入口 v0.6"
 VERSION7 = "問いの入口 v0.7"
 VERSION8 = "問いの入口 v0.8"
 VERSION9 = "問いの入口 v0.9"
+PT_HEAR, PT_BACK, PT_ROAD, PT_OUT, PT_ITEM = "入口.受ける", "入口.聞き返す", "入口.問いの道", "入口.問いの出口", "入口.一問"

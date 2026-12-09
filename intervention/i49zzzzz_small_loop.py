@@ -16,11 +16,13 @@
 """
 from __future__ import annotations
 
+import i49zzzzz_probe as P
 import i49zzzzz_situation_front as F
 import i49zzzzz_source_exp as E
 
 VERSION = "小さな認知循環 v0.1"
 ANSWER, LEAN, HOLD = "回答", "仮の答え", "保留"
+PT_JUDGE, PT_DAY = "循環.判断", "循環.日"
 
 
 def new():
@@ -31,11 +33,14 @@ def new():
 def judge(answer, lean, exp):
     """入口の回答と経験の読み → 判断の欄。"""
     if answer["回答"] != F.S.HOLD:
+        P.mark(PT_JUDGE, ANSWER)
         return dict(種類=ANSWER, 中身=answer["回答"], 出所=answer["回答の出所"], 経験の出典=[])
     if lean and lean["経験からの候補"] is not None:
         who = [s for r in lean["候補ごと"] if r["場所"] == lean["経験からの候補"] for s in r["出どころ"]]
+        P.mark(PT_JUDGE, LEAN, 出どころ=who)
         return dict(種類=LEAN, 中身=lean["経験からの候補"], 出所=E.VERSION,
                     経験の出典=[dict(出どころ=e["出どころ"], 結果=e["結果"], 日=e["出典"].get("日"), 物=e["出典"]["物"]) for e in exp["経験"] if e["出どころ"] in who])
+    P.mark(PT_JUDGE, HOLD + ": " + ("経験の読みが無い（割れた保留でない）" if not lean else "経験から候補が出ない"), 保留の理由=answer["保留の理由"])
     return dict(種類=HOLD, 中身=None, 出所=None, 理由=answer["保留の理由"], 経験の出典=[])
 
 
@@ -44,6 +49,7 @@ def day(mind, steps, parse, say=None):
     会話の状態は日ごとに作り直す。経験と、決着していない控えは持ち越す。"""
     today = mind["日"] + 1
     t, exp, rows = F.open_talk(version=F.VERSION9), mind["経験"], []
+    P.mark(PT_DAY, "始まり", 日=today, 持ち越した経験=len(exp["経験"]), 持ち越した控え=len(exp["未確認"]))
     for st in steps:
         assert len(st) == 1 and set(st) <= {"行", "問い", "待つ"}, st
         if "行" in st:

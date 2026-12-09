@@ -52,7 +52,9 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--version", default="v0.7", choices=("v0.6", "v0.7", "v0.9"))
     ap.add_argument("--cache")
+    ap.add_argument("--probe", help="覗き口の印を書き出す先（別のファイル。本体の出力は変えない）")
     a = ap.parse_args()
+    import i49zzzzz_probe as P
     import i49zzzzz_say as SAY
     import i49zzzzz_situation_front as F
     import i49zzzzz_source_exp as E
@@ -68,7 +70,12 @@ def main():
     with open(a.input, encoding="utf-8") as f:
         spec = json.load(f)
     ver = dict(zip(("v0.6", "v0.7", "v0.9"), (F.VERSION6, F.VERSION7, F.VERSION9)))[a.version]
-    res = dict(版=[ver, E.VERSION, SAY.VERSION2 if ver == F.VERSION9 else SAY.VERSION], 形の材料="あり" if former else "なし", 観測=observe(spec, F, E, SAY, make_parse(), ver, former))
+    with P.watch() as marks:
+        res = dict(版=[ver, E.VERSION, SAY.VERSION2 if ver == F.VERSION9 else SAY.VERSION], 形の材料="あり" if former else "なし", 観測=observe(spec, F, E, SAY, make_parse(), ver, former))
+    if a.probe:
+        with open(a.probe, "w", encoding="utf-8") as f:
+            json.dump(dict(版=P.VERSION, 数=P.tally(marks), 印=marks), f, ensure_ascii=False, indent=1, default=str)
+        print("覗き口", json.dumps(P.tally(marks), ensure_ascii=False))
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
     for name, rec in res["観測"].items():
