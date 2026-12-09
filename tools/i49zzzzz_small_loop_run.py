@@ -29,8 +29,10 @@ def main():
     ap.add_argument("--input", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--cache")
+    ap.add_argument("--probe", help="覗き口の印を書き出す先（別のファイル。本体の出力は変えない）")
     a = ap.parse_args()
     import i49zzzzz_say as SAY
+    import i49zzzzz_probe as P
     import i49zzzzz_small_loop as L
     from i49zzzzz_shiori_run import make_parse
     say, t0 = None, time.time()
@@ -44,7 +46,12 @@ def main():
         say = lambda ans, q: SAY.say2(ans, q, former)   # noqa: E731
     with open(a.input, encoding="utf-8") as f:
         spec = json.load(f)
-    res = dict(形の材料="あり" if say else "なし", 観測=observe(spec, L, make_parse(), say))
+    with P.watch() as marks:
+        res = dict(形の材料="あり" if say else "なし", 観測=observe(spec, L, make_parse(), say))
+    if a.probe:
+        with open(a.probe, "w", encoding="utf-8") as f:
+            json.dump(dict(版=P.VERSION, 数=P.tally(marks), 印=marks), f, ensure_ascii=False, indent=1, default=str)
+        print("覗き口", json.dumps(P.tally(marks), ensure_ascii=False))
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
     for name, rec in res["観測"].items():

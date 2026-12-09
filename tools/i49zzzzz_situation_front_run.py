@@ -23,12 +23,18 @@ def main():
     ap.add_argument("--input", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--version", default="v0.3", choices=("v0.3", "v0.4", "v0.5", "v0.7", "v0.9"))
+    ap.add_argument("--probe", help="覗き口の印を書き出す先（別のファイル。本体の出力は変えない。印が付くのは v0.7・v0.9）")
     a = ap.parse_args()
     from i49zzzzz_shiori_run import make_parse
-    s = json.dumps(F.run(S.load(a.input), make_parse(), version={"v0.4": F.VERSION4, "v0.5": F.VERSION5, "v0.7": F.VERSION7, "v0.9": F.VERSION9}.get(a.version)), ensure_ascii=False, indent=1)
+    import i49zzzzz_probe as P
+    with P.watch() as marks:
+        s = json.dumps(F.run(S.load(a.input), make_parse(), version={"v0.4": F.VERSION4, "v0.5": F.VERSION5, "v0.7": F.VERSION7, "v0.9": F.VERSION9}.get(a.version)), ensure_ascii=False, indent=1)
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         f.write(s)
     print(s)
+    if a.probe:
+        with open(a.probe, "w", encoding="utf-8") as f:
+            json.dump(dict(版=P.VERSION, 数=P.tally(marks), 印=marks), f, ensure_ascii=False, indent=1, default=str)
 
 
 if __name__ == "__main__":
