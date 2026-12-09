@@ -32,6 +32,11 @@ v0.7（責任者 12/09、聞き返しと訂正の取り下げ。open_talk(versio
   訂正の取り下げ（138・139 節の形）: 本人が、前に自分で言った場所を否定したら、その票を取り下げる。取り下げ済みの報告を別の人が引用・伝言しても票は戻らない。
     本人が改めて言えば数え直す。伝聞では、名指しされた本人の別の場所の票を上書きしない（数えず、食い違う伝聞として記録する）。
   手で置いた値（v0.7）: 質問の文 ASK_BACK、返事は次の 1 行だけ、付け直す相手はその話者のいちばん新しい報告。
+v0.8（責任者 12/09 の 4「返事の宛先の活用」の小さい試し。open_talk(version=VERSION8)）: v0.7 の決まり 2「返事は次の 1 行だけ」だけを差し替える。
+  聞き返しの後に来た行ごとに、旧欄（状況波あり、v0.4 から「返事の宛先」の欄に出している物）で宛先を決める。入口の質問を、聞いた位置に 1 行の発話として並べて渡す。
+  宛先が質問の行の時だけ返事として受け、待ちを終える。宛先が質問でない行は普通の行として受け、待ちを続ける。質問の再掲は使わず、待ちを続ける。
+  旧欄の宛先は行全体の文字の二つ組の近さで決まる。質問と語が重ならない返事は返事と見なされない。待ちに期限は無い（後から来た、語の重なる行を返事と取りうる）。
+  手で置いた値（v0.8）: 入口の発話の話者の名 ASKER。旧欄の決まりは既存のまま。
 手で置いた値: 疑問の語の一覧 WH、場所の疑問の語 WHERE。人の疑問の語は担い手の読み出しの WHO。
 """
 from __future__ import annotations
@@ -52,6 +57,7 @@ WHERE = ("どこ",)
 FROM_THINK = "思考の波の読み"
 SPLIT_WHY = "報告が割れた"
 ASK_BACK = "誰が確かめましたか？"
+ASKER = "入口"
 
 
 def has_wh(question, parse):
@@ -158,9 +164,9 @@ def open_talk(dims=S.RC.DIMS, version=None):
     """会話の間ずっと持つ状態を作る。受けた行の一覧と、出どころで数える思考の波（更新あり・否定を除く）。
     version = None か VERSION6 → v0.6。VERSION7 → v0.7（波は慎重な数え方。聞き返しの記録を持つ）。"""
     ver = version or VERSION6
-    assert ver in (VERSION6, VERSION7)
-    talk = dict(版=ver, 行=[], 波=SW.new("出どころ", dims, update=True, skip_neg=True, careful=ver == VERSION7), 待った刻み=0)
-    if ver == VERSION7:
+    assert ver in (VERSION6, VERSION7, VERSION8)
+    talk = dict(版=ver, 行=[], 波=SW.new("出どころ", dims, update=True, skip_neg=True, careful=ver != VERSION6), 待った刻み=0)
+    if ver != VERSION6:
         talk["聞き返し"] = dict(済み=[], 待ち=None, 記録=[])
     return talk
 
@@ -174,13 +180,39 @@ def hear(talk, text, parse):
     back = talk.get("聞き返し")
     if not back or back["待ち"] is None:
         return dict(talk, 行=lines, 波=SW.receive(talk["波"], line, parse))
-    asked, back = back["待ち"], dict(back, 待ち=None, 記録=list(back["記録"]))
+    asked = back["待ち"]
+    if talk["版"] == VERSION8:
+        return _hear_addressed(talk, lines, line, asked, parse)
+    back = dict(back, 待ち=None, 記録=list(back["記録"]))
     if asked["文"] in text:
         wave = SW.T.wait(talk["波"], 1)
         back["記録"].append(dict(ID=line["ID"], 質問=asked["番号"], 扱い="質問の再掲（使わない）"))
     else:
         wave = SW.explain_later(talk["波"], line, parse)
         back["記録"].append(dict(ID=line["ID"], 質問=asked["番号"], 扱い="返事として受けた"))
+    return dict(talk, 行=lines, 波=wave, 聞き返し=back)
+
+
+def _hear_addressed(talk, lines, line, asked, parse):
+    """v0.8。返事かどうかを「次の 1 行」で決めず、旧欄（状況波あり）の宛先で決める。
+    入口の質問を、聞いた位置に 1 行の発話として並べ、今の行を最後の行として旧欄に渡す。宛先が質問の行の時だけ返事として受ける。
+    宛先が質問でない行は普通の行として受け、待ちを続ける。質問の文をそのまま返した行は使わず、待ちを続ける。"""
+    back = dict(talk["聞き返し"], 記録=list(talk["聞き返し"]["記録"]))
+    at = talk["聞き返し"]["位置"]
+    seen = lines[:at] + [ASKER + "「" + asked["文"] + "」"] + lines[at:]
+    old = S.decide(dict(id=None, lines=seen, question=asked["文"]), S.MODES[1])
+    near = {str(k if k <= at else (0 if k == at + 1 else k - 1)): v for k, v in (old["宛先の近さ"] or {}).items()}     # 0 = 質問の行
+    note = dict(ID=line["ID"], 質問=asked["番号"], 宛先の近さ=near, 宛先が質問=old["宛先"] == at + 1)
+    if asked["文"] in line["文"]:
+        wave = SW.T.wait(talk["波"], 1)
+        back["記録"].append(dict(note, 扱い="質問の再掲（使わない。待ちを続ける）"))
+    elif old["宛先"] == at + 1:
+        wave = SW.explain_later(talk["波"], line, parse)
+        back["待ち"] = None
+        back["記録"].append(dict(note, 扱い="返事として受けた"))
+    else:
+        wave = SW.receive(talk["波"], line, parse)
+        back["記録"].append(dict(note, 扱い="宛先が質問でない（普通の行として受け、待ちを続ける）"))
     return dict(talk, 行=lines, 波=wave, 聞き返し=back)
 
 
@@ -199,7 +231,10 @@ def ask_back(talk, answer):
     if not items:
         return talk, None
     q = dict(番号=len(back["済み"]) + 1, 文=ASK_BACK, 物=items)
-    return dict(talk, 聞き返し=dict(済み=back["済み"] + items, 待ち=q, 記録=back["記録"])), q
+    new = dict(済み=back["済み"] + items, 待ち=q, 記録=back["記録"])
+    if talk["版"] == VERSION8:
+        new["位置"] = len(talk["行"])                              # 質問を聞いた位置（v0.8 だけが持つ。質問の出力は v0.7 と同じ）
+    return dict(talk, 聞き返し=new), q
 
 
 def ask(talk, question, parse, dims=S.RC.DIMS):
@@ -236,3 +271,4 @@ VERSION4 = "問いの入口 v0.4"
 VERSION5 = "問いの入口 v0.5"
 VERSION6 = "問いの入口 v0.6"
 VERSION7 = "問いの入口 v0.7"
+VERSION8 = "問いの入口 v0.8"

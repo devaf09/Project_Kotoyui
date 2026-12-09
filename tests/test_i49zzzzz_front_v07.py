@@ -101,3 +101,44 @@ def test_v07_answers_like_v06_when_nothing_special_happens():
     for lines in (QUOTE, SEEN, ("丙は表に", "丙は裏に"), ("甲「丙は表に」",)):
         a6, a7 = F.ask(_talk(*lines, version=F.VERSION6), Q, parse), F.ask(_talk(*lines), Q, parse)
         assert {k: a7[k] for k in ("回答", "回答の出所", "根拠", "保留の理由", "思考の波")} == {k: a6[k] for k in ("回答", "回答の出所", "根拠", "保留の理由", "思考の波")}
+
+
+# ---- v0.8（試し）: 返事かどうかを、旧欄（状況波あり）の宛先で決める ----
+S["丁「確かめました」"] = [(1, "丁", "NOUN", 2, "dep", "丁"), (2, "確かめる", "VERB", 0, "ROOT", "確かめ"), (3, "た", "AUX", 2, "aux", "た")]
+
+
+def _asked8(*after):
+    t = _talk(*QUOTE, version=F.VERSION8)
+    first = F.ask(t, Q, parse)
+    t, q = F.ask_back(t, first)
+    assert q == dict(番号=1, 文=F.ASK_BACK, 物=["丙"]) and t["聞き返し"]["位置"] == 4      # 質問の出力は v0.7 と同じ。位置は状態だけが持つ
+    for s in after:
+        t = F.hear(t, s, parse)
+    return t, F.ask(t, Q, parse)
+
+
+def _did(a):
+    return [(r["ID"], r["扱い"][:8]) for r in a["聞き返しの記録"]["記録"]]
+
+
+def test_v08_takes_a_reply_addressed_to_the_question_even_after_another_line():
+    t, a = _asked8("丁「確かめました」")
+    assert a["回答"] == "表の台" and _did(a) == [("5", "返事として受けた")] and t["聞き返し"]["待ち"] is None
+    t, a = _asked8("乙「丙は裏に」", "丁「確かめました」")
+    assert a["回答"] == "表の台" and _did(a) == [("5", "宛先が質問でない"), ("6", "返事として受けた")] and t["聞き返し"]["待ち"] is None
+    near = a["聞き返しの記録"]["記録"][1]["宛先の近さ"]
+    assert max(near, key=near.get) == "0"                           # 0 = 質問の行
+    old = _talk(*QUOTE)                                             # v0.7 は次の 1 行だけを返事として読むので、同じ並びで保留のまま
+    old, _ = F.ask_back(old, F.ask(old, Q, parse))
+    for s in ("乙「丙は裏に」", "丁「確かめました」"):
+        old = F.hear(old, s, parse)
+    assert F.ask(old, Q, parse)["回答"] == F.S.HOLD
+
+
+def test_v08_keeps_waiting_on_lines_not_addressed_to_the_question():
+    t, a = _asked8("乙「丙は裏に」")
+    assert a["回答"] == F.S.HOLD and t["聞き返し"]["待ち"] is not None and F.ask_back(t, a)[1] is None
+    t, a = _asked8("丁「見た」")                                     # 質問と語の重ならない返事は、宛先が質問にならず、返事として受けない（今の限界）
+    assert a["回答"] == F.S.HOLD and _did(a) == [("5", "宛先が質問でない")]
+    t, a = _asked8(BACK, "丁「確かめました」")                        # 再掲の後の返事は、再掲の行の方が近く、返事として受けない（今の限界）
+    assert a["回答"] == F.S.HOLD and _did(a) == [("5", "質問の再掲（使わ"), ("6", "宛先が質問でない")]
