@@ -56,8 +56,8 @@ def main():
     from i49zzzzz_shiori_run import make_parse
     former, t0 = None, time.time()
     if a.cache:
+        import i49zzy_form as Y          # 先に読む（intervention/past を道に足すのはこの部品）
         import i42_fused_flow as FF
-        import i49zzy_form as Y
         works = json.load(open(a.cache, encoding="utf-8"))
         works = works["works"] if isinstance(works, dict) and "works" in works else works
         former = Y.Former(FF.items(works))
