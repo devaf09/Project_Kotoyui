@@ -13,6 +13,9 @@
 
   python tools/i49zzzzz_read_aloud_run.py --input <仕様.json> --out <出力.json> [--probe <印の書き出し先>] [--day 行数]
 仕様.json = {"作品": {名: [行, 行, ...]}}（行は文字列。「話者「…」」の形なら話者を読む。そうでない行は 1 人の語り手）。
+v0.2（研究担当 #657 の方針、12/09）: 予想の採点に「同じ場所の再観測」も入れる。同じ出どころが同じ物・同じ場所をもう 1 度言った行は、
+  思考の波では票に数えない（v0.1 のまま。経験に足す独立の根拠も増えない）が、比べには入れて「再観測」の印を付ける。
+  --version v0.1 で前の数え方（再観測を比べに入れない）がそのまま出る。既定は v0.1。
 出力の「数」には題材の語が入らない。「比べ」の欄は題材の語を含むので、リポジトリや掲示板には出さない。
 手で置いた値: 問いの雛形 ASK、1 日の行数 DAY（既定 40）、当たりの決め方（予想の中身を「・」で分けた中に P が有る）。しきい値・係数は無い。乱数なし。
 """
@@ -28,6 +31,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "intervention"))
 sys.path.insert(0, HERE)
 
 VERSION = "読み聞かせの観測 v0.1"
+VERSION2 = "読み聞かせの観測 v0.2"
+SAME = "数えない（同じ出どころ）"
 ASK = "%sはどこにある？"
 DAY = 40
 FIRST, HIT, MISS, NONE, UNREAD = "初出", "当たり", "外れ", "予想なし（保留）", "場所の問いとして読めない"
@@ -43,7 +48,7 @@ def _judge(L, talk, exp, item, parse):
     return a, L.judge(a, L.E.lean(exp, a), exp)
 
 
-def read_day(L, mind, lines, parse):
+def read_day(L, mind, lines, parse, again=False):
     """1 日分の行を読む。→ (新しい持ち越し, 比べの記録, 行の内訳)。"""
     F, E, today = L.F, L.E, mind["日"] + 1
     t, exp, rows, known, kinds = F.open_talk(version=F.VERSION9), mind["経験"], [], set(), {}
@@ -53,11 +58,17 @@ def read_day(L, mind, lines, parse):
         pairs, did = [], [s["した事"] for s in t["波"]["記録"][-1]["刻み"]]
         k = (LINE_IN if HEARD in did else LINE_TIME if all(d.startswith("時間だけ進めた") for d in did) else LINE_SKIP)
         kinds[k] = kinds.get(k, 0) + 1
+        seen = []                                                   # v0.2: 同じ出どころの同じ報告（票には数えない再観測）
         for s in t["波"]["記録"][-1]["刻み"]:
             if s["した事"] == HEARD and tuple(s["組"]) not in pairs:
                 pairs.append(tuple(s["組"]))
-        for item, place in pairs:
+            elif again and s["した事"] == SAME and tuple(s["組"]) not in seen:
+                seen.append(tuple(s["組"]))
+        seen = [p for p in seen if p not in pairs]
+        for item, place in pairs + seen:
             rec = dict(日=today, 行=len(t["行"]), 物=item, 実際=place)
+            if again:
+                rec["再観測"] = (item, place) in seen
             if item not in known:
                 rec.update(結果=FIRST, 予想の種類=None, 予想=None)
             else:
@@ -87,25 +98,30 @@ def read_day(L, mind, lines, parse):
 def count(rows):
     """→ 題材の語を含まない数。"""
     out = {k: 0 for k in (FIRST, HIT, MISS, NONE, UNREAD)}
-    kinds, after = {}, {}
+    kinds, after, re = {}, {}, {}
     for r in rows:
         out[r["結果"]] += 1
+        if r.get("再観測"):
+            re[r["結果"]] = re.get(r["結果"], 0) + 1
         if r["結果"] in (HIT, MISS):
             k = r["予想の種類"] + " / " + r["結果"]
             kinds[k] = kinds.get(k, 0) + 1
         if "後の判断" in r:
             after[r["後の判断"]] = after.get(r["後の判断"], 0) + 1
-    return dict(報告=len(rows), 結果=out, 予想の種類ごと=dict(sorted(kinds.items())), 受けた後の判断=dict(sorted(after.items())))
+    res = dict(報告=len(rows), 結果=out, 予想の種類ごと=dict(sorted(kinds.items())), 受けた後の判断=dict(sorted(after.items())))
+    if any("再観測" in r for r in rows):
+        res["うち再観測"] = dict(sorted(re.items()))
+    return res
 
 
-def observe(spec, L, parse, day=DAY):
+def observe(spec, L, parse, day=DAY, again=False):
     assert set(spec) == {"作品"}, sorted(spec)
     mind, out = L.new(), {}
     for name, lines in spec["作品"].items():
         assert all(isinstance(s, str) for s in lines), name
         rows, kinds = [], {}
         for i in range(0, len(lines), day):
-            mind, got, kd = read_day(L, mind, lines[i:i + day], parse)
+            mind, got, kd = read_day(L, mind, lines[i:i + day], parse, again)
             rows += got
             for k, v in kd.items():
                 kinds[k] = kinds.get(k, 0) + v
@@ -133,6 +149,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--probe", help="覗き口の印を書き出す先（別のファイル）")
     ap.add_argument("--day", type=int, default=DAY)
+    ap.add_argument("--version", default="v0.1", choices=("v0.1", "v0.2"))
     a = ap.parse_args()
     import i49zzzzz_probe as P
     import i49zzzzz_small_loop as L
@@ -140,7 +157,8 @@ def main():
     with open(a.input, encoding="utf-8") as f:
         spec = json.load(f)
     with P.watch() as marks:
-        res = dict(版=[VERSION, L.VERSION, L.F.VERSION9, L.E.VERSION], 一日の行数=a.day, 観測=observe(spec, L, cached(make_parse()), a.day))
+        res = dict(版=[VERSION2 if a.version == "v0.2" else VERSION, L.VERSION, L.F.VERSION9, L.E.VERSION], 一日の行数=a.day,
+                   観測=observe(spec, L, cached(make_parse()), a.day, again=a.version == "v0.2"))
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
     if a.probe:

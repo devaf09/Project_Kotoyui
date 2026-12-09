@@ -43,3 +43,13 @@ def test_a_repeat_by_the_same_source_or_a_line_without_a_pair_is_not_compared():
     mind, rows, kinds = R.read_day(L, L.new(), ["甲「丙は表に」", "甲「丙は表に」", "丁「見た」"], T.parse)
     assert _res(rows) == [(1, "丙", "表の台", R.FIRST, None)]
     assert kinds == {R.LINE_IN: 1, R.LINE_SKIP: 1, R.LINE_TIME: 1}
+
+
+def test_v02_scores_a_repeat_by_the_same_source_as_a_reobservation_without_adding_a_vote():
+    lines = ["甲「丙は表に」", "甲「丙は表に」", "乙「丙は裏に」", "甲「丙は表に」"]
+    mind1, rows1, _ = R.read_day(L, L.new(), lines, T.parse)
+    mind2, rows2, kinds = R.read_day(L, L.new(), lines, T.parse, again=True)
+    assert _res(rows1) == [(1, "丙", "表の台", R.FIRST, None), (3, "丙", "裏の台", R.MISS, L.ANSWER)]            # v0.1 は前のまま
+    assert [(r["行"], r["結果"], r["再観測"]) for r in rows2] == [(1, R.FIRST, False), (2, R.HIT, True), (3, R.MISS, False), (4, R.NONE, True)]
+    assert mind1 == mind2 and kinds == {R.LINE_IN: 2, R.LINE_SKIP: 2}                                  # 票も経験も増えない
+    assert R.count(rows2)["うち再観測"] == {R.HIT: 1, R.NONE: 1} and "うち再観測" not in R.count(rows1)
