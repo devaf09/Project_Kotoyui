@@ -26,7 +26,7 @@ NEG = ("ない", "ぬ")
 ASK = ("か",)
 QMARK = ("？", "?")
 STOP = ("。", "？", "?", "！", "!")
-PT_MATCH, PT_ASKED = "肯否.結び", "肯否.本文の疑問"
+PT_MATCH, PT_ASKED, PT_GAP = "肯否.結び", "肯否.本文の疑問", "肯否.名詞の欠け"
 
 
 def phrase(table, pos):
@@ -63,13 +63,17 @@ def decide(lines, question, parse):
     """lines = [{ID, 文}]（原文の順）。→ 状態（肯定／否定／未確定）と出典。"""
     q = [r for r in rows_of(question, parse) if r["名詞の句"]]
     hits, proposals, others = [], [], []
-    same, asked, preds = 0, 0, 0                                  # 覗き口のための数え（出力には入れない）
+    same, asked, preds, gap, seen = 0, 0, 0, None, set()          # 覗き口のための数え（出力には入れない）
     for ln in lines:
         for s in rows_of(ln["文"], parse):
             preds, asked = preds + 1, asked + bool(s["疑問"])
             same += any(s["原形"] == qr["原形"] for qr in q)
+            seen.update(s["名詞の句"])
             for qr in q:
                 rest = [n for n in qr["名詞の句"] if n not in qr["主語の句"]]
+                miss = [n for n in rest if n not in s["名詞の句"]]
+                if s["原形"] == qr["原形"] and miss and (gap is None or len(miss) < len(gap[0])):
+                    gap = (miss, len(rest), len(s["名詞の句"]))       # 同じ原形の述語のうち、欠けがいちばん少ない行
                 if s["原形"] != qr["原形"] or not all(n in s["名詞の句"] for n in rest):
                     continue
                 rec = dict(ID=ln["ID"], 述語の位置=s["位置"], 原形=s["原形"], 名詞の句=s["名詞の句"], 主語の句=s["主語の句"],
@@ -86,6 +90,12 @@ def decide(lines, question, parse):
     P.mark(PT_MATCH, "問いに名詞の付く述語が無い" if not q else "結べた: " + ("割れ" if split else state) if hits else "提案だけ" if proposals
            else "別の行為者だけ" if others else "同じ原形の述語は有るが名詞が合わない" if same else "同じ原形の述語が本文に無い",
            本文の述語=preds, 同じ原形の述語=same, 提案=len(proposals), 別の行為者=len(others), 問いの述語の数=len(q))
+    if q and not hits and not proposals and not others and gap:  # 「名詞が合わない」の時だけ: いちばん近い行で、問いの名詞が幾つ欠けたか
+        miss, need, have = gap
+        there = sum(n in seen for n in miss)
+        P.mark(PT_GAP, ("欠け 1" if len(miss) == 1 else "欠け 2 以上") + ("（問いの名詞はそれだけ）" if len(miss) == need else "（ほかの名詞は合った）") + " / "
+               + ("欠けた名詞は本文の別の述語に在る" if there == len(miss) else "欠けた名詞は本文の述語に付いていない" if not there else "欠けた名詞の一部だけ本文に在る"),
+               欠け=len(miss), 問いの名詞=need, その行の名詞=have, 本文に在る欠け=there)
     P.mark(PT_ASKED, "疑問の述語が本文に有る" if asked else "疑問の述語が本文に無い", 疑問の述語=asked, 本文の述語=preds)
     return dict(問い=question,
                 問いの述語=[dict(位置=r["位置"], 原形=r["原形"], 名詞の句=r["名詞の句"], 主語の句=r["主語の句"]) for r in q],

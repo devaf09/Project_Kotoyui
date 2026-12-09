@@ -83,3 +83,14 @@ def test_the_yesno_match_says_how_far_each_question_got():
     assert label(one("乙置かず"), "問丙") == (["別の行為者だけ"], ["疑問の述語が本文に無い"])
     assert label(one("置いた"), "問丁だけ") == (["同じ原形の述語は有るが名詞が合わない"], ["疑問の述語が本文に無い"])
     assert label([], "問丙") == (["同じ原形の述語が本文に無い"], ["疑問の述語が本文に無い"])
+
+
+def test_the_noun_gap_is_counted_only_when_the_nouns_do_not_line_up():
+    import test_i49zzzzz_shiori_yesno as YT
+    Y = YT.Y
+    with P.watch() as marks:
+        Y.decide([dict(ID="L1", 文="置いた")], "問丁だけ", YT.parse)
+        Y.decide([dict(ID="L1", 文="置いた")], "問丙", YT.parse)        # 結べた時は置かない
+    got = P.at(marks, Y.PT_GAP)
+    assert [(m["印"], m["欠け"], m["問いの名詞"], m["本文に在る欠け"]) for m in got] == [
+        ("欠け 1（問いの名詞はそれだけ） / 欠けた名詞は本文の述語に付いていない", 1, 1, 0)]
