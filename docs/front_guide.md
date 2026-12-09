@@ -2,6 +2,7 @@
 
 持ち主の言葉:「一旦コード類を整理しておいてくれる？」。問いの入口は 12/09 の 1 日で v0.4 から v0.9 まで増えたので、どの版が何をして、どのファイル・道具・確かめ・節に在るかを 1 枚にまとめる。この紙は手で書いた案内で、版を足したら行を足す。コードの動きは、この整理で変えていない（測った版は、後から同じ出力を作り直せるように残す決まり）。
 
+- 構成の説明: [kotoyui_structure.md](kotoyui_structure.md)。試験の一覧と、これから要る独立した試験: [test_list.md](test_list.md)。
 - 節の一覧（機械で作る）: [sections_index.md](sections_index.md)。記録の本文: [i49_inner_vessel.md](i49_inner_vessel.md)。
 - 全部のファイルの一覧（機械で作る）: [parts_list.md](parts_list.md)。過去の部品のまとめ: [experiments_index.md](experiments_index.md)。
 

@@ -6,6 +6,7 @@
 
 - 全部のファイルの一覧（384 個、機械で作る）: [parts_list.md](parts_list.md)
 - 日ごとのまとめ: [i49_summary_2026-11-23.md](i49_summary_2026-11-23.md)、[i49_summary_2026-11-24.md](i49_summary_2026-11-24.md)
+- 今のことゆいの構成（2026-12-09）: [kotoyui_structure.md](kotoyui_structure.md)。試験の一覧と独立した試験の段取り: [test_list.md](test_list.md)
 - 問いの入口（2026-12 の通常の入口）の版・部品・道具・確かめの案内: [front_guide.md](front_guide.md)
 - この紙は、手で書いたまとめ。新しい試しが終わるたびに、2 節か 3 節に 1 行足す。
 - 記録の全部の節の一覧（機械で作る。節の番号・題・掲示板の番号・部品）: [sections_index.md](sections_index.md)。2026-12 の流れと今の状態は、この紙の 6 節。
