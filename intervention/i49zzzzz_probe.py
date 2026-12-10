@@ -25,6 +25,11 @@ def mark(point, label, **data):
         _sink.append(dict(点=point, 印=label, **data))
 
 
+def on():
+    """集めている最中か（印の値を作るのに解析が要る所は、これを見てから作る）。"""
+    return _sink is not None
+
+
 class watch:
     """with の間だけ印を集める。入れ子にした時は内側だけに入り、出ると外側に戻る（外側には内側の印は入らない）。"""
 

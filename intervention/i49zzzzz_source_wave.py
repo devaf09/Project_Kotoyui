@@ -35,6 +35,7 @@ import i49zzzzz_shiori_event as E
 import i49zzzzz_shiori_observe as O
 import i49zzzzz_shiori_where as W
 import i49zzzzz_think_wave as T
+import i49zzzzz_trace as TR
 
 VERSION = "出どころの読み v0.1"
 MODES = ("話者", "出どころ")
@@ -144,6 +145,7 @@ def receive(state, line, parse):
     """line = {ID, 文}。→ 新しい状態（元は変えない）。"""
     st = copy.deepcopy(state)
     who = T.speaker_of(line["文"])
+    gap = TR.seen_line(line, who, parse, st["否定を除く"])               # 覗き口（見るだけ）
     before = len(st["保存"]["行"])
     st["保存"] = W.keep([line], parse, state=st["保存"])
     pairs, skipped, steps = [], False, []
@@ -188,6 +190,7 @@ def receive(state, line, parse):
         st["話者"].append(who)
     st["直前"] = line["ID"]
     st["記録"].append(dict(ID=line["ID"], 話者=who, 刻み=steps))
+    TR.kept_line(line, steps, gap)
     return st
 
 
@@ -202,6 +205,7 @@ def explain_later(state, line, parse):
     if any(n["句"] != who and not (r["否定"] or r["疑問"]) for r in probe for n in r["ほかの名詞"]) or any(r["否定"] for r in probe):
         return receive(state, line, parse)
     st = copy.deepcopy(state)
+    gap = TR.seen_line(line, who, parse, st["否定を除く"])               # 覗き口（見るだけ）
     st["保存"] = W.keep([line], parse, state=st["保存"])
     steps = []
     rep = st["報告"].get(who)
@@ -232,6 +236,7 @@ def explain_later(state, line, parse):
         st["話者"].append(who)
     st["直前"] = line["ID"]
     st["記録"].append(dict(ID=line["ID"], 話者=who, 刻み=steps))
+    TR.kept_line(line, steps, gap)
     return st
 
 
