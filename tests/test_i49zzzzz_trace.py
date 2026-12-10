@@ -161,3 +161,13 @@ def test_v04_place_chain_tells_a_finer_wording_from_a_different_place():
     assert rel[(1, 3)]["関係"] == TR.TAIL_IN and rel[(1, 3)]["表示の印が同じ"]                  # 前の語が省かれただけ。表示は同じ
     assert rel[(1, 4)]["関係"] == TR.APART and rel[(2, 4)]["関係"] == TR.APART                 # 別の入れ物
     assert TR.relate(["a"], ["a"]) == TR.SAME and len(rel) == 6
+
+
+def test_v05_question_mark_leaves_out_the_speaker_and_names_the_shape_of_a_partial_match():
+    with P.watch() as marks:
+        t = _talk(["甲「丙は表に」"])
+        F.ask(t, T.Q, T.parse)
+    row = P.at(marks, TR.PT_ASK)[0]["保存した行"][0]
+    assert row["候補"] == [TR.cid("丙", "表の台")] and row["照合"] == "一致" and row["部分一致の形"] == []     # 話者（甲）との組は並べない
+    assert TR._part_shape("丙丁", "丙丁戊") == "問いの句が行の句の前の部分" and TR._part_shape("丁戊", "丙丁戊") == "問いの句が行の句の後ろの部分"
+    assert TR._part_shape("丁", "丙丁戊") == "問いの句が行の句の途中" and TR._part_shape("丙丁戊", "丁") == "行の句が問いの句の一部"

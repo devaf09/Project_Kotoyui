@@ -30,6 +30,9 @@ v0.4（279 節。研究担当 #700 (b) の下調べ。見るだけで、票・�
   - place_pairs(印の並び): 1 つの区切りの中で、同じ物の印を持つ組どうしの場所を、連なりで比べる（語を含まない）。関係 = 同じ / 前を含む（一方の連なりが他方の先頭に丸ごと在る。
     後ろに語が足された、より細かい場所）/ 後ろを含む（一方が他方の末尾に丸ごと在る。前に語が足された、より詳しい言い方）/ 別。併せて、今の表示の印が同じかどうか。
     関係の名は観察の分けで、「同じ場所と見なす」決まりではない。
+v0.5（281 節。道具の表示の直し 1 つと、記録の足し 1 つ。票・回答・経験は変えない）:
+  - 入口.照会 の「保存した行」の候補から、その行の話者自身の名詞を外す（波は話者自身を物にしないのに、v0.4 までの表示は話者との組も候補 ID に並べていた）。照合も話者を除いて見る。
+  - 入口.照会 の「保存した行」に、部分一致の形を足す: 問いの句が行の句の前の部分 / 後ろの部分 / 途中 / 行の句が問いの句の一部。観察の分けで、同じ物と見なす決まりではない。
 手で置いた値: 点と印の名、印の桁数 6、段の名。しきい値・係数は無い。乱数なし。
 """
 from __future__ import annotations
@@ -40,7 +43,7 @@ import i49zzzzz_probe as P
 import i49zzzzz_shiori_observe as O
 import i49zzzzz_shiori_where as W
 
-VERSION = "読み落としの追跡 v0.4"
+VERSION = "読み落としの追跡 v0.5"
 PT_READ, PT_KEEP, PT_ASK, PT_TRY = "波.読み", "波.保存", "入口.照会", "波.仮候補"
 ACL = ("acl",)
 SAME, HEAD_IN, TAIL_IN, APART = "同じ", "前を含む", "後ろを含む", "別"
@@ -201,6 +204,21 @@ def kept_line(line, steps, gap):
                最初の欠け=gap if route == IDLE else None, 読み=FIRST)
 
 
+def _speaker(talk, line_id):
+    """その行の話者の名（行頭の「名「…」」の形。無ければ None）。思考の波と同じ読み方。"""
+    import i49zzzzz_think_wave as T
+    lines = talk.get("行") or []
+    i = int(line_id) - 1
+    return T.speaker_of(lines[i]) if 0 <= i < len(lines) else None
+
+
+def _part_shape(item, noun):
+    """問いの句 item と行の句 noun（文字列。どちらかがもう一方を含む）の重なり方の名。"""
+    if noun in item:
+        return "行の句が問いの句の一部"
+    return "問いの句が行の句の前の部分" if noun.startswith(item) else "問いの句が行の句の後ろの部分" if noun.endswith(item) else "問いの句が行の句の途中"
+
+
 def asked(talk, question, parse, res):
     """入口.照会 の印を置く。問いから取れた対象、保存した行との照合、波の候補、根拠の行を、行と候補 ID で結ぶ。"""
     if not P.on():
@@ -215,10 +233,12 @@ def asked(talk, question, parse, res):
           if r["UPOS"] in W.NOUNS and r["原形"] not in W.WH and r["依存ラベル"] != "compound"]
     rows, hit, part = [], 0, 0
     for k in talk["波"]["保存"]["行"]:
-        names = [n["句"] for n in k["ほかの名詞"]]
+        who = _speaker(talk, k["ID"])
+        names = [n["句"] for n in k["ほかの名詞"] if n["句"] != who]
         how = "一致" if any(n in items for n in names) else "部分一致" if any(i in n or n in i for n in names for i in items) else "不一致"
         hit, part = hit + (how == "一致"), part + (how == "部分一致")
-        rows.append(dict(行=int(k["ID"]), 述語の位置=k["述語の位置"], 照合=how, 否定=bool(k["否定"]), 疑問=bool(k["疑問"]),
+        shape = sorted({_part_shape(i, n) for n in names for i in items if i != n and (i in n or n in i)}) if how == "部分一致" else []
+        rows.append(dict(行=int(k["ID"]), 述語の位置=k["述語の位置"], 照合=how, 部分一致の形=shape, 否定=bool(k["否定"]), 疑問=bool(k["疑問"]),
                          候補=[cid(n, p["表示"]) for n in names for p in k["場所"]]))
     cands = []
     for c in (res.get("思考の波") or {}).get("候補", []):
