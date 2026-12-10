@@ -1,0 +1,89 @@
+"""修飾を残す比較（掲示板 #723、開発用）の確かめ（手で書いた語の並び、架空）。既定では何も変わらない事。
+名に掛かる述語が違えば別々に残る事。印の無い名が 1 つの鍵にまとまって前の場所を更新できる事。名だけの問いは割れて保留に成る事。"""
+import json
+import os
+import sys
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, os.path.join(ROOT, "intervention"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import i49zzzzz_small_loop as L  # noqa: E402
+import test_i49zzzzz_small_loop as T  # noqa: E402
+
+F, W = L.F, L.F.SW.W
+S = T.T.S
+
+
+def _line(verb, place, item="丙"):
+    """「（verb）た item を place に 置く」。verb が None なら修飾なし。話者なし。"""
+    toks, pos = [], 1
+    if verb:
+        toks += [(1, verb, "VERB", 3, "acl", verb), (2, "た", "AUX", 1, "aux", "た")]
+        pos = 3
+    v = pos + 4
+    toks += [(pos, item, "NOUN", v, "obj", item), (pos + 1, "を", "ADP", pos, "case", "を"),
+             (pos + 2, place, "NOUN", v, "obl", place), (pos + 3, "に", "ADP", pos + 2, "case", "に"), (v, "置く", "VERB", v, "ROOT", "置く")]
+    return toks
+
+
+def _ask(verb, item="丙"):
+    toks, pos = [], 1
+    if verb:
+        toks += [(1, verb, "VERB", 3, "acl", verb), (2, "た", "AUX", 1, "aux", "た")]
+        pos = 3
+    v = pos + 3
+    toks += [(pos, item, "NOUN", v, "nsubj", item), (pos + 1, "は", "ADP", pos, "case", "は"),
+             (pos + 2, "どこ", "PRON", v, "obl", "どこ"), (v, "ある", "VERB", v, "ROOT", "ある"), (v + 1, "？", "PUNCT", v, "punct", "？")]
+    return toks
+
+
+S["拾った丙を表に"], S["買った丙を裏に"] = _line("拾う", "表"), _line("買う", "裏")
+S["丙を庭に"] = _line(None, "庭")
+S["拾った丙はどこ？"], S["買った丙はどこ？"], S["丙はどこ？"] = _ask("拾う"), _ask("買う"), _ask(None)
+for _w in ("表", "裏", "庭"):                                   # 辿る時に問う語の並び（回答の場所を物として問い直す）
+    S["拾った" + _w + "はどこ？"], S["買った" + _w + "はどこ？"], S[_w + "はどこ？"] = _ask("拾う", _w), _ask("買う", _w), _ask(None, _w)
+
+
+def _run(lines, q, mark):
+    t = F.open_talk(version=F.VERSION9, mark=mark)
+    for s in lines:
+        t = F.hear(t, s, T.parse)
+    return t, F.ask(t, q, T.parse)
+
+
+def test_default_is_unchanged_and_the_two_things_collapse():
+    two = ["拾った丙を表に", "買った丙を裏に"]
+    for q in ("拾った丙はどこ？", "買った丙はどこ？"):
+        t, a = _run(two, q, False)
+        assert "修飾" not in t["波"] and a["回答"] == "裏"                      # 現行: どちらの問いにも後の行の場所
+    t, a = _run(two[::-1], "買った丙はどこ？", False)
+    assert a["回答"] == "表"
+    plain = json.dumps(L.run([T.DAY1, T.DAY2], T.parse), ensure_ascii=False, sort_keys=True, default=str)
+    assert plain == json.dumps(L.run([T.DAY1, T.DAY2], T.parse, mark=False), ensure_ascii=False, sort_keys=True, default=str)
+
+
+def test_marked_keys_keep_the_two_things_apart_in_both_orders():
+    for two in (["拾った丙を表に", "買った丙を裏に"], ["買った丙を裏に", "拾った丙を表に"]):
+        t, a = _run(two, "拾った丙はどこ？", True)
+        assert a["回答"] == "表" and sorted({n["句"] for k in t["波"]["保存"]["行"] for n in k["ほかの名詞"]}) == ["丙〔拾う〕", "丙〔買う〕"]
+        assert not any(e.get("取り下げ") for es in t["波"]["鍵"].values() for e in es)
+        assert _run(two, "買った丙はどこ？", True)[1]["回答"] == "裏"
+
+
+def test_a_bare_name_joins_the_only_fitting_key_and_updates_its_place():
+    t, a = _run(["拾った丙を表に", "丙を庭に"], "拾った丙はどこ？", True)
+    assert a["回答"] == "庭" and [e.get("取り下げ") for e in t["波"]["鍵"][("丙〔拾う〕", "表")]] == ["2"]
+    t, a = _run(["拾った丙を表に", "買った丙を裏に", "丙を庭に"], "拾った丙はどこ？", True)   # 合う鍵が 2 つ: まとめない
+    assert ("丙", "庭") in t["波"]["鍵"] and a["回答"] == F.S.HOLD
+
+
+def test_a_bare_question_after_two_things_is_a_split_hold():
+    t, a = _run(["拾った丙を表に", "買った丙を裏に"], "丙はどこ？", True)
+    assert a["回答"] == F.S.HOLD and a["保留の理由"] == F.SPLIT_WHY and len(a["思考の波"]["候補"]) == 2
+    assert F.ask_back(t, a)[1] is not None
+
+
+def test_fits():
+    assert W.fits("丙", "丙〔拾う〕") and W.fits("丙〔拾う〕", "丙〔拾う〕") and not W.fits("丙〔拾う〕", "丙〔買う〕") and not W.fits("丙", "丁")
+    assert W.split_key("丙〔拾う〕") == ("丙", "拾う") and W.split_key("丙") == ("丙", "")
