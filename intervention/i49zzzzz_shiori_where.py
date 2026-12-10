@@ -120,12 +120,14 @@ def keep(lines, parse, state=None, mark=False):
     return dict(版=VERSION, 行=kept)
 
 
-def read(state, question, parse, mark=False):
-    """問いの段。保存した行（keep の出力）と問いだけを読む。本文は読まない。→ decide と同じ形。"""
+def read(state, question, parse, mark=False, extra=()):
+    """問いの段。保存した行（keep の出力）と問いだけを読む。本文は読まない。→ decide と同じ形。
+    extra = 問いの物に足す鍵（出来事の控えの経路で、同じ物とつながった鍵。既定は無し）。"""
     items = items_of(question, parse, mark)
     if mark:
         for k in state["行"]:
             items += [n["句"] for n in k["ほかの名詞"] if n["句"] not in items and any(fits(n["句"], it) for it in items)]
+    items += [x for x in extra if x not in items]
     hist, skipped, no_item = [], [], []
     for k in state["行"]:
         mine = [n for n in k["ほかの名詞"] if n["句"] in items]

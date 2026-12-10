@@ -254,7 +254,7 @@ def ask_back(talk, answer):
     return dict(talk, 聞き返し=new), q
 
 
-def ask(talk, question, parse, dims=S.RC.DIMS):
+def ask(talk, question, parse, dims=S.RC.DIMS, links=None):
     """問い。状態は変えない。場所の問いは持っている波の状態から読む（本文から作り直さない）。ほかの問いは受けた行の一覧から v0.4 と同じに読む。"""
     out, rest = _base5(dict(id=None, lines=talk["行"], question=question), parse, dims)
     out = dict(out, 刻み=int(talk["波"]["器"].t), 待った刻み=talk["待った刻み"])
@@ -266,7 +266,10 @@ def ask(talk, question, parse, dims=S.RC.DIMS):
         P.mark(PT_ROAD, "内容の道: " + ("場所の問いでない" if not where else "場所の問いだが物の場所の欄が「場所あり」でない"), 物の場所の状態=wr["状態"] if wr else None, 受けた行=len(talk["行"]))
         return _seen(_traced(talk, question, parse, _plus(talk, question, parse, _content(out, *rest), rest)))
     P.mark(PT_ROAD, "波の道: 場所の問い", 受けた行=len(talk["行"]))
-    res = _from_wave(out, SW.read(talk["波"], question, parse), {k: v for k, v in talk["波"]["説明"].items()})
+    tw = SW.read(talk["波"], question, parse) if links is None else SW.read(talk["波"], question, parse, links=links)
+    res = _from_wave(out, tw, {k: v for k, v in talk["波"]["説明"].items()})
+    if links is not None:
+        res["思考の波"]["経路の使用"] = tw["経路の使用"]
     if res["回答"] == S.HOLD:                                      # 保留の時は、割れた候補と出どころを並べて返す（回答は保留のまま）
         res["保留の内訳"] = [dict(場所=c["場所"], 出どころ=[e["出どころ"] for p in c["出典"] for e in p["行"] if not e.get("取り下げ")],
                              出どころ不明の報告=len(c["不明の出典"]), 場所の行=c["場所の行"]) for c in res["思考の波"]["候補"]]

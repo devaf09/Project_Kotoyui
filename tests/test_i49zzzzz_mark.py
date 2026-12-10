@@ -143,3 +143,39 @@ def test_event_note_only_adds_a_column_and_a_mark():
     assert json.dumps(plain, ensure_ascii=False, sort_keys=True, default=str) == json.dumps(cut, ensure_ascii=False, sort_keys=True, default=str)
     assert len(P.at(marks, L.PT_NOTE)) == sum(len(rows) for rows in seen["日ごと"])
     assert all(r["控え"]["回答への使用"].startswith("未接続") for rows in seen["日ごと"] for r in rows)
+
+
+for _w in ("表", "裏", "庭"):
+    S["洗った" + _w + "はどこ？"] = _ask("洗う", _w)
+S["洗った丙はどこ？"] = _ask("洗う")
+
+
+def _day(lines, q, **kw):
+    return L.run([[{"行": s} for s in lines] + [{"問い": q}]], T.parse, **kw)["日ごと"][0][0]
+
+
+def test_link_uses_a_finished_path_only_at_read_time():
+    a = ["拾った丙を表に", "その丙を洗う", "洗った丙を裏に"]
+    base = _day(a, "拾った丙はどこ？", mark=True, note=True)
+    used = _day(a, "拾った丙はどこ？", mark=True, note=True, link=True)
+    assert base["入口の回答"] == "表" and used["入口の回答"] == "裏" and [g["行"] for g in used["根拠"]] == [3]     # つないで初めて、後の行から答える
+    b = ["拾った丙を表に", "別の丙を洗う", "洗った丙を裏に"]
+    assert _day(b, "拾った丙はどこ？", mark=True, note=True, link=True)["入口の回答"] == "表"                  # 経路が途中で不明: 上書きしない
+    c = ["拾った丙を表に", "洗った丙を裏に"]
+    assert _day(c, "拾った丙はどこ？", mark=True, note=True, link=True)["入口の回答"] == "表"                  # 中間の行なし: 上書きしない
+    two = ["拾った丙を表に", "買った丙を裏に"]
+    assert _day(two, "丙はどこ？", mark=True, note=True, link=True)["入口の回答"] == F.S.HOLD                  # 候補が 2 つ: 確定しない
+    assert _day(a, "洗った丙はどこ？", mark=True, note=True, link=True)["入口の回答"] == "裏"                  # 後の言及で問うても同じ
+
+
+def test_link_does_not_change_the_state():
+    a = ["拾った丙を表に", "その丙を洗う", "洗った丙を裏に"]
+    t = F.open_talk(version=F.VERSION9, mark=True)
+    for s in a:
+        t = F.hear(t, s, T.parse)
+    before = json.dumps([t["波"]["保存"], sorted(map(str, t["波"]["鍵"].items())), t["波"]["記録"]], ensure_ascii=False, default=str)
+    amp = t["波"]["器"].a.copy()
+    r = F.ask(t, "拾った丙はどこ？", T.parse, links=[dict(後=[3, 3], 前=[1, 3])])
+    assert r["回答"] == "裏" and r["思考の波"]["経路の使用"][0]["置き換えた組"] == [["丙〔拾う〕", "表"]]
+    assert before == json.dumps([t["波"]["保存"], sorted(map(str, t["波"]["鍵"].items())), t["波"]["記録"]], ensure_ascii=False, default=str)
+    assert (amp == t["波"]["器"].a).all() and not any(e.get("取り下げ") for es in t["波"]["鍵"].values() for e in es)

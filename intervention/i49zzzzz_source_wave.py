@@ -243,9 +243,35 @@ def explain_later(state, line, parse):
     return st
 
 
-def read(state, question, parse):
-    """問いは状態を変えない。支持・差・比は丸めない。"""
+def _linked(state, base, links):
+    """経路（後の言及 → 前の言及。どちらも (行, 位置)）を、保存の鍵の対に直す。問いの物に片方が入っている対だけ使う。
+    → (足す鍵, 使った対, 置き換える組)。置き換える組 = 前の鍵の組のうち、生きている票の出どころが全員、後の鍵にも後の行で生きている票を持つ物。"""
+    at = {(int(k["ID"]), n["位置"]): n["句"] for k in state["保存"]["行"] for n in k["ほかの名詞"]}
+    extra, used, drop = [], [], []
+    for ln in links:
+        late, early = at.get(tuple(ln["後"])), at.get(tuple(ln["前"]))
+        if late is None or early is None or late == early or not (late in base["問いの物"] or early in base["問いの物"]):
+            continue
+        extra += [k for k in (late, early) if k not in base["問いの物"] and k not in extra]
+        new = {e["出どころ"]: int(e["ID"]) for p, es in state["鍵"].items() if p[0] == late for e in es if not e.get("取り下げ")}
+        gone = [p for p, es in state["鍵"].items() if p[0] == early
+                and [e for e in es if not e.get("取り下げ")]
+                and all(e["出どころ"] in new and new[e["出どころ"]] > int(e["ID"]) for e in es if not e.get("取り下げ"))]
+        drop += [p for p in gone if p not in drop]
+        used.append(dict(後=list(ln["後"]), 前=list(ln["前"]), 後の鍵=late, 前の鍵=early, 置き換えた組=[list(p) for p in gone]))
+    return extra, used, drop
+
+
+def read(state, question, parse, links=None):
+    """問いは状態を変えない。支持・差・比は丸めない。
+    links（既定は無し。掲示板 #741 の開発用の比較）: 出来事の控えで終わりまで辿れた経路。読み出しの時だけ使う。状態・票は変えない。
+      経路でつながった 2 つの鍵を同じ物として読み、同じ出どころが後の行で後の鍵に票を入れていれば、前の鍵の組は支持に数えない（更新と同じ考え。取り下げは記録しない）。"""
     base = W.read(state["保存"], question, parse, mark=state.get("修飾", False))
+    used, drop = [], []
+    if links is not None:
+        extra, used, drop = _linked(state, base, links)
+        if extra:
+            base = W.read(state["保存"], question, parse, mark=state.get("修飾", False), extra=extra)
     ves, amp = state["器"], T.decode(state)
     cands = []
     for h in base["履歴"]:
@@ -254,7 +280,7 @@ def read(state, question, parse):
                 cands.append(p["表示"])
     out = []
     for c in cands:
-        ps = [p for p in amp if p[1] == c and p[0] in base["問いの物"]]
+        ps = [p for p in amp if p[1] == c and p[0] in base["問いの物"] and p not in drop]
         out.append(dict(場所=c, 支持=sum(float(amp[p][-1]) for p in ps) / float(ves.a[-1]),
                         出典=[dict(組=list(p), 行=state["鍵"][p]) for p in ps],
                         不明の出典=[u for k, us in state["不明"].items() for u in us
@@ -271,5 +297,8 @@ def read(state, question, parse):
         status, ans = T.HAVE, [rank[0]["場所"]]
     else:
         status, ans = T.SPLIT, []
-    return dict(問い=question, 問いの物=base["問いの物"], 数え方=state["数え方"], 状態=status, 答え=ans, 候補=out,
-                支持の差=gap, 支持の比=ratio, 刻み=int(ves.t))
+    res = dict(問い=question, 問いの物=base["問いの物"], 数え方=state["数え方"], 状態=status, 答え=ans, 候補=out,
+               支持の差=gap, 支持の比=ratio, 刻み=int(ves.t))
+    if links is not None:
+        res["経路の使用"] = used
+    return res
