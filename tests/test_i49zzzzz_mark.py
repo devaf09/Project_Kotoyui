@@ -99,3 +99,47 @@ def test_refer_copy_only_adds_a_column_and_a_mark():
     assert all("指示の語" in r and r["指示の語"]["回答への使用"].startswith("未接続") for rows in seen["日ごと"] for r in rows)
     n = sum(len(rows) for rows in seen["日ごと"])
     assert len(P.at(marks, L.PT_REFER)) == n and all("指示の語" not in r for rows in plain["日ごと"] for r in rows)
+
+
+def _did(verb, lead, item="丙"):
+    """「（lead）item を verb」。lead = ("その", "DET", "det") など。場所なし。話者なし。"""
+    toks = [(1, lead[0], lead[1], 2, lead[2], lead[0])] if lead else []
+    pos = len(toks) + 1
+    toks = [(t[0], t[1], t[2], pos, t[4], t[5]) for t in toks]
+    return toks + [(pos, item, "NOUN", pos + 2, "obj", item), (pos + 1, "を", "ADP", pos, "case", "を"), (pos + 2, verb, "VERB", pos + 2, "ROOT", verb)]
+
+
+S["その丙を洗う"], S["別の丙を洗う"] = _did("洗う", ("その", "DET", "det")), _did("洗う", ("別", "ADJ", "nmod"))
+S["洗った丙を裏に"] = _line("洗う", "裏")
+
+
+def _ways(lines):
+    import i49zzzzz_event_note as N
+    notes = [N.note(i + 1, s, T.parse) for i, s in enumerate(lines)]
+    return N, N.paths(notes, lines, T.parse)
+
+
+def test_event_note_restores_the_path_only_when_the_text_gives_each_step():
+    N, a = _ways(["拾った丙を表に", "その丙を洗う", "洗った丙を裏に"])
+    full = [w for w in a if w["言及"]["行"] == 3][0]
+    assert full["段1"] == N.FIXED and full["段1の候補"][0]["行"] == 2 and full["段2"] == N.FIXED
+    assert full["終わり"]["行"] == 1 and len(full["終わり"]["修飾の動詞の位置"]) == 1                 # 3 行目 → 2 行目 → 1 行目の修飾つきの言及
+    N, b = _ways(["拾った丙を表に", "別の丙を洗う", "洗った丙を裏に"])
+    half = [w for w in b if w["言及"]["行"] == 3][0]
+    assert half["段1"] == N.FIXED and half["段2"] == N.UNKNOWN and half["段2の理由"].startswith(N.NO_REFER) and half["終わり"] is None
+    N, c = _ways(["拾った丙を表に", "洗った丙を裏に"])                                              # 中間の行を抜くと成り立たない
+    cut = [w for w in c if w["言及"]["行"] == 2][0]
+    assert cut["段1"] == N.UNKNOWN and cut["段1の理由"] == N.NO_EVENT and cut["段2"] is None
+    N, d = _ways(["その丙を洗う", "別の丙を洗う", "洗った丙を裏に"])                                # された事が 2 つ: 選ばない
+    assert [w for w in d if w["言及"]["行"] == 3][0]["段1の理由"] == N.MANY
+
+
+def test_event_note_only_adds_a_column_and_a_mark():
+    import i49zzzzz_probe as P
+    plain = L.run([T.DAY1, T.DAY2], T.parse)
+    with P.watch() as marks:
+        seen = L.run([T.DAY1, T.DAY2], T.parse, note=True)
+    cut = dict(seen, 日ごと=[[{k: v for k, v in r.items() if k != "控え"} for r in rows] for rows in seen["日ごと"]])
+    assert json.dumps(plain, ensure_ascii=False, sort_keys=True, default=str) == json.dumps(cut, ensure_ascii=False, sort_keys=True, default=str)
+    assert len(P.at(marks, L.PT_NOTE)) == sum(len(rows) for rows in seen["日ごと"])
+    assert all(r["控え"]["回答への使用"].startswith("未接続") for rows in seen["日ごと"] for r in rows)
