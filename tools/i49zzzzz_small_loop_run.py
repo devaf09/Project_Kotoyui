@@ -33,6 +33,7 @@ def main():
     a = ap.parse_args()
     import i49zzzzz_say as SAY
     import i49zzzzz_probe as P
+    import i49zzzzz_trace as TR
     import i49zzzzz_small_loop as L
     from i49zzzzz_shiori_run import make_parse
     say, t0 = None, time.time()
@@ -50,7 +51,7 @@ def main():
         res = dict(形の材料="あり" if say else "なし", 観測=observe(spec, L, make_parse(), say))
     if a.probe:
         with open(a.probe, "w", encoding="utf-8") as f:
-            json.dump(dict(版=P.VERSION, 数=P.tally(marks), 印=marks), f, ensure_ascii=False, indent=1, default=str)
+            json.dump(dict(版=P.VERSION, 追跡の版=TR.VERSION, 数=P.tally(marks), 印=marks), f, ensure_ascii=False, indent=1, default=str)
         print("覗き口", json.dumps(P.tally(marks), ensure_ascii=False))
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)

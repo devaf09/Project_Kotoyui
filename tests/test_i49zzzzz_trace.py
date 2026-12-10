@@ -103,3 +103,25 @@ def test_v02_follow_sees_a_withdrawn_vote_and_a_line_whose_only_noun_is_the_plac
     fake = [dict(点=TR.PT_READ, 印="場所は在るが物の名詞が付かない（文にほかの名詞が無い）", 行=1, 組=[], 文中の名詞=[dict(述語に付いた=True)],
                  述語=[dict(付いた名詞=[dict(場所として採った=True, 話者自身=False)])])]
     assert TR.follow(fake, 1)["最初に落ちた段"] == TR.STAGES[1]       # 場所の名詞しか付かない行は「述語に付いた」で落ちる
+
+
+def test_v03_tentative_candidate_is_recorded_only_and_never_changes_votes():
+    S = T.T.S
+    S["表に置いた丙は白い"] = [(1, "表", "NOUN", 3, "obl", "表"), (2, "に", "ADP", 1, "case", "に"), (3, "置く", "VERB", 5, "acl", "置い"),
+                        (4, "た", "AUX", 3, "aux", "た"), (5, "丙", "NOUN", 7, "nsubj", "丙"), (6, "は", "ADP", 5, "case", "は"),
+                        (7, "白い", "ADJ", 0, "ROOT", "白い"), (8, "。", "PUNCT", 7, "punct", "。")]
+    S["丙を表に置いた己は去る"] = [(1, "丙", "NOUN", 5, "obj", "丙"), (2, "を", "ADP", 1, "case", "を"), (3, "表", "NOUN", 5, "obl", "表"),
+                          (4, "に", "ADP", 3, "case", "に"), (5, "置く", "VERB", 7, "acl", "置い"), (6, "た", "AUX", 5, "aux", "た"),
+                          (7, "己", "NOUN", 9, "nsubj", "己"), (8, "は", "ADP", 7, "case", "は"), (9, "去る", "VERB", 0, "ROOT", "去る"),
+                          (10, "。", "PUNCT", 9, "punct", "。")]
+    lines = ["表に置いた丙は白い", "丙を表に置いた己は去る", "甲「丙は表に」"]
+    plain = _talk(lines)
+    with P.watch() as marks:
+        seen = _talk(lines)
+    assert _dump(plain["波"]["記録"]) == _dump(seen["波"]["記録"]) and (plain["波"]["器"].a == seen["波"]["器"].a).all()
+    a, b, c = P.at(marks, TR.PT_TRY)
+    assert a["印"] == TR.FORM_NONE and a["仮候補"][0]["仮候補の位置"] == 5 and a["仮候補"][0]["現行の組の数"] == 0 and a["票にした"] == "しない"
+    assert b["印"] == TR.FORM_HAVE and b["仮候補"][0]["句"] == "己" and b["仮候補"][0]["現行の組の数"] == 1     # 連体の先が人: 現行の組は既に在る
+    assert c["印"] == TR.NO_FORM and c["仮候補"] == []
+    assert [m["印"] for m in P.at(marks, TR.PT_READ)][0].startswith("場所は在るが物の名詞が付かない")
+    assert [m["印"] for m in P.at(marks, TR.PT_KEEP)][0] == TR.IDLE                                     # 仮候補は保存されない
