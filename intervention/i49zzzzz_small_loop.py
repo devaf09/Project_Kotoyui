@@ -47,7 +47,7 @@ def judge(answer, lean, exp):
     return dict(種類=HOLD, 中身=None, 出所=None, 理由=answer["保留の理由"], 経験の出典=[])
 
 
-def day(mind, steps, parse, say=None, mark=False, refer=False, note=False):
+def day(mind, steps, parse, say=None, mark=False, refer=False, note=False, link=False):
     """1 日分の台本（行・問い・待つ の並び）を通す。→ (新しい持ち越し, 問いごとの記録)。say = 文にする関数（無ければ文なし）。
     会話の状態は日ごとに作り直す。経験と、決着していない控えは持ち越す。"""
     today = mind["日"] + 1
@@ -64,7 +64,12 @@ def day(mind, steps, parse, say=None, mark=False, refer=False, note=False):
             t = F.wait(t, st["待つ"])
         else:
             ways = N.paths(notes, t["行"], parse) if note else None   # 問いを読む前に作る（問いは使わない）
-            a = F.ask(t, st["問い"], parse)
+            if link:                                             # 開発用: 終わりまで辿れた経路だけを、今回の場所の読み出しに渡す
+                assert note and mark
+                fin = [dict(後=[w["言及"]["行"], w["言及"]["位置"]], 前=[w["終わり"]["行"], w["終わり"]["位置"]]) for w in ways if w["終わり"]]
+                a = F.ask(t, st["問い"], parse, links=fin)
+            else:
+                a = F.ask(t, st["問い"], parse)
             if (a["物の場所"] or {}).get("問いの物"):
                 done = E.settle(exp, a)
                 done = dict(done, 経験=[e if "日" in e["出典"] else dict(e, 出典=dict(e["出典"], 日=today)) for e in done["経験"]])
@@ -88,10 +93,10 @@ def day(mind, steps, parse, say=None, mark=False, refer=False, note=False):
     return dict(mind, 日=today, 経験=exp), rows
 
 
-def run(days, parse, say=None, mind=None, mark=False, refer=False, note=False):
+def run(days, parse, say=None, mind=None, mark=False, refer=False, note=False, link=False):
     """days = [1 日分の台本, ...]。→ {日ごと: [記録], 持ち越し}。"""
     mind, out = mind or new(), []
     for steps in days:
-        mind, rows = day(mind, steps, parse, say, mark, refer, note)
+        mind, rows = day(mind, steps, parse, say, mark, refer, note, link)
         out.append(rows)
     return dict(版=[VERSION, F.VERSION9, E.VERSION], 日ごと=out, 持ち越し=mind)
