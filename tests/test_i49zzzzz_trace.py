@@ -171,3 +171,27 @@ def test_v05_question_mark_leaves_out_the_speaker_and_names_the_shape_of_a_parti
     assert row["候補"] == [TR.cid("丙", "表の台")] and row["照合"] == "一致" and row["部分一致の形"] == []     # 話者（甲）との組は並べない
     assert TR._part_shape("丙丁", "丙丁戊") == "問いの句が行の句の前の部分" and TR._part_shape("丁戊", "丙丁戊") == "問いの句が行の句の後ろの部分"
     assert TR._part_shape("丁", "丙丁戊") == "問いの句が行の句の途中" and TR._part_shape("丙丁戊", "丁") == "行の句が問いの句の一部"
+
+
+def test_v06_loose_nouns_keep_their_position_and_the_word_before_a_phrase_is_recorded():
+    S = T.T.S
+    # 物の名詞（位置 1）が、述語でなく場所の名詞に掛かってしまった形。述語は文末の名詞に連体で掛かる。
+    S["丙なら台の箱に置いた筈"] = [(1, "丙", "NOUN", 3, "acl", "丙"), (2, "なら", "AUX", 1, "aux", "なら"), (3, "台", "NOUN", 5, "nmod", "台"),
+                           (4, "の", "ADP", 3, "case", "の"), (5, "箱", "NOUN", 7, "obl", "箱"), (6, "に", "ADP", 5, "case", "に"),
+                           (7, "置く", "VERB", 9, "acl", "置い"), (8, "た", "AUX", 7, "aux", "た"), (9, "筈", "NOUN", 0, "ROOT", "筈")]
+    lines = ["丙なら台の箱に置いた筈", "甲「丙は表に」"]
+    plain = _talk(lines)
+    with P.watch() as marks:
+        seen = _talk(lines)
+        F.ask(seen, T.Q, T.parse)
+    assert _dump(plain["波"]["記録"]) == _dump(seen["波"]["記録"]) and (plain["波"]["器"].a == seen["波"]["器"].a).all()
+    a, b = P.at(marks, TR.PT_LOOSE)
+    assert a["印"] == TR.LOOSE_ALONE and b["印"] == TR.NO_LOOSE and a["票にした"] == "しない"
+    by = {n["位置"]: n for n in a["名詞"]}
+    assert sorted(by) == [1, 9]                                                           # 場所の連なりの名詞（位置 3）は並べない
+    assert by[1]["場所の名詞の下に在る"] and by[1]["場所を持つ述語より前"] and not by[1]["述語が連体で掛かる先"]
+    assert by[9]["述語が連体で掛かる先"] and not by[9]["場所を持つ述語より前"] and not by[9]["場所の名詞の下に在る"]
+    pair = P.at(marks, TR.PT_READ)[1]["組"][0]
+    assert pair["前の語"]["位置"] == 1 and pair["前の語"]["品詞"] == "NOUN"                      # 句のすぐ前の語（ここでは話者）
+    ask = P.at(marks, TR.PT_ASK)[0]
+    assert ask["問いの物"][0]["前の語"] is None and ask["票にしない候補"] == []
