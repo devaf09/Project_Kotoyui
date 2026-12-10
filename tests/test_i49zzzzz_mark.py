@@ -179,3 +179,15 @@ def test_link_does_not_change_the_state():
     assert r["回答"] == "裏" and r["思考の波"]["経路の使用"][0]["置き換えた組"] == [["丙〔拾う〕", "表"]]
     assert before == json.dumps([t["波"]["保存"], sorted(map(str, t["波"]["鍵"].items())), t["波"]["記録"]], ensure_ascii=False, default=str)
     assert (amp == t["波"]["器"].a).all() and not any(e.get("取り下げ") for es in t["波"]["鍵"].values() for e in es)
+
+
+def test_link_use_is_copied_to_the_record_and_the_probe():
+    import i49zzzzz_probe as P
+    a = ["拾った丙を表に", "その丙を洗う", "洗った丙を裏に"]
+    with P.watch() as marks:
+        r = _day(a, "拾った丙はどこ？", mark=True, note=True, link=True)
+    assert [(u["後"], u["前"], len(u["置き換えた組"])) for u in r["経路の使用"]] == [([3, 3], [1, 3], 1)]
+    m = P.at(marks, L.PT_LINK)
+    assert len(m) == 1 and m[0]["印"] == "使った対 1"
+    assert "経路の使用" not in _day(a, "拾った丙はどこ？", mark=True, note=True)
+    assert _day(["拾った丙を表に", "洗った丙を裏に"], "拾った丙はどこ？", mark=True, note=True, link=True)["経路の使用"] == []

@@ -26,6 +26,7 @@ ANSWER, LEAN, HOLD = "回答", "仮の答え", "保留"
 PT_JUDGE, PT_DAY = "循環.判断", "循環.日"
 PT_REFER = "循環.指示の語"
 PT_NOTE = "循環.控え"
+PT_LINK = "循環.経路の使用"
 
 
 def new():
@@ -80,6 +81,11 @@ def day(mind, steps, parse, say=None, mark=False, refer=False, note=False, link=
                              保留の内訳=a.get("保留の内訳"), 根拠=a["根拠"], 聞き返し=q, 経験の読み=ln, 判断=judge(a, ln, exp),
                              経験=[dict(出どころ=e["出どころ"], 結果=e["結果"], 物=e["出典"]["物"], 日=e["出典"]["日"]) for e in exp["経験"]],
                              未確認=[p["物"] for p in exp["未確認"]], 辿り=a["辿り"], 文=say(a, st["問い"]) if say else None))
+            if link:                                             # 読み出しに使った経路を、記録と覗き口に写す（304 節。回答は変えない）
+                used = (a.get("思考の波") or {}).get("経路の使用")
+                rows[-1]["経路の使用"] = used
+                P.mark(PT_LINK, "使った対 " + str(len(used or [])) if used is not None else "場所の問いの道でない",
+                       渡した経路=fin, 使った対=[dict(後=u["後"], 前=u["前"], 置き換えた組の数=len(u["置き換えた組"])) for u in used or []])
             if note:
                 rows[-1]["控え"] = dict(版=N.VERSION, 行ごと=notes[:], 経路=ways, 回答への使用="未接続（記録だけ）")
                 P.mark(PT_NOTE, "経路 " + str(len(ways)), 版=N.VERSION, 控えた行=len(notes), 経路=ways)
