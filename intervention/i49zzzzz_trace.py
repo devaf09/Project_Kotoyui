@@ -24,6 +24,12 @@ v0.3（277 節。研究担当 #700 (a) の診断。見るだけで、票・回�
     その述語で現行の読みが作った組の数。仮候補が正しい物かどうかは道具は判断しない（照合は出力を固定した後、道具の外で行う）。
   - 波.読み の印・値、波.保存、入口.照会、follow は v0.2 のまま。
 手で置いた値（v0.3 で足した物）: 連体の係り方 ACL。
+v0.4（279 節。研究担当 #700 (b) の下調べ。見るだけで、票・回答・経験は変えない）:
+  - 波.読み の「採った場所」に「連なり」を足す。場所の名詞から「の」で掛かる名詞を上へ辿り切った並び（外側 → 場所の名詞。句ごと。表示は 1 段だけだが、連なりは全部）。
+    値は句（題材の語）と、その印の並び（連なりの印）。
+  - place_pairs(印の並び): 1 つの区切りの中で、同じ物の印を持つ組どうしの場所を、連なりで比べる（語を含まない）。関係 = 同じ / 前を含む（一方の連なりが他方の先頭に丸ごと在る。
+    後ろに語が足された、より細かい場所）/ 後ろを含む（一方が他方の末尾に丸ごと在る。前に語が足された、より詳しい言い方）/ 別。併せて、今の表示の印が同じかどうか。
+    関係の名は観察の分けで、「同じ場所と見なす」決まりではない。
 手で置いた値: 点と印の名、印の桁数 6、段の名。しきい値・係数は無い。乱数なし。
 """
 from __future__ import annotations
@@ -34,9 +40,10 @@ import i49zzzzz_probe as P
 import i49zzzzz_shiori_observe as O
 import i49zzzzz_shiori_where as W
 
-VERSION = "読み落としの追跡 v0.3"
+VERSION = "読み落としの追跡 v0.4"
 PT_READ, PT_KEEP, PT_ASK, PT_TRY = "波.読み", "波.保存", "入口.照会", "波.仮候補"
 ACL = ("acl",)
+SAME, HEAD_IN, TAIL_IN, APART = "同じ", "前を含む", "後ろを含む", "別"
 NO_FORM, FORM_HAVE, FORM_NONE = "形が発動しない", "発動: 現行の組あり", "発動: 現行の組なし"
 PAIRED = "組あり"
 SAVED, AGAIN, UPDATE, SKIP, IDLE = "保存", "既出", "更新（取り下げ）", "数えない", "候補を作れず時間だけ進行"
@@ -79,6 +86,45 @@ def _tree(table, pos):
     return [min(seen), max(seen)]
 
 
+def _chain(table, pos, seen=()):
+    """場所の名詞から「の」で掛かる名詞を上へ辿り切った並び（外側 → その名詞。句ごと）。"""
+    mods = sorted((r["位置"] for r in table if r["係り先の位置"] == pos and r["依存ラベル"] == "nmod" and r["UPOS"] in W.NOUNS
+                   and any(p in W.OF for p in r["付いた助詞"]) and r["位置"] not in seen and r["位置"] != pos))
+    out = []
+    for m in mods:
+        out += _chain(table, m, tuple(seen) + (pos,))
+    return out + [W.Y.phrase(table, pos)]
+
+
+def relate(a, b):
+    """2 つの連なり（印の並び）の関係の名。"""
+    if a == b:
+        return SAME
+    short, long = (a, b) if len(a) <= len(b) else (b, a)
+    if long[:len(short)] == short:
+        return HEAD_IN
+    if long[len(long) - len(short):] == short:
+        return TAIL_IN
+    return APART
+
+
+def place_pairs(marks):
+    """1 つの区切りの 波.読み の印から、同じ物の印を持つ組どうしの場所の関係を並べる（語を含まない）。"""
+    rows = []
+    for m in P.at(marks, PT_READ):
+        for q in m["組"]:
+            pred = [p for p in m["述語"] if p["述語の位置"] == q["述語の位置"]][0]
+            place = [x for x in pred["採った場所"] if x["位置"] == q["場所の位置"]][0]
+            rows.append(dict(行=m["行"], 候補=q["候補"], 連なりの印=place["連なりの印"]))
+    out = []
+    for i, a in enumerate(rows):
+        for b in rows[i + 1:]:
+            if a["候補"].split("@")[0] == b["候補"].split("@")[0] and (a["行"], a["候補"]) != (b["行"], b["候補"]):
+                out.append(dict(行=[a["行"], b["行"]], 候補=[a["候補"], b["候補"]], 表示の印が同じ=a["候補"] == b["候補"],
+                                連なりの長さ=[len(a["連なりの印"]), len(b["連なりの印"])], 関係=relate(a["連なりの印"], b["連なりの印"])))
+    return out
+
+
 def view(text, who, parse, skip_neg=True):
     """1 行を、組を作る部品と同じ決まりで読んだ時に見える物。→ (印, 値, 連体の仮候補)。部品の状態には触らない。"""
     table = O.word_table(parse(text))
@@ -98,7 +144,8 @@ def view(text, who, parse, skip_neg=True):
                           付いた名詞=[dict(位置=n["位置"], 役割=by[n["位置"]]["依存ラベル"], 助詞=n["助詞"], 共有=n["共有"], 句の範囲=_span(table, n["位置"]),
                                        場所として採った=n in places, 話者自身=n["句"] == who) for n in r["名詞"]],
                           採った場所=[dict(位置=p["位置"], 句の範囲=_span(table, p["位置"]), 表示の範囲=_shown_span(table, p["位置"]), 表示=p["表示"],
-                                       掛かる語を含めた範囲=_tree(table, p["位置"])) for p in places]))
+                                       掛かる語を含めた範囲=_tree(table, p["位置"]), 連なり=_chain(table, p["位置"]),
+                                       連なりの印=[sign(x) for x in _chain(table, p["位置"])]) for p in places]))
         if places and not out:
             pairs += [dict(述語の位置=r["位置"], 物の位置=n["位置"], 場所の位置=p["位置"], 候補=cid(n["句"], p["表示"]))
                       for n in others if n["句"] != who for p in places]

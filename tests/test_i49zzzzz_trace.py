@@ -125,3 +125,39 @@ def test_v03_tentative_candidate_is_recorded_only_and_never_changes_votes():
     assert c["印"] == TR.NO_FORM and c["仮候補"] == []
     assert [m["印"] for m in P.at(marks, TR.PT_READ)][0].startswith("場所は在るが物の名詞が付かない")
     assert [m["印"] for m in P.at(marks, TR.PT_KEEP)][0] == TR.IDLE                                     # 仮候補は保存されない
+
+
+def _at(place_words, who="甲", item="丙"):
+    """場所の語を「の」で順に繋いだ文の語の並び（外側 → 場所の名詞）。"""
+    n = len(place_words)
+    toks = [(1, who, "NOUN", 0, "dep", who), (2, item, "NOUN", 0, "nsubj", item), (3, "は", "ADP", 2, "case", "は")]
+    pos = 4
+    idx = []
+    for w in place_words:
+        idx.append(pos)
+        pos += 2
+    verb = pos
+    for k, w in enumerate(place_words):
+        last = k == n - 1
+        toks.append((idx[k], w, "NOUN", verb if last else idx[k + 1], "obl" if last else "nmod", w))
+        toks.append((idx[k] + 1, "に" if last else "の", "ADP", idx[k], "case", "に" if last else "の"))
+    toks.append((verb, "ある", "VERB", 0, "ROOT", "ある"))
+    return [(t[0], t[1], t[2], verb if t[3] == 0 and t[0] != verb else t[3], t[4], t[5]) for t in toks]
+
+
+def test_v04_place_chain_tells_a_finer_wording_from_a_different_place():
+    S = T.T.S
+    S["甲「丙は庭の台の箱に」"], S["乙「丙は庭の台の箱の底に」"] = _at(["庭", "台", "箱"]), _at(["庭", "台", "箱", "底"], "乙")
+    S["丁「丙は台の箱に」"], S["己「丙は庭の台の籠に」"] = _at(["台", "箱"], "丁"), _at(["庭", "台", "籠"], "己")
+    lines = ["甲「丙は庭の台の箱に」", "乙「丙は庭の台の箱の底に」", "丁「丙は台の箱に」", "己「丙は庭の台の籠に」"]
+    plain = _talk(lines)
+    with P.watch() as marks:
+        seen = _talk(lines)
+    assert _dump(plain["波"]["記録"]) == _dump(seen["波"]["記録"])
+    place = P.at(marks, TR.PT_READ)[1]["述語"][0]["採った場所"][0]
+    assert place["連なり"] == ["庭", "台", "箱", "底"] and place["表示"] == "箱の底"              # 表示は 1 段、連なりは全部
+    rel = {tuple(r["行"]): r for r in TR.place_pairs(marks)}
+    assert rel[(1, 2)]["関係"] == TR.HEAD_IN and not rel[(1, 2)]["表示の印が同じ"]              # 後ろに語が足された（より細かい）
+    assert rel[(1, 3)]["関係"] == TR.TAIL_IN and rel[(1, 3)]["表示の印が同じ"]                  # 前の語が省かれただけ。表示は同じ
+    assert rel[(1, 4)]["関係"] == TR.APART and rel[(2, 4)]["関係"] == TR.APART                 # 別の入れ物
+    assert TR.relate(["a"], ["a"]) == TR.SAME and len(rel) == 6
