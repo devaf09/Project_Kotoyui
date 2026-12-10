@@ -88,3 +88,18 @@ def test_the_question_mark_tells_an_unsaved_report_from_a_candidate_that_did_not
     assert hit["印"] == TR.HELD and [r["照合"] for r in hit["保存した行"]] == ["一致", "一致"] and hit["場所の表示の数"] == 2
     assert sorted(c["票の行"] for c in hit["候補"]) == [[1], [2]] and len(hit["問いの物"]) == 1
     assert hit["問いの物"][0]["対象の印"] == hit["候補"][0]["候補"][0].split("@")[0]
+
+
+def test_v02_follow_sees_a_withdrawn_vote_and_a_line_whose_only_noun_is_the_place():
+    T.T.S.setdefault("甲「丙は裏に」", T.T.X._put("甲", "丙", "裏", "台"))
+    with P.watch() as marks:
+        t = _talk(["甲「丙は表に」", "甲「丙は裏に」"])               # 同じ人が言い直す → 1 行目の票は取り下げ
+        F.ask(t, T.Q, T.parse)
+    a, b = TR.follow(marks, 1), TR.follow(marks, 2)
+    assert a["票を取り下げられた"] and a["取り下げた行"] == [2] and a["最初に落ちた段"] == TR.STAGES[3]
+    assert not b["票を取り下げられた"] and b["最初に落ちた段"] is None and TR.UPDATE in b["保存"]
+    pred = P.at(marks, TR.PT_READ)[0]["述語"][0]
+    assert {"係り先の位置", "係り先への役割"} <= set(pred)
+    fake = [dict(点=TR.PT_READ, 印="場所は在るが物の名詞が付かない（文にほかの名詞が無い）", 行=1, 組=[], 文中の名詞=[dict(述語に付いた=True)],
+                 述語=[dict(付いた名詞=[dict(場所として採った=True, 話者自身=False)])])]
+    assert TR.follow(fake, 1)["最初に落ちた段"] == TR.STAGES[1]       # 場所の名詞しか付かない行は「述語に付いた」で落ちる
