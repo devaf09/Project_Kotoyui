@@ -168,12 +168,12 @@ def answer5(item, parse, dims=S.RC.DIMS):
     return _from_wave(out, *wave_read(item, parse, dims))
 
 
-def open_talk(dims=S.RC.DIMS, version=None):
+def open_talk(dims=S.RC.DIMS, version=None, mark=False):
     """会話の間ずっと持つ状態を作る。受けた行の一覧と、出どころで数える思考の波（更新あり・否定を除く）。
     version = None か VERSION6 → v0.6。VERSION7 → v0.7（波は慎重な数え方。聞き返しの記録を持つ）。"""
     ver = version or VERSION6
     assert ver in (VERSION6, VERSION7, VERSION8, VERSION9)
-    talk = dict(版=ver, 行=[], 波=SW.new("出どころ", dims, update=True, skip_neg=True, careful=ver != VERSION6), 待った刻み=0)
+    talk = dict(版=ver, 行=[], 波=SW.new("出どころ", dims, update=True, skip_neg=True, careful=ver != VERSION6, mark=mark), 待った刻み=0)
     if ver != VERSION6:
         talk["聞き返し"] = dict(済み=[], 待ち=None, 記録=[])
     return talk

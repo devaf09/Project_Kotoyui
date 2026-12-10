@@ -24,6 +24,7 @@
   本人が、前に自分で言った (物, 場所) を否定した行は、その票を取り下げる。本人が改めて言えば数え直す。
   後からの説明（explain_later）: 聞き返しの返事として受けた、組の無い行。その話者のいちばん新しい報告の票を、読めた出どころに付け直す。
 未対応: 名の無い伝聞（「人から聞いた」）、物が主語の説明、報告の後に来る説明、離れた行の説明、説明が別の報告に掛かる場合、同じ人の言い換えた名。
+修飾を残す（new の mark=True の時だけ。掲示板 #723 の開発用の比較）: 物を、名に掛かる述語の印つきの鍵で持つ（決まりは物の場所の読み出しの側）。
 手で置いた値: 説明は「すぐ次の行」だけ、人の決め方 3 つ、主語のラベル SUBJ、補助の係り方 FIXED、「の」。ほかは既存の部品の値のまま。
 乱数なし。
 """
@@ -91,11 +92,13 @@ def explain(text, me, speakers, parse):
                 理由=None if srcs else "数えられる述語なし")
 
 
-def new(mode, dims=T.RC.DIMS, update=False, skip_neg=False, careful=False):
+def new(mode, dims=T.RC.DIMS, update=False, skip_neg=False, careful=False, mark=False):
     assert mode in MODES and (not careful or (update and skip_neg))
     st = dict(T.new(dims), 数え方=mode, 話者=[], 説明={}, 直前=None, 不明={}, 更新=bool(update), 票={}, 否定を除く=bool(skip_neg))
     if careful:
         st.update(慎重=True, 取り下げ済み=set(), 食い違う伝聞=[], 報告={}, 後からの説明=[])
+    if mark:                                                     # 修飾を残す（物の場所の読み出しの mark。既定では欄も作らない）
+        st["修飾"] = True
     return st
 
 
@@ -147,7 +150,7 @@ def receive(state, line, parse):
     who = T.speaker_of(line["文"])
     gap = TR.seen_line(line, who, parse, st["否定を除く"])               # 覗き口（見るだけ）
     before = len(st["保存"]["行"])
-    st["保存"] = W.keep([line], parse, state=st["保存"])
+    st["保存"] = W.keep([line], parse, state=st["保存"], mark=st.get("修飾", False))
     pairs, skipped, steps = [], False, []
     for row in st["保存"]["行"][before:]:
         if st["否定を除く"] and (row["否定"] or row["疑問"]):
@@ -201,12 +204,12 @@ def explain_later(state, line, parse):
       読みに有って数えていなかった人の票を入れる。次の行の報告の説明には使わない。"""
     assert state.get("慎重")
     who = T.speaker_of(line["文"])
-    probe = W.keep([line], parse)["行"]
+    probe = W.keep([line], parse, mark=state.get("修飾", False))["行"]
     if any(n["句"] != who and not (r["否定"] or r["疑問"]) for r in probe for n in r["ほかの名詞"]) or any(r["否定"] for r in probe):
         return receive(state, line, parse)
     st = copy.deepcopy(state)
     gap = TR.seen_line(line, who, parse, st["否定を除く"])               # 覗き口（見るだけ）
-    st["保存"] = W.keep([line], parse, state=st["保存"])
+    st["保存"] = W.keep([line], parse, state=st["保存"], mark=st.get("修飾", False))
     steps = []
     rep = st["報告"].get(who)
     ex = explain(line["文"], who, st["話者"], parse) if who is not None else None
@@ -242,7 +245,7 @@ def explain_later(state, line, parse):
 
 def read(state, question, parse):
     """問いは状態を変えない。支持・差・比は丸めない。"""
-    base = W.read(state["保存"], question, parse)
+    base = W.read(state["保存"], question, parse, mark=state.get("修飾", False))
     ves, amp = state["器"], T.decode(state)
     cands = []
     for h in base["履歴"]:

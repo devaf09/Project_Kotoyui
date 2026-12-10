@@ -44,11 +44,11 @@ def judge(answer, lean, exp):
     return dict(種類=HOLD, 中身=None, 出所=None, 理由=answer["保留の理由"], 経験の出典=[])
 
 
-def day(mind, steps, parse, say=None):
+def day(mind, steps, parse, say=None, mark=False):
     """1 日分の台本（行・問い・待つ の並び）を通す。→ (新しい持ち越し, 問いごとの記録)。say = 文にする関数（無ければ文なし）。
     会話の状態は日ごとに作り直す。経験と、決着していない控えは持ち越す。"""
     today = mind["日"] + 1
-    t, exp, rows = F.open_talk(version=F.VERSION9), mind["経験"], []
+    t, exp, rows = F.open_talk(version=F.VERSION9, mark=mark), mind["経験"], []
     P.mark(PT_DAY, "始まり", 日=today, 持ち越した経験=len(exp["経験"]), 持ち越した控え=len(exp["未確認"]))
     for st in steps:
         assert len(st) == 1 and set(st) <= {"行", "問い", "待つ"}, st
@@ -71,10 +71,10 @@ def day(mind, steps, parse, say=None):
     return dict(mind, 日=today, 経験=exp), rows
 
 
-def run(days, parse, say=None, mind=None):
+def run(days, parse, say=None, mind=None, mark=False):
     """days = [1 日分の台本, ...]。→ {日ごと: [記録], 持ち越し}。"""
     mind, out = mind or new(), []
     for steps in days:
-        mind, rows = day(mind, steps, parse, say)
+        mind, rows = day(mind, steps, parse, say, mark)
         out.append(rows)
     return dict(版=[VERSION, F.VERSION9, E.VERSION], 日ごと=out, 持ち越し=mind)
