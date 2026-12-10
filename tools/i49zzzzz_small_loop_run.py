@@ -19,9 +19,10 @@ sys.path.insert(0, os.path.join(HERE, "..", "intervention"))
 sys.path.insert(0, HERE)
 
 
-def observe(spec, L, parse, say=None, mark=False):
+def observe(spec, L, parse, say=None, mark=False, refer=False):
     assert set(spec) == {"条件"}, sorted(spec)
-    return {name: (L.run(days, parse, say, mark=True) if mark else L.run(days, parse, say)) for name, days in spec["条件"].items()}
+    kw = dict(**(dict(mark=True) if mark else {}), **(dict(refer=True) if refer else {}))
+    return {name: L.run(days, parse, say, **kw) for name, days in spec["条件"].items()}
 
 
 def main():
@@ -31,6 +32,7 @@ def main():
     ap.add_argument("--cache")
     ap.add_argument("--probe", help="覗き口の印を書き出す先（別のファイル。本体の出力は変えない）")
     ap.add_argument("--mark", action="store_true", help="修飾を残す（物の名に掛かる述語の印つきの鍵で物を持つ。開発用の比較。既定は無し）")
+    ap.add_argument("--refer", action="store_true", help="観測の時だけ: 入口の「指示の語」の欄を記録と覗き口に写す（回答・票は変えない。既定は無し）")
     a = ap.parse_args()
     import i49zzzzz_say as SAY
     import i49zzzzz_probe as P
@@ -49,7 +51,7 @@ def main():
     with open(a.input, encoding="utf-8") as f:
         spec = json.load(f)
     with P.watch() as marks:
-        res = dict(形の材料="あり" if say else "なし", **(dict(修飾を残す=True) if a.mark else {}), 観測=observe(spec, L, make_parse(), say, a.mark))
+        res = dict(形の材料="あり" if say else "なし", **(dict(修飾を残す=True) if a.mark else {}), **(dict(指示の語を写す=True) if a.refer else {}), 観測=observe(spec, L, make_parse(), say, a.mark, a.refer))
     if a.probe:
         with open(a.probe, "w", encoding="utf-8") as f:
             json.dump(dict(版=P.VERSION, 追跡の版=TR.VERSION, 数=P.tally(marks), 印=marks), f, ensure_ascii=False, indent=1, default=str)

@@ -87,3 +87,15 @@ def test_a_bare_question_after_two_things_is_a_split_hold():
 def test_fits():
     assert W.fits("丙", "丙〔拾う〕") and W.fits("丙〔拾う〕", "丙〔拾う〕") and not W.fits("丙〔拾う〕", "丙〔買う〕") and not W.fits("丙", "丁")
     assert W.split_key("丙〔拾う〕") == ("丙", "拾う") and W.split_key("丙") == ("丙", "")
+
+
+def test_refer_copy_only_adds_a_column_and_a_mark():
+    import i49zzzzz_probe as P
+    plain = L.run([T.DAY1, T.DAY2], T.parse)
+    with P.watch() as marks:
+        seen = L.run([T.DAY1, T.DAY2], T.parse, refer=True)
+    cut = dict(seen, 日ごと=[[{k: v for k, v in r.items() if k != "指示の語"} for r in rows] for rows in seen["日ごと"]])
+    assert json.dumps(plain, ensure_ascii=False, sort_keys=True, default=str) == json.dumps(cut, ensure_ascii=False, sort_keys=True, default=str)
+    assert all("指示の語" in r and r["指示の語"]["回答への使用"].startswith("未接続") for rows in seen["日ごと"] for r in rows)
+    n = sum(len(rows) for rows in seen["日ごと"])
+    assert len(P.at(marks, L.PT_REFER)) == n and all("指示の語" not in r for rows in plain["日ごと"] for r in rows)
