@@ -14,6 +14,10 @@
   - 違和感の値と再読は、今の経路に無い（未接続）。印の値に「読み」= 初読、「違和感」「再読」= 未接続 と書くだけ。
   - 印の名（点・印）は決まった文字列で、題材の語を入れない。題材の語（句・表示）は値の側だけ。
 追う: follow(印の並び, 行) → その行が通った段と、最初に落ちた段（語を含まない）。split(印の並び) → 日・一問ごとに分ける（行の番号は日ごとに振り直される為）。
+v0.2（275 節。最初の確認で見つけた道具の不具合 2 つの直しと、値の足し 1 つ。印の名と数は v0.1 と同じ）:
+  - 波.読み の述語ごとの値に、述語の係り先（位置・役割）を足す。述語が名詞に掛かる形（連体）かどうかを位置で見られるようにする。
+  - follow: 「述語に付いた」の段は、場所として採った物でない名詞（話者自身を除く）が述語に付いたかで見る（v0.1 は名詞が 1 つでも付けば通した）。
+  - follow: 後の行に票を取り下げられた時は「取り下げた行」に出す（v0.1 は出なかった）。最初に落ちた段の名は変えない。
 手で置いた値: 点と印の名、印の桁数 6、段の名。しきい値・係数は無い。乱数なし。
 """
 from __future__ import annotations
@@ -24,7 +28,7 @@ import i49zzzzz_probe as P
 import i49zzzzz_shiori_observe as O
 import i49zzzzz_shiori_where as W
 
-VERSION = "読み落としの追跡 v0.1"
+VERSION = "読み落としの追跡 v0.2"
 PT_READ, PT_KEEP, PT_ASK = "波.読み", "波.保存", "入口.照会"
 PAIRED = "組あり"
 SAVED, AGAIN, UPDATE, SKIP, IDLE = "保存", "既出", "更新（取り下げ）", "数えない", "候補を作れず時間だけ進行"
@@ -82,6 +86,7 @@ def view(text, who, parse, skip_neg=True):
         out = bool(skip_neg and (r["否定"] or r["疑問"]))
         cut = cut or (out and bool(places))
         preds.append(dict(述語の位置=r["位置"], 否定=bool(r["否定"]), 疑問=bool(r["疑問"]),
+                          係り先の位置=by[r["位置"]]["係り先の位置"], 係り先への役割=by[r["位置"]]["依存ラベル"],
                           付いた名詞=[dict(位置=n["位置"], 役割=by[n["位置"]]["依存ラベル"], 助詞=n["助詞"], 共有=n["共有"], 句の範囲=_span(table, n["位置"]),
                                        場所として採った=n in places, 話者自身=n["句"] == who) for n in r["名詞"]],
                           採った場所=[dict(位置=p["位置"], 句の範囲=_span(table, p["位置"]), 表示の範囲=_shown_span(table, p["位置"]), 表示=p["表示"],
@@ -185,7 +190,8 @@ def follow(marks, line):
         mine = [r for r in m["保存した行"] if r["行"] == line]
         asks.append(dict(印=m["印"], 保存した行に在る=bool(mine), 照合=sorted({r["照合"] for r in mine}),
                          票に入った=any(line in c["票の行"] for c in m["候補"]), 根拠に入った=line in m["根拠の行"]))
-    attached = bool(read) and any(n["述語に付いた"] for n in read[-1]["文中の名詞"])
+    attached = bool(read) and any(not n["場所として採った"] and not n["話者自身"] for p in read[-1]["述語"] for n in p["付いた名詞"])
+    undone = sorted({m["行"] for m in P.at(marks, PT_KEEP) if m["印"] == UPDATE and m["候補"] in ids and m["行"] != line})
     paired = bool(read) and read[-1]["印"] == PAIRED
     saved = any(m["印"] in (SAVED, AGAIN) for m in keep)
     last = asks[-1] if asks else None
@@ -200,4 +206,5 @@ def follow(marks, line):
     else:
         lost = None
     return dict(行=line, 読み=[m["印"] for m in read], 保存=[m["印"] for m in keep], 候補=ids, 問いごと=asks, 最初に落ちた段=lost,
+                票を取り下げられた=bool(undone) or any(line in c["取り下げた票の行"] for m in P.at(marks, PT_ASK) for c in m["候補"]), 取り下げた行=undone,
                 違和感=UNLINKED, 再読=UNLINKED)
