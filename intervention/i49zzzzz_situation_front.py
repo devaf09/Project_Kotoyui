@@ -53,6 +53,7 @@ import i49zzzzz_shiori_where as W
 import i49zzzzz_shiori_yesno as Y
 import i49zzzzz_situation200 as S
 import i49zzzzz_source_wave as SW
+import i49zzzzz_trace as TR
 
 VERSION = "問いの入口 v0.3"
 WH = ("誰", "どこ", "何", "いつ", "なぜ", "どう", "どれ", "どちら", "どの", "どんな", "いくつ", "いくら", "どなた", "どうして")
@@ -263,13 +264,19 @@ def ask(talk, question, parse, dims=S.RC.DIMS):
     where, wr = rest[2], rest[3]
     if not (where and wr["状態"] == "場所あり"):
         P.mark(PT_ROAD, "内容の道: " + ("場所の問いでない" if not where else "場所の問いだが物の場所の欄が「場所あり」でない"), 物の場所の状態=wr["状態"] if wr else None, 受けた行=len(talk["行"]))
-        return _seen(_plus(talk, question, parse, _content(out, *rest), rest))
+        return _seen(_traced(talk, question, parse, _plus(talk, question, parse, _content(out, *rest), rest)))
     P.mark(PT_ROAD, "波の道: 場所の問い", 受けた行=len(talk["行"]))
     res = _from_wave(out, SW.read(talk["波"], question, parse), {k: v for k, v in talk["波"]["説明"].items()})
     if res["回答"] == S.HOLD:                                      # 保留の時は、割れた候補と出どころを並べて返す（回答は保留のまま）
         res["保留の内訳"] = [dict(場所=c["場所"], 出どころ=[e["出どころ"] for p in c["出典"] for e in p["行"] if not e.get("取り下げ")],
                              出どころ不明の報告=len(c["不明の出典"]), 場所の行=c["場所の行"]) for c in res["思考の波"]["候補"]]
-    return _seen(_plus(talk, question, parse, res, rest))
+    return _seen(_traced(talk, question, parse, _plus(talk, question, parse, res, rest)))
+
+
+def _traced(talk, question, parse, res):
+    """覗き口: 問いを読む時（入口.照会）。出力はそのまま返す。"""
+    TR.asked(talk, question, parse, res)
+    return res
 
 
 def _seen(res):

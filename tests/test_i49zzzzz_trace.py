@@ -1,0 +1,90 @@
+"""読み落としの追跡 v0.1 の確かめ（手で書いた語の並び、架空）。印は見るだけで、出力と状態を変えない事。行と候補 ID で段を結べる事。"""
+import json
+import os
+import sys
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, os.path.join(ROOT, "intervention"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import i49zzzzz_probe as P  # noqa: E402
+import i49zzzzz_small_loop as L  # noqa: E402
+import i49zzzzz_trace as TR  # noqa: E402
+import test_i49zzzzz_small_loop as T  # noqa: E402
+
+F = L.F
+
+
+def _dump(x):
+    return json.dumps(x, ensure_ascii=False, sort_keys=True, default=str)
+
+
+def _talk(lines):
+    t = F.open_talk(version=F.VERSION9)
+    for s in lines:
+        t = F.hear(t, s, T.parse)
+    return t
+
+
+def test_the_three_points_never_change_the_answer_or_the_state():
+    lines = [s["行"] for s in T.DAY1 if "行" in s][:4]
+    plain_t = _talk(lines)
+    plain = F.ask(plain_t, T.Q, T.parse)
+    with P.watch() as marks:
+        seen_t = _talk(lines)
+        seen = F.ask(seen_t, T.Q, T.parse)
+    assert _dump(plain) == _dump(seen)
+    assert _dump(plain_t["波"]["記録"]) == _dump(seen_t["波"]["記録"]) and _dump(plain_t["波"]["保存"]) == _dump(seen_t["波"]["保存"])
+    assert (plain_t["波"]["器"].a == seen_t["波"]["器"].a).all() and plain_t["波"]["器"].t == seen_t["波"]["器"].t
+    n = P.tally(marks)
+    assert n[TR.PT_READ] == {TR.PAIRED: 3, "場所の助詞の名詞が文に無い": 1}
+    assert n[TR.PT_KEEP] == {TR.SAVED: 2, TR.AGAIN: 1, TR.IDLE: 1}                 # 4 行目は同じ出どころの引用（既出）
+    assert n[TR.PT_ASK] == {TR.HELD: 1}
+    assert _dump(L.run([T.DAY1, T.DAY2], T.parse)) == _dump(_watched_run())
+
+
+def _watched_run():
+    with P.watch():
+        return L.run([T.DAY1, T.DAY2], T.parse)
+
+
+def test_one_report_can_be_followed_by_its_line_and_candidate_id():
+    with P.watch() as marks:
+        L.run([T.DAY1, T.DAY2], T.parse)
+    day1, day2 = TR.split(marks)
+    a, b, c = TR.follow(day1, 1), TR.follow(day1, 2), TR.follow(day1, 3)
+    assert a["読み"] == [TR.PAIRED] and a["保存"] == [TR.SAVED] and len(a["候補"]) == 1
+    assert a["候補"][0].split("@")[0] == b["候補"][0].split("@")[0] and a["候補"][0] != b["候補"][0]   # 同じ物、別の場所
+    assert a["問いごと"][0]["票に入った"] and not a["問いごと"][0]["根拠に入った"]                        # 1 回目の問いは割れて保留
+    assert a["問いごと"][-1]["根拠に入った"] and a["最初に落ちた段"] is None                               # 返事の後は根拠に入る
+    assert b["最初に落ちた段"] == TR.STAGES[3] and b["問いごと"][-1]["照合"] == ["一致"]                   # 割れた相手は候補に残るが根拠に成らない
+    assert c["保存"] == [TR.IDLE] and c["候補"] == [] and c["最初に落ちた段"] in TR.STAGES[1:3]           # 組に成らない行
+    assert TR.follow(day1, 99)["最初に落ちた段"] == TR.STAGES[0]
+    idle = [m for m in P.at(day1, TR.PT_KEEP) if m["印"] == TR.IDLE]
+    assert all(m["最初の欠け"] for m in idle) and all(m["最初の欠け"] is None for m in P.at(day1, TR.PT_KEEP) if m["印"] != TR.IDLE)
+    assert TR.follow(day2, 1)["候補"][0] != a["候補"][0] and a["違和感"] == TR.UNLINKED and a["再読"] == TR.UNLINKED
+
+
+def test_read_mark_carries_positions_and_the_place_actually_taken():
+    with P.watch() as marks:
+        _talk(["甲「丙は表に」"])
+    m = P.at(marks, TR.PT_READ)[0]
+    pair = m["組"][0]
+    pred = [p for p in m["述語"] if p["述語の位置"] == pair["述語の位置"]][0]
+    place = pred["採った場所"][0]
+    assert place["位置"] == pair["場所の位置"] and place["表示"] == "表の台" and set(place["句の範囲"]) <= set(place["表示の範囲"])
+    assert any(n["位置"] == pair["物の位置"] and not n["場所として採った"] for n in pred["付いた名詞"])
+    assert all({"位置", "係り先の位置", "役割", "助詞", "述語に付いた"} <= set(n) for n in m["文中の名詞"]) and m["読み"] == TR.FIRST
+    assert pair["候補"] == TR.cid("丙", "表の台") and len(TR.sign("丙")) == TR.DIGITS
+
+
+def test_the_question_mark_tells_an_unsaved_report_from_a_candidate_that_did_not_match():
+    with P.watch() as marks:
+        t = _talk(["甲「丙は表に」", "乙「丙は裏に」"])
+        F.ask(t, T.Q2, T.parse)                                         # 保存に無い物を問う
+        F.ask(t, T.Q, T.parse)
+    miss, hit = P.at(marks, TR.PT_ASK)
+    assert miss["印"] == TR.NO_MATCH and {r["照合"] for r in miss["保存した行"]} == {"不一致"} and miss["根拠の行"] == []
+    assert hit["印"] == TR.HELD and [r["照合"] for r in hit["保存した行"]] == ["一致", "一致"] and hit["場所の表示の数"] == 2
+    assert sorted(c["票の行"] for c in hit["候補"]) == [[1], [2]] and len(hit["問いの物"]) == 1
+    assert hit["問いの物"][0]["対象の印"] == hit["候補"][0]["候補"][0].split("@")[0]

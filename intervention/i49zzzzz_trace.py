@@ -1,0 +1,203 @@
+"""読み落としの追跡 v0.1（研究担当 #692 の依頼。覗き口 v0.1 の点を 3 つ足す。計装だけ）。
+
+ねらい: 1 つの報告が「文にはあった → 述語に付いた → 場所の候補に残った → 回答の根拠に使われた」のどこまで通ったかを、同じ行 ID と候補 ID で追う。
+足した点（置いた所は 出どころで数える思考の波 receive・explain_later と、問いの入口 ask）:
+  波.読み   物と場所の組を作る直前。印 = 組が出来たか、出来なければ実際に分かる最初の欠け。
+            値 = 行・文中の名詞（位置・係り先・役割・助詞・掛かる語を含めた範囲）・述語ごとの付いた名詞（位置・役割・助詞・共有・句の範囲）・採った場所（位置・句の範囲・表示の範囲・表示）。
+  波.保存   受けた直後。刻みごとに 1 つ。印 = 経路（保存 / 既出 / 更新（取り下げ）/ 数えない / 候補を作れず時間だけ進行）。値 = 行・候補 ID・した事・（時間だけの時）最初の欠け。
+  入口.照会 問いを読む時。印 = 対象が読めない / 合う候補なし / 候補は在るが保留 / 根拠あり。値 = 問いの物（位置・句の範囲・対象の印）・保存した行ごとの照合（一致・部分一致・不一致）と候補 ID・波の候補（候補 ID・支持・票の行）・根拠の行。
+決まり:
+  - 見るだけ。部品の出力・状態・順序を変えない。集めていない時は何もしない（解析も呼ばない）。
+  - 正しい物・正しい場所は教えない。部品が実際に読んだ物だけを写す。文の意味が分からなかった理由は推定しない（欠けは、部品の決まりで最初に外れた所の名）。
+  - 候補 ID = 「物の印@場所の印」。印 = 句の文字列の SHA-1 の先頭 6 桁（題材の語を出さずに、同じ物・同じ表示を段をまたいで結ぶ為）。
+    同じ場所が別の表示で割れると、物の印が同じで場所の印が違う候補に成る。保存されなかった報告は「波.保存」に 保存 が無い。
+  - 違和感の値と再読は、今の経路に無い（未接続）。印の値に「読み」= 初読、「違和感」「再読」= 未接続 と書くだけ。
+  - 印の名（点・印）は決まった文字列で、題材の語を入れない。題材の語（句・表示）は値の側だけ。
+追う: follow(印の並び, 行) → その行が通った段と、最初に落ちた段（語を含まない）。split(印の並び) → 日・一問ごとに分ける（行の番号は日ごとに振り直される為）。
+手で置いた値: 点と印の名、印の桁数 6、段の名。しきい値・係数は無い。乱数なし。
+"""
+from __future__ import annotations
+
+import hashlib
+
+import i49zzzzz_probe as P
+import i49zzzzz_shiori_observe as O
+import i49zzzzz_shiori_where as W
+
+VERSION = "読み落としの追跡 v0.1"
+PT_READ, PT_KEEP, PT_ASK = "波.読み", "波.保存", "入口.照会"
+PAIRED = "組あり"
+SAVED, AGAIN, UPDATE, SKIP, IDLE = "保存", "既出", "更新（取り下げ）", "数えない", "候補を作れず時間だけ進行"
+NO_ITEM, NO_MATCH, HELD, USED = "対象が読めない", "合う候補なし", "候補は在るが保留", "根拠あり"
+FIRST, UNLINKED = "初読", "未接続"
+STAGES = ("文にはあった", "述語に付いた", "場所の候補に残った", "回答の根拠に使われた")
+DIGITS = 6
+_STARTS = ("循環.日", "入口.一問")
+
+
+def sign(text):
+    return hashlib.sha1(str(text).encode("utf-8")).hexdigest()[:DIGITS]
+
+
+def cid(noun, place):
+    return sign(noun) + "@" + sign(place)
+
+
+def _span(table, pos):
+    """名詞の句（複合で前に付く語を含む）の語の位置。"""
+    return sorted([r["位置"] for r in table if r["係り先の位置"] == pos and r["依存ラベル"] == "compound" and r["位置"] != pos] + [pos])
+
+
+def _shown_span(table, pos):
+    """場所の表示（「の」で掛かる名詞の句を前に付けた形）の語の位置。"""
+    mods = [r["位置"] for r in table if r["係り先の位置"] == pos and r["依存ラベル"] == "nmod" and r["UPOS"] in W.NOUNS
+            and any(p in W.OF for p in r["付いた助詞"])]
+    return sorted({x for m in mods for x in _span(table, m)} | set(_span(table, pos)))
+
+
+def _tree(table, pos):
+    """その語に掛かる語を全部含めた範囲 [始め, 終わり]（文に在った形。採った句が短くなったかを比べる為）。"""
+    seen, todo = {pos}, [pos]
+    while todo:
+        cur = todo.pop()
+        for r in table:
+            if r["係り先の位置"] == cur and r["位置"] not in seen and r["依存ラベル"] != "punct":
+                seen.add(r["位置"])
+                todo.append(r["位置"])
+    return [min(seen), max(seen)]
+
+
+def view(text, who, parse, skip_neg=True):
+    """1 行を、組を作る部品と同じ決まりで読んだ時に見える物。→ (印, 値)。部品の状態には触らない。"""
+    table = O.word_table(parse(text))
+    by = {r["位置"]: r for r in table}
+    rows = W.rows_of(text, parse)
+    attached = {n["位置"] for r in rows for n in r["名詞"]}
+    nouns = [dict(位置=r["位置"], 係り先の位置=r["係り先の位置"], 役割=r["依存ラベル"], 助詞=r["付いた助詞"], 句の範囲=_span(table, r["位置"]),
+                  掛かる語を含めた範囲=_tree(table, r["位置"]), 述語に付いた=r["位置"] in attached) for r in table if r["UPOS"] in W.NOUNS]
+    preds, pairs, cut = [], [], False
+    for r in rows:
+        places = [n for n in r["名詞"] if any(p in W.PLACE for p in n["助詞"])]
+        others = [n for n in r["名詞"] if n not in places]
+        out = bool(skip_neg and (r["否定"] or r["疑問"]))
+        cut = cut or (out and bool(places))
+        preds.append(dict(述語の位置=r["位置"], 否定=bool(r["否定"]), 疑問=bool(r["疑問"]),
+                          付いた名詞=[dict(位置=n["位置"], 役割=by[n["位置"]]["依存ラベル"], 助詞=n["助詞"], 共有=n["共有"], 句の範囲=_span(table, n["位置"]),
+                                       場所として採った=n in places, 話者自身=n["句"] == who) for n in r["名詞"]],
+                          採った場所=[dict(位置=p["位置"], 句の範囲=_span(table, p["位置"]), 表示の範囲=_shown_span(table, p["位置"]), 表示=p["表示"],
+                                       掛かる語を含めた範囲=_tree(table, p["位置"])) for p in places]))
+        if places and not out:
+            pairs += [dict(述語の位置=r["位置"], 物の位置=n["位置"], 場所の位置=p["位置"], 候補=cid(n["句"], p["表示"]))
+                      for n in others if n["句"] != who for p in places]
+    with_place = [r for r in table if r["UPOS"] in W.NOUNS and any(p in W.PLACE for p in r["付いた助詞"])]
+    kept = [p for p in preds if p["採った場所"]]
+    live = [p for p in kept if not (skip_neg and (p["否定"] or p["疑問"]))]
+    if pairs:
+        label = PAIRED
+    elif not rows:
+        label = "述語が無い" + ("（場所の助詞の名詞は文に在る）" if with_place else "")
+    elif not kept:
+        label = "場所の助詞の名詞が文に無い" if not with_place else "場所の助詞の名詞は文に在るが述語に付かない"
+    elif not live:
+        label = "否定・疑問の行で除いた"
+    elif any(not n["場所として採った"] for p in live for n in p["付いた名詞"]):
+        label = "場所は在るが付いた名詞が話者自身だけ"
+    else:
+        free = [n for n in nouns if not n["述語に付いた"]]
+        label = "場所は在るが物の名詞が付かない" + ("（文には述語に付かない名詞が在る）" if free else "（文にほかの名詞が無い）")
+    return label, dict(文中の名詞=nouns, 述語=preds, 組=pairs, 除いた述語が在る=cut)
+
+
+def seen_line(line, who, parse, skip_neg=True):
+    """波.読み の印を置く。→ 印の名（集めていなければ None で、解析もしない）。"""
+    if not P.on():
+        return None
+    label, data = view(line["文"], who, parse, skip_neg)
+    P.mark(PT_READ, label, 行=int(line["ID"]), 読み=FIRST, 違和感=UNLINKED, 再読=UNLINKED, **data)
+    return label
+
+
+def _route(did):
+    return (SAVED if did == "聞かせた" else AGAIN if did == "数えない（同じ出どころ）" else UPDATE if did.startswith("取り下げた")
+            else IDLE if did.startswith("時間だけ進めた") else SKIP)
+
+
+def kept_line(line, steps, gap):
+    """波.保存 の印を、刻みごとに 1 つ置く。"""
+    if not P.on():
+        return
+    for s in steps:
+        route = _route(s["した事"])
+        P.mark(PT_KEEP, route, 行=int(line["ID"]), 候補=cid(*s["組"]) if s.get("組") else None, した事=s["した事"],
+               最初の欠け=gap if route == IDLE else None, 読み=FIRST)
+
+
+def asked(talk, question, parse, res):
+    """入口.照会 の印を置く。問いから取れた対象、保存した行との照合、波の候補、根拠の行を、行と候補 ID で結ぶ。"""
+    if not P.on():
+        return
+    wr = res.get("物の場所")
+    if wr is None:
+        P.mark(PT_ASK, "場所の問いでない", 問いの物=[], 保存した行=[], 候補=[], 根拠の行=[])
+        return
+    table = O.word_table(parse(question))
+    items = wr["問いの物"]
+    qn = [dict(位置=r["位置"], 句の範囲=_span(table, r["位置"]), 対象の印=sign(W.Y.phrase(table, r["位置"]))) for r in table
+          if r["UPOS"] in W.NOUNS and r["原形"] not in W.WH and r["依存ラベル"] != "compound"]
+    rows, hit, part = [], 0, 0
+    for k in talk["波"]["保存"]["行"]:
+        names = [n["句"] for n in k["ほかの名詞"]]
+        how = "一致" if any(n in items for n in names) else "部分一致" if any(i in n or n in i for n in names for i in items) else "不一致"
+        hit, part = hit + (how == "一致"), part + (how == "部分一致")
+        rows.append(dict(行=int(k["ID"]), 述語の位置=k["述語の位置"], 照合=how, 否定=bool(k["否定"]), 疑問=bool(k["疑問"]),
+                         候補=[cid(n, p["表示"]) for n in names for p in k["場所"]]))
+    cands = []
+    for c in (res.get("思考の波") or {}).get("候補", []):
+        ids = [cid(*p["組"]) for p in c["出典"]] or [cid(i, c["場所"]) for i in items]
+        cands.append(dict(候補=ids, 支持=float(c["支持"]), 票の行=[int(e["ID"]) for p in c["出典"] for e in p["行"] if not e.get("取り下げ")],
+                          取り下げた票の行=[int(e["ID"]) for p in c["出典"] for e in p["行"] if e.get("取り下げ")],
+                          出どころ不明の行=[int(u["ID"]) for u in c["不明の出典"]], 場所の行=[int(x) for x in c["場所の行"]]))
+    used = sorted({int(g[k]) for g in res["根拠"] for k in ("行", "出来事の行", "規則の行") if g.get(k) is not None})
+    label = (NO_ITEM if not items else NO_MATCH + ("（部分一致の行が在る）" if part else "") if not hit
+             else USED if used else HELD)
+    P.mark(PT_ASK, label, 問いの物=qn, 保存した行=rows, 候補=cands, 根拠の行=used, 場所の表示の数=len(cands))
+
+
+def split(marks):
+    """印の並びを、日（循環.日）・一問（入口.一問）の始まりで分ける。行の番号は区切りごとに振り直される。"""
+    out = [[]]
+    for m in marks:
+        if m["点"] in _STARTS and out[-1]:
+            out.append([])
+        out[-1].append(m)
+    return out
+
+
+def follow(marks, line):
+    """1 つの区切りの印から、その行が通った段を追う（語を含まない）。
+    → 読み（印）・保存の経路・候補 ID・問いごとの（照合・票に入った・根拠に入った）・最初に落ちた段（最後の問いについて。落ちなければ None）。"""
+    line = int(line)
+    read = [m for m in P.at(marks, PT_READ) if m["行"] == line]
+    keep = [m for m in P.at(marks, PT_KEEP) if m["行"] == line]
+    ids = [m["候補"] for m in keep if m["候補"]] or [p["候補"] for m in read for p in m["組"]]
+    asks = []
+    for m in P.at(marks, PT_ASK):
+        mine = [r for r in m["保存した行"] if r["行"] == line]
+        asks.append(dict(印=m["印"], 保存した行に在る=bool(mine), 照合=sorted({r["照合"] for r in mine}),
+                         票に入った=any(line in c["票の行"] for c in m["候補"]), 根拠に入った=line in m["根拠の行"]))
+    attached = bool(read) and any(n["述語に付いた"] for n in read[-1]["文中の名詞"])
+    paired = bool(read) and read[-1]["印"] == PAIRED
+    saved = any(m["印"] in (SAVED, AGAIN) for m in keep)
+    last = asks[-1] if asks else None
+    if not read or not read[-1]["文中の名詞"]:
+        lost = STAGES[0]
+    elif not attached:
+        lost = STAGES[1]
+    elif not (paired and saved) or (last is not None and "一致" not in last["照合"]):
+        lost = STAGES[2]
+    elif last is not None and not last["根拠に入った"]:
+        lost = STAGES[3]
+    else:
+        lost = None
+    return dict(行=line, 読み=[m["印"] for m in read], 保存=[m["印"] for m in keep], 候補=ids, 問いごと=asks, 最初に落ちた段=lost,
+                違和感=UNLINKED, 再読=UNLINKED)
