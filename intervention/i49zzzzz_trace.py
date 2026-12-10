@@ -18,6 +18,12 @@ v0.2（275 節。最初の確認で見つけた道具の不具合 2 つの直し
   - 波.読み の述語ごとの値に、述語の係り先（位置・役割）を足す。述語が名詞に掛かる形（連体）かどうかを位置で見られるようにする。
   - follow: 「述語に付いた」の段は、場所として採った物でない名詞（話者自身を除く）が述語に付いたかで見る（v0.1 は名詞が 1 つでも付けば通した）。
   - follow: 後の行に票を取り下げられた時は「取り下げた行」に出す（v0.1 は出なかった）。最初に落ちた段の名は変えない。
+v0.3（277 節。研究担当 #700 (a) の診断。見るだけで、票・回答・経験は変えない）:
+  - 点「波.仮候補」を足す（行ごとに 1 つ、波.読み のすぐ後）。場所の名詞を持つ述語が名詞に連体（ACL）で掛かる時、掛かる先の名詞を「仮候補」として記録する。
+    印 = 形が発動しない / 発動: 現行の組あり / 発動: 現行の組なし。値 = 行、仮候補ごとの 述語の位置・掛かる先の名詞の位置・その名詞の役割と助詞・句の範囲・句（題材の語）・
+    その述語で現行の読みが作った組の数。仮候補が正しい物かどうかは道具は判断しない（照合は出力を固定した後、道具の外で行う）。
+  - 波.読み の印・値、波.保存、入口.照会、follow は v0.2 のまま。
+手で置いた値（v0.3 で足した物）: 連体の係り方 ACL。
 手で置いた値: 点と印の名、印の桁数 6、段の名。しきい値・係数は無い。乱数なし。
 """
 from __future__ import annotations
@@ -28,8 +34,10 @@ import i49zzzzz_probe as P
 import i49zzzzz_shiori_observe as O
 import i49zzzzz_shiori_where as W
 
-VERSION = "読み落としの追跡 v0.2"
-PT_READ, PT_KEEP, PT_ASK = "波.読み", "波.保存", "入口.照会"
+VERSION = "読み落としの追跡 v0.3"
+PT_READ, PT_KEEP, PT_ASK, PT_TRY = "波.読み", "波.保存", "入口.照会", "波.仮候補"
+ACL = ("acl",)
+NO_FORM, FORM_HAVE, FORM_NONE = "形が発動しない", "発動: 現行の組あり", "発動: 現行の組なし"
 PAIRED = "組あり"
 SAVED, AGAIN, UPDATE, SKIP, IDLE = "保存", "既出", "更新（取り下げ）", "数えない", "候補を作れず時間だけ進行"
 NO_ITEM, NO_MATCH, HELD, USED = "対象が読めない", "合う候補なし", "候補は在るが保留", "根拠あり"
@@ -72,7 +80,7 @@ def _tree(table, pos):
 
 
 def view(text, who, parse, skip_neg=True):
-    """1 行を、組を作る部品と同じ決まりで読んだ時に見える物。→ (印, 値)。部品の状態には触らない。"""
+    """1 行を、組を作る部品と同じ決まりで読んだ時に見える物。→ (印, 値, 連体の仮候補)。部品の状態には触らない。"""
     table = O.word_table(parse(text))
     by = {r["位置"]: r for r in table}
     rows = W.rows_of(text, parse)
@@ -94,6 +102,13 @@ def view(text, who, parse, skip_neg=True):
         if places and not out:
             pairs += [dict(述語の位置=r["位置"], 物の位置=n["位置"], 場所の位置=p["位置"], 候補=cid(n["句"], p["表示"]))
                       for n in others if n["句"] != who for p in places]
+    tries = []
+    for p in preds:                                                # v0.3: 連体の先の名詞（仮候補。記録だけ）
+        head = by.get(p["係り先の位置"])
+        if p["採った場所"] and p["係り先への役割"] in ACL and head is not None and head["UPOS"] in W.NOUNS:
+            tries.append(dict(述語の位置=p["述語の位置"], 仮候補の位置=head["位置"], 仮候補の役割=head["依存ラベル"], 仮候補の助詞=head["付いた助詞"],
+                              句の範囲=_span(table, head["位置"]), 句=W.Y.phrase(table, head["位置"]), 否定か疑問=p["否定"] or p["疑問"],
+                              現行の組の数=sum(q["述語の位置"] == p["述語の位置"] for q in pairs)))
     with_place = [r for r in table if r["UPOS"] in W.NOUNS and any(p in W.PLACE for p in r["付いた助詞"])]
     kept = [p for p in preds if p["採った場所"]]
     live = [p for p in kept if not (skip_neg and (p["否定"] or p["疑問"]))]
@@ -110,15 +125,17 @@ def view(text, who, parse, skip_neg=True):
     else:
         free = [n for n in nouns if not n["述語に付いた"]]
         label = "場所は在るが物の名詞が付かない" + ("（文には述語に付かない名詞が在る）" if free else "（文にほかの名詞が無い）")
-    return label, dict(文中の名詞=nouns, 述語=preds, 組=pairs, 除いた述語が在る=cut)
+    return label, dict(文中の名詞=nouns, 述語=preds, 組=pairs, 除いた述語が在る=cut), tries
 
 
 def seen_line(line, who, parse, skip_neg=True):
     """波.読み の印を置く。→ 印の名（集めていなければ None で、解析もしない）。"""
     if not P.on():
         return None
-    label, data = view(line["文"], who, parse, skip_neg)
+    label, data, tries = view(line["文"], who, parse, skip_neg)
     P.mark(PT_READ, label, 行=int(line["ID"]), 読み=FIRST, 違和感=UNLINKED, 再読=UNLINKED, **data)
+    P.mark(PT_TRY, NO_FORM if not tries else FORM_HAVE if all(t["現行の組の数"] for t in tries) else FORM_NONE, 行=int(line["ID"]), 仮候補=tries,
+           票にした="しない")
     return label
 
 
