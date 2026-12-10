@@ -23,6 +23,7 @@ import i49zzzzz_source_exp as E
 VERSION = "小さな認知循環 v0.1"
 ANSWER, LEAN, HOLD = "回答", "仮の答え", "保留"
 PT_JUDGE, PT_DAY = "循環.判断", "循環.日"
+PT_REFER = "循環.指示の語"
 
 
 def new():
@@ -44,7 +45,7 @@ def judge(answer, lean, exp):
     return dict(種類=HOLD, 中身=None, 出所=None, 理由=answer["保留の理由"], 経験の出典=[])
 
 
-def day(mind, steps, parse, say=None, mark=False):
+def day(mind, steps, parse, say=None, mark=False, refer=False):
     """1 日分の台本（行・問い・待つ の並び）を通す。→ (新しい持ち越し, 問いごとの記録)。say = 文にする関数（無ければ文なし）。
     会話の状態は日ごとに作り直す。経験と、決着していない控えは持ち越す。"""
     today = mind["日"] + 1
@@ -68,13 +69,20 @@ def day(mind, steps, parse, say=None, mark=False):
                              保留の内訳=a.get("保留の内訳"), 根拠=a["根拠"], 聞き返し=q, 経験の読み=ln, 判断=judge(a, ln, exp),
                              経験=[dict(出どころ=e["出どころ"], 結果=e["結果"], 物=e["出典"]["物"], 日=e["出典"]["日"]) for e in exp["経験"]],
                              未確認=[p["物"] for p in exp["未確認"]], 辿り=a["辿り"], 文=say(a, st["問い"]) if say else None))
+            if refer:                                            # 観測の時だけ: 入口の「指示の語」の欄を記録と覗き口に写す（回答・票は変えない）
+                rows[-1]["指示の語"] = a["指示の語"]
+                side = a["指示の語"]["指す側"]
+                P.mark(PT_REFER, "指す側 " + str(len(side)), 版=a["指示の語"]["版"], 回答への使用=a["指示の語"]["回答への使用"],
+                       指す側=[dict(行=r["行"], 位置=r["位置"], 状態=r["状態"], 理由=r["理由"], 候補の数=len(r["候補"]),
+                                 指し先=dict(行=int(r["指し先"]["行"]), 位置=r["指し先"]["位置"]) if r["指し先"] else None) for r in side],
+                       問いの物で保留=len(a["指示の語"]["問いの物で保留"]))
     return dict(mind, 日=today, 経験=exp), rows
 
 
-def run(days, parse, say=None, mind=None, mark=False):
+def run(days, parse, say=None, mind=None, mark=False, refer=False):
     """days = [1 日分の台本, ...]。→ {日ごと: [記録], 持ち越し}。"""
     mind, out = mind or new(), []
     for steps in days:
-        mind, rows = day(mind, steps, parse, say, mark)
+        mind, rows = day(mind, steps, parse, say, mark, refer)
         out.append(rows)
     return dict(版=[VERSION, F.VERSION9, E.VERSION], 日ごと=out, 持ち越し=mind)
