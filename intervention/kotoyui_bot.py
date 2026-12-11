@@ -9,6 +9,9 @@
 やり方: 今日ここまでの台本を持っておき、問いのたびに、日の始めの持ち越しから今日の台本を通し直す（同じ入力なら同じ結果。循環の部品は変えない）。
 答えの種類は循環の判断の欄のまま（回答 / 仮の答え / 保留）。返事は、回答ならその中身、仮の答えなら「たぶん …」、聞き返しが出たらその文、それ以外の保留は「分かりません」。
 切り替え（どれも既定は切、開発用）: mark = 修飾を残す、note = 出来事の控え、link = 経路を読み出しに使う（mark と note が要る）。
+中身の差し替え: BOT の口（say / ask / next_day / save / load）と中身（核）は別。核 = new()（最初の持ち越し）と day(持ち越し, 今日の台本)（→ 新しい持ち越し, 問いごとの返事）
+  を持つ部品。register(名, 作り方) で足し、Bot(core=名) で選ぶ。既定の核は「循環」（小さな認知循環 v0.1）。同じ台本を別の核に流して比べられる。
+  返事 = {返事, 種類, 回答, 聞き返し, 保留の理由, 根拠, 記録}。持ち越しは JSON に書ける物にする（保存と再開の為）。
 今できない事（入口と循環の今の限界のまま）: 場所（どこ）以外の中身の問い、判断の仕方の経験の持ち越し、聞き返しで対象を問う事。
 手で置いた値: 返事の言い回し（「たぶん」「分かりません」）。しきい値は無い。
 """
@@ -18,7 +21,7 @@ import json
 
 import i49zzzzz_small_loop as L
 
-VERSION = "小さな BOT の入口 v0.1"
+VERSION = "小さな BOT の入口 v0.2"
 MAYBE, DUNNO = "たぶん ", "分かりません"
 
 
@@ -30,16 +33,50 @@ def _real_parse():
     return make_parse()
 
 
-class Bot:
-    def __init__(self, parse=None, mark=False, note=False, link=False, mind=None, today=None):
+class LoopCore:
+    """既定の核: 小さな認知循環 v0.1。切り替え mark / note / link を持つ。"""
+
+    def __init__(self, parse=None, mark=False, note=False, link=False):
         assert not link or (mark and note), "link には mark と note が要る"
         self.parse = parse or _real_parse()
         self.flags = dict(mark=mark, note=note, link=link)
-        self.mind = mind or L.new()        # 日の始めの持ち越し
-        self.today = list(today or [])     # 今日ここまでの台本
+
+    def new(self):
+        return L.new()
+
+    def day(self, mind, steps):
+        mind, rows = L.day(mind, steps, self.parse, **{k: True for k, v in self.flags.items() if v})
+        return mind, [self._reply(r) for r in rows]
+
+    @staticmethod
+    def _reply(row):
+        j, back = row["判断"], row["聞き返し"]
+        reply = (j["中身"] if j["種類"] == L.ANSWER else MAYBE + j["中身"] if j["種類"] == L.LEAN
+                 else back["文"] if back else DUNNO)
+        return dict(返事=reply, 種類=j["種類"], 回答=row["入口の回答"], 聞き返し=back["文"] if back else None,
+                    保留の理由=row["保留の理由"], 根拠=row["根拠"], 記録=row)
+
+    def experience(self, mind):
+        return mind["経験"]
+
+
+CORES = {"循環": LoopCore}
+
+
+def register(name, make):
+    """核を足す。make(parse=..., **切り替え) → new() と day(持ち越し, 台本) を持つ物。"""
+    CORES[name] = make
+
+
+class Bot:
+    def __init__(self, parse=None, core="循環", mind=None, today=None, **flags):
+        self.core_name, self.flags = core, flags
+        self.core = CORES[core](parse=parse, **flags)
+        self.mind = mind or self.core.new()   # 日の始めの持ち越し
+        self.today = list(today or [])        # 今日ここまでの台本
 
     def _run(self):
-        return L.day(self.mind, self.today, self.parse, **{k: True for k, v in self.flags.items() if v})
+        return self.core.day(self.mind, self.today)
 
     def say(self, text):
         """1 行渡す。"""
@@ -50,24 +87,21 @@ class Bot:
     def ask(self, question):
         """問う。→ 返事と記録。"""
         self.today.append({"問い": question})
-        row = self._run()[1][-1]
-        j, back = row["判断"], row["聞き返し"]
-        reply = (j["中身"] if j["種類"] == L.ANSWER else MAYBE + j["中身"] if j["種類"] == L.LEAN
-                 else back["文"] if back else DUNNO)
-        return dict(返事=reply, 種類=j["種類"], 回答=row["入口の回答"], 聞き返し=back["文"] if back else None,
-                    保留の理由=row["保留の理由"], 根拠=row["根拠"], 記録=row)
+        return self._run()[1][-1]
 
     def next_day(self):
-        """日を進める。→ 新しい日の番号。"""
+        """日を進める。→ 今日が何日目に成ったか。"""
         self.mind, self.today = self._run()[0], []
-        return self.mind["日"] + 1
+        self.days = getattr(self, "days", 1) + 1
+        return self.days
 
     def experience(self):
-        """今の時点の経験（今日の分を含む）。"""
-        return (self._run()[0] if self.today else self.mind)["経験"]
+        """今の時点の経験（今日の分を含む）。核が経験を持たなければ None。"""
+        mind = self._run()[0] if self.today else self.mind
+        return self.core.experience(mind) if hasattr(self.core, "experience") else None
 
     def state(self):
-        return dict(版=VERSION, 切り替え=self.flags, 持ち越し=self.mind, 今日=self.today)
+        return dict(版=VERSION, 核=self.core_name, 切り替え=self.flags, 日=getattr(self, "days", 1), 持ち越し=self.mind, 今日=self.today)
 
     def save(self, path):
         with open(path, "w", encoding="utf-8") as f:
@@ -77,4 +111,6 @@ class Bot:
     def load(cls, path, parse=None):
         with open(path, encoding="utf-8") as f:
             st = json.load(f)
-        return cls(parse=parse, mind=st["持ち越し"], today=st["今日"], **st["切り替え"])
+        bot = cls(parse=parse, core=st.get("核", "循環"), mind=st["持ち越し"], today=st["今日"], **st["切り替え"])
+        bot.days = st.get("日", 1)
+        return bot

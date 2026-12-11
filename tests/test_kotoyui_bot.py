@@ -59,3 +59,35 @@ def test_link_needs_mark_and_note():
     except AssertionError:
         return
     raise AssertionError("止まらなかった")
+
+
+class _Echo:
+    """確かめ用の別の核: 聞いた行の数を持ち越し、問いには行の数を答える。"""
+
+    def __init__(self, parse=None, shout=False):
+        self.shout = shout
+
+    def new(self):
+        return dict(行の数=0)
+
+    def day(self, mind, steps):
+        n, out = mind["行の数"], []
+        for st in steps:
+            if "行" in st:
+                n += 1
+            else:
+                out.append(dict(返事=str(n) + ("！" if self.shout else ""), 種類="回答", 回答=str(n), 聞き返し=None, 保留の理由=None, 根拠=[], 記録=None))
+        return dict(行の数=n), out
+
+
+def test_another_core_can_be_plugged_in_under_the_same_mouth(tmp_path):
+    B.register("数える", _Echo)
+    bot = B.Bot(core="数える", shout=True)
+    bot.say("あ")
+    bot.say("い")
+    assert bot.ask("？")["返事"] == "2！" and bot.next_day() == 2
+    bot.say("う")
+    p = str(tmp_path / "echo.json")
+    bot.save(p)
+    back = B.Bot.load(p)
+    assert back.ask("？")["返事"] == "3！" and back.experience() is None and back.state()["核"] == "数える"
