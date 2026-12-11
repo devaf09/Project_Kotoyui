@@ -91,3 +91,21 @@ def test_restate_compare_keeps_conditions_apart_and_passes_only_the_restatement(
     assert seen == [(Y.SYS_READ, "x「甲は下にいる」\nx「乙は一にいる」"), (Y.SYS_READ, "x「甲は下にいる」")]
     assert res["a"]["その後"]["回答"] == "上" and res["a"]["言い直し"]["渡した行"] == [Y.READER + "「甲は上にいる」"]
     assert res["b"]["言い直し"]["渡した行"] == [] and res["b"]["その後"]["種類"] == "保留" and res["b"]["単独"]["回答"] == "下"
+
+
+def test_pick_tells_whether_a_passed_line_was_taken_as_a_place_report():
+    import test_i49zzzzz_small_loop as T
+    bot = B.Bot(parse=T.parse)
+    assert Y.pick(bot, "甲「丙は表に」") == dict(拾えた=True, 落ちた段=None)
+    assert Y.pick(B.Bot(core="最後"), "甲「丙は表に」") is None
+
+
+def test_listener_can_be_given_only_the_restatement():
+    seen = []
+
+    def chat(system, user):
+        seen.append((system, user))
+        return {Y.SYS_READ: "甲は表にいる。", Y.SYS_ASK: "甲はどこ？"}.get(system, "甲は表にいる。")
+    res = Y.read_together([["本文の行"]], chat, B.Bot(core="最後"), listener="言い直し")
+    assert seen[1] == (Y.SYS_ASK, "甲は表にいる") and "本文の行" in seen[2][1] and seen[3][1].startswith("本文:\n甲は表にいる\n")
+    assert res["聞き手が見る物"] == "言い直し" and res["集計"]["二体の答えが同じ文"] == 1 and res["集計"]["拾えたかを見た行"] == 0

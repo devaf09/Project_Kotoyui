@@ -11,6 +11,9 @@
   3. ことゆいが答える（前）。4. 読み手と聞き手が答え、その 2 行をことゆいに渡す。5. ことゆいが答える（後）。
   6. ことゆいが聞き返していたら、確かめ役の返事を渡し、ことゆいが答える（確かめの後）。
   per_day 区切りごとに日を進める（会話の状態は捨て、経験だけ持ち越す。核の決まりのまま）。
+v0.2（315 節）: (1) 渡した行ごとに「場所の報告として拾えたか」と、拾えなければ最初に落ちた段（読み落としの追跡 v0.6 の follow の段の名）を記録する。
+  新しい会話に 1 行だけ聞かせた時の通り方を見る（本番の状態・票・回答は変えない）。核が解析を持たない時は記録しない。
+  (2) listener = "本文" / "言い直し"。"言い直し" なら、聞き手は本文を見ず、読み手が言い直した行だけを見て問いを作り、答える（2 役の見え方を分ける）。既定は "本文"（v0.1 と同じ）。
 記録する物: 区切りごとの全部の発言と返事（生の出力）。集計 = ことゆいの返事の種類の数（前 / 後 / 確かめの後）、ことゆいの回答が 2 体の答えの文に含まれた数（ズレの粗い物差し）、経験。
 本文とのズレは、この版では機械では測らない（本文と照らす採点は、記録を読む人の側）。LLM の答えに合う事を成功とは数えない。
 ことゆいに渡す前の整え（決まり）: 返事を行に分け、行頭の記号・番号と、かぎ括弧・句点を落とす。言い直しは「は」と「に」か「へ」を含む行だけ、最大 MAX_FACTS 行。問いは「どこ」を含む最初の行。
@@ -20,9 +23,12 @@ from __future__ import annotations
 
 import re
 
+import i49zzzzz_probe as P
+import i49zzzzz_situation_front as F
+import i49zzzzz_trace as TR
 import kotoyui_bot as B
 
-VERSION = "読み合い v0.1"
+VERSION = "読み合い v0.2"
 MAX_FACTS = 3
 READER, LISTENER, CHECKER = "ヨミ", "キキ", "タシカ"
 NONE = "なし"
@@ -76,7 +82,18 @@ def _in(ans, r):
     return all(p in ans for p in str(r["回答"]).split("・"))
 
 
-def read_together(chunks, chat, bot=None, per_day=3):
+def pick(bot, line):
+    """1 行を新しい会話に聞かせ、場所の報告として拾えたか。→ {拾えた, 落ちた段} か None（核が解析を持たない時）。"""
+    parse = getattr(bot.core, "parse", None)
+    if parse is None:
+        return None
+    with P.watch() as marks:
+        F.hear(F.open_talk(version=F.VERSION9), line, parse)
+    lost = TR.follow(marks, 1)["最初に落ちた段"]
+    return dict(拾えた=lost is None, 落ちた段=lost)
+
+
+def read_together(chunks, chat, bot=None, per_day=3, listener="本文"):
     """chunks = 本文の区切り（文の並び）の並び。chat(役の指示, 入力) → 返事。→ {区切りごと, 集計, 最後の状態}。"""
     bot = bot or B.Bot()
     rows, seen = [], []
@@ -88,16 +105,20 @@ def read_together(chunks, chat, bot=None, per_day=3):
         row = dict(区切り=i, 日=getattr(bot, "days", 1), 本文の行数=len(chunk))
         raw = chat(SYS_READ, body)
         row["読み手の言い直し"] = dict(生=raw, 渡した行=facts(raw))
-        for f in row["読み手の言い直し"]["渡した行"]:
-            bot.say(f"{READER}「{f}」")
-        raw = chat(SYS_ASK, body)
+        lines = [f"{READER}「{f}」" for f in row["読み手の言い直し"]["渡した行"]]
+        row["読み手の言い直し"]["拾えたか"] = [pick(bot, ln) for ln in lines]
+        for ln in lines:
+            bot.say(ln)
+        heard = body if listener == "本文" else "\n".join(row["読み手の言い直し"]["渡した行"])
+        raw = chat(SYS_ASK, heard) if heard else NONE
         q = question(raw)
         row["聞き手の問い"] = dict(生=raw, 問い=q)
         if q:
             before = bot.ask(q)
             row["ことゆい_前"] = _brief(before)
             ask = "本文:\n" + body + "\n\n問い: " + q
-            ra, la = chat(SYS_ANS, ask), chat(SYS_ANS, ask)
+            ra = chat(SYS_ANS, ask)
+            la = chat(SYS_ANS, "本文:\n" + heard + "\n\n問い: " + q)
             row["読み手の答え"], row["聞き手の答え"] = dict(生=ra, 渡した行=answer(ra)), dict(生=la, 渡した行=answer(la))
             row["前の一致"] = dict(読み手=_in(answer(ra), before), 聞き手=_in(answer(la), before))
             for who, a in ((READER, answer(ra)), (LISTENER, answer(la))):
@@ -112,7 +133,7 @@ def read_together(chunks, chat, bot=None, per_day=3):
                     bot.say(f"{CHECKER}「{answer(rc)}」")
                 row["ことゆい_確かめの後"] = _brief(bot.ask(q))
         rows.append(row)
-    return dict(版=[VERSION, B.VERSION], 区切りごと=rows, 集計=tally(rows, bot), 最後の状態=bot.state())
+    return dict(版=[VERSION, B.VERSION], 聞き手が見る物=listener, 区切りごと=rows, 集計=tally(rows, bot), 最後の状態=bot.state())
 
 
 def tally(rows, bot):
@@ -125,7 +146,14 @@ def tally(rows, bot):
                 out[r[key]["種類"]] = out.get(r[key]["種類"], 0) + 1
         return out
     exp = bot.experience()
+    picks = [p for r in rows for p in r["読み手の言い直し"].get("拾えたか", []) if p is not None]
+    lost = {}
+    for p in picks:
+        if not p["拾えた"]:
+            lost[p["落ちた段"]] = lost.get(p["落ちた段"], 0) + 1
     return dict(区切り=len(rows), 問い=len(asked), 渡した言い直しの行=sum(len(r["読み手の言い直し"]["渡した行"]) for r in rows),
+                拾えた行=sum(p["拾えた"] for p in picks), 拾えたかを見た行=len(picks), 落ちた段=lost,
+                二体の答えが同じ文=sum(r["読み手の答え"]["生"] == r["聞き手の答え"]["生"] for r in asked),
                 種類_前=kinds("ことゆい_前"), 種類_後=kinds("ことゆい_後"), 種類_確かめの後=kinds("ことゆい_確かめの後"),
                 前に回答した問い=sum(r["ことゆい_前"]["種類"] == "回答" for r in asked),
                 前の回答が読み手の答えに含まれた=sum(r["前の一致"]["読み手"] is True for r in asked),
