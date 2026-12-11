@@ -1,0 +1,134 @@
+"""読み合い v0.1（責任者 12/12「一般常識的な LLM にことゆいを乗せて、小説などを一緒に読み合う」の最小の試し。開発用）。
+
+役は 3 つ + ことゆい。LLM の役は、外から渡す関数 chat(役の指示, 入力の文) → 返事の文 で動く（道具の側で Ollama などにつなぐ。確かめでは台本どおりに答える偽物を渡す）。
+  読み手   : 読んだ所に書かれている「誰・何が、どこに」を、短い文で言い直す。問いにも答える。
+  聞き手   : 読んだ所から、場所の問いを 1 つ出す。問いにも答える。
+  確かめ役 : ことゆいが聞き返した時だけ、ここまでの本文に書かれている事だけで答える。
+  ことゆい : 小さな BOT の入口（核は差し替えられる）。2 体の答えを見る前に自分の答えを出し、2 体の答えを聞いてからもう 1 回、聞き返したら確かめ役の返事のあとにもう 1 回、答える。
+1 区切り（本文の数行）の流れ:
+  1. 読み手の言い直しを、行としてことゆいに渡す（「読み手の名「…」」の形）。
+  2. 聞き手が場所の問いを 1 つ出す（出なければこの区切りは問い無し）。
+  3. ことゆいが答える（前）。4. 読み手と聞き手が答え、その 2 行をことゆいに渡す。5. ことゆいが答える（後）。
+  6. ことゆいが聞き返していたら、確かめ役の返事を渡し、ことゆいが答える（確かめの後）。
+  per_day 区切りごとに日を進める（会話の状態は捨て、経験だけ持ち越す。核の決まりのまま）。
+記録する物: 区切りごとの全部の発言と返事（生の出力）。集計 = ことゆいの返事の種類の数（前 / 後 / 確かめの後）、ことゆいの回答が 2 体の答えの文に含まれた数（ズレの粗い物差し）、経験。
+本文とのズレは、この版では機械では測らない（本文と照らす採点は、記録を読む人の側）。LLM の答えに合う事を成功とは数えない。
+ことゆいに渡す前の整え（決まり）: 返事を行に分け、行頭の記号・番号と、かぎ括弧・句点を落とす。言い直しは「は」と「に」か「へ」を含む行だけ、最大 MAX_FACTS 行。問いは「どこ」を含む最初の行。
+手で置いた値: 役の指示の文、MAX_FACTS、区切りの行数、per_day、役の名。しきい値は無い。
+"""
+from __future__ import annotations
+
+import re
+
+import kotoyui_bot as B
+
+VERSION = "読み合い v0.1"
+MAX_FACTS = 3
+READER, LISTENER, CHECKER = "ヨミ", "キキ", "タシカ"
+NONE = "なし"
+SYS_READ = ("あなたは小説を一緒に読む読み手です。渡された本文に、人や物が「どこにいる・どこにある」とはっきり書かれている事だけを、"
+            "「AはBにいる。」「AはBにある。」の形の短い文で、1 行に 1 つ、最大 3 つ書いてください。本文に書かれていない事や推測は書かないでください。"
+            "一つも無ければ「なし」とだけ書いてください。説明や前置きは要りません。")
+SYS_ASK = ("あなたは小説を一緒に読む聞き手です。渡された本文に出てくる人か物を 1 つ選び、その場所を尋ねる問いを 1 つだけ、"
+           "「Aはどこ？」の形で書いてください。場所が本文から分かる物を選んでください。選べなければ「なし」とだけ書いてください。問いの文だけを書いてください。")
+SYS_ANS = ("あなたは小説を一緒に読んでいます。渡された本文だけを手掛かりに、問いに「AはBにいる。」か「AはBにある。」の形の短い文 1 つで答えてください。"
+           "本文から分からなければ「分からない」とだけ書いてください。説明は要りません。")
+SYS_CHECK = ("あなたは本文を確かめる係です。渡された本文に書かれている事だけで、問いに「AはBにいる。」か「AはBにある。」の形の短い文 1 つで答えてください。"
+             "推測はせず、書かれていなければ「書かれていない」とだけ書いてください。")
+_HEAD = re.compile(r"^[\s\-\*・●\d\.\)）、]+")
+
+
+def clean(text):
+    """LLM の返事 → 整えた行の並び。"""
+    out = []
+    for ln in str(text).splitlines():
+        ln = _HEAD.sub("", ln).strip().replace("「", "").replace("」", "").replace("『", "").replace("』", "")
+        ln = ln.rstrip("。.．").strip()
+        if ln:
+            out.append(ln)
+    return out
+
+
+def facts(text):
+    return [ln for ln in clean(text) if ln != NONE and "は" in ln and ("に" in ln or "へ" in ln)][:MAX_FACTS]
+
+
+def question(text):
+    for ln in clean(text):
+        if "どこ" in ln:
+            return ln.rstrip("?？").strip() + "？"
+    return None
+
+
+def answer(text):
+    got = facts(text)
+    return got[0] if got else None
+
+
+def _brief(r):
+    return dict(返事=r["返事"], 種類=r["種類"], 回答=r["回答"], 保留の理由=r["保留の理由"], 聞き返し=r["聞き返し"])
+
+
+def _in(ans, r):
+    """ことゆいの回答（場所）が、相手の答えの文に含まれるか。回答でなければ None。"""
+    if r["種類"] != "回答" or not ans:
+        return None
+    return all(p in ans for p in str(r["回答"]).split("・"))
+
+
+def read_together(chunks, chat, bot=None, per_day=3):
+    """chunks = 本文の区切り（文の並び）の並び。chat(役の指示, 入力) → 返事。→ {区切りごと, 集計, 最後の状態}。"""
+    bot = bot or B.Bot()
+    rows, seen = [], []
+    for i, chunk in enumerate(chunks, 1):
+        if i > 1 and per_day and (i - 1) % per_day == 0:
+            bot.next_day()
+        body = "\n".join(chunk)
+        seen.append(body)
+        row = dict(区切り=i, 日=getattr(bot, "days", 1), 本文の行数=len(chunk))
+        raw = chat(SYS_READ, body)
+        row["読み手の言い直し"] = dict(生=raw, 渡した行=facts(raw))
+        for f in row["読み手の言い直し"]["渡した行"]:
+            bot.say(f"{READER}「{f}」")
+        raw = chat(SYS_ASK, body)
+        q = question(raw)
+        row["聞き手の問い"] = dict(生=raw, 問い=q)
+        if q:
+            before = bot.ask(q)
+            row["ことゆい_前"] = _brief(before)
+            ask = "本文:\n" + body + "\n\n問い: " + q
+            ra, la = chat(SYS_ANS, ask), chat(SYS_ANS, ask)
+            row["読み手の答え"], row["聞き手の答え"] = dict(生=ra, 渡した行=answer(ra)), dict(生=la, 渡した行=answer(la))
+            row["前の一致"] = dict(読み手=_in(answer(ra), before), 聞き手=_in(answer(la), before))
+            for who, a in ((READER, answer(ra)), (LISTENER, answer(la))):
+                if a:
+                    bot.say(f"{who}「{a}」")
+            after = bot.ask(q)
+            row["ことゆい_後"] = _brief(after)
+            if after["聞き返し"] or before["聞き返し"]:
+                rc = chat(SYS_CHECK, "本文:\n" + "\n".join(seen) + "\n\n問い: " + q)
+                row["確かめ役の答え"] = dict(生=rc, 渡した行=answer(rc))
+                if answer(rc):
+                    bot.say(f"{CHECKER}「{answer(rc)}」")
+                row["ことゆい_確かめの後"] = _brief(bot.ask(q))
+        rows.append(row)
+    return dict(版=[VERSION, B.VERSION], 区切りごと=rows, 集計=tally(rows, bot), 最後の状態=bot.state())
+
+
+def tally(rows, bot):
+    asked = [r for r in rows if r["聞き手の問い"]["問い"]]
+
+    def kinds(key):
+        out = {}
+        for r in asked:
+            if key in r:
+                out[r[key]["種類"]] = out.get(r[key]["種類"], 0) + 1
+        return out
+    exp = bot.experience()
+    return dict(区切り=len(rows), 問い=len(asked), 渡した言い直しの行=sum(len(r["読み手の言い直し"]["渡した行"]) for r in rows),
+                種類_前=kinds("ことゆい_前"), 種類_後=kinds("ことゆい_後"), 種類_確かめの後=kinds("ことゆい_確かめの後"),
+                前に回答した問い=sum(r["ことゆい_前"]["種類"] == "回答" for r in asked),
+                前の回答が読み手の答えに含まれた=sum(r["前の一致"]["読み手"] is True for r in asked),
+                前の回答が聞き手の答えに含まれた=sum(r["前の一致"]["聞き手"] is True for r in asked),
+                聞き返した問い=sum("確かめ役の答え" in r for r in asked),
+                経験=[dict(出どころ=e["出どころ"], 結果=e["結果"]) for e in exp["経験"]] if isinstance(exp, dict) and "経験" in exp else exp)

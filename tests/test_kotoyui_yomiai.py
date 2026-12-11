@@ -1,0 +1,64 @@
+"""読み合い v0.1 の確かめ（偽の LLM と、数えるだけの核。解析は使わない）。整えの決まりと、区切りの流れ・日の進め方・集計。"""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intervention"))
+
+import kotoyui_bot as B  # noqa: E402
+import kotoyui_yomiai as Y  # noqa: E402
+
+
+class _Last:
+    """確かめ用の核: 最後に聞いた行の「に」の前を答える。2 行続けて違えば 1 回だけ聞き返し、そのあとは最後の行で答える。"""
+
+    def __init__(self, parse=None):
+        pass
+
+    def new(self):
+        return dict(聞いた行=0)
+
+    def day(self, mind, steps):
+        said, out, asked = [], [], False
+        for st in steps:
+            if "行" in st:
+                said.append(st["行"].split("「")[1].rstrip("」"))
+                continue
+            place = [s.split("は")[1].split("に")[0] for s in said]
+            split = len(place) >= 2 and place[-1] != place[-2] and not asked
+            back = "どちら？" if split else None
+            asked = asked or bool(back)
+            kind = "保留" if split or not place else "回答"
+            out.append(dict(返事=back or (place[-1] if kind == "回答" else "?"), 種類=kind, 回答=place[-1] if kind == "回答" else "保留",
+                            聞き返し=back, 保留の理由="割れ" if split else None, 根拠=[], 記録=None))
+        return dict(聞いた行=mind["聞いた行"] + len(said)), out
+
+
+B.register("最後", _Last)
+
+
+def test_cleaning_rules():
+    assert Y.facts("1. 甲は表にいる。\n- 「乙」は裏にある\nこれは説明です\n丙は上にある\n丁は下にある") == ["甲は表にいる", "乙は裏にある", "丙は上にある"]
+    assert Y.facts("なし") == [] and Y.answer("分からない") is None and Y.answer("甲は表にいる。") == "甲は表にいる"
+    assert Y.question("はい。\n甲はどこ?") == "甲はどこ？" and Y.question("なし") is None
+
+
+def test_flow_days_and_tally():
+    replies = iter(["甲は表にいる。", "甲はどこ？", "甲は表にいる。", "甲は裏にいる。", "甲は表にいる。",      # 区切り 1: 2 体が割れ、聞き返し、確かめ役
+                    "なし", "なし",                                                              # 区切り 2: 問い無し
+                    "乙は上にある。", "乙はどこ？", "乙は上にある。", "分からない"])                   # 区切り 3（2 日目）: 割れない
+    roles = []
+
+    def chat(system, user):
+        roles.append(system)
+        return next(replies)
+    res = Y.read_together([["あ", "い"], ["う"], ["え"]], chat, B.Bot(core="最後"), per_day=2)
+    r1, r2, r3 = res["区切りごと"]
+    assert (r1["日"], r2["日"], r3["日"]) == (1, 1, 2)
+    assert r1["ことゆい_前"]["回答"] == "表" and r1["前の一致"] == dict(読み手=True, 聞き手=False)
+    assert r1["ことゆい_後"]["聞き返し"] == "どちら？" and r1["確かめ役の答え"]["渡した行"] == "甲は表にいる" and r1["ことゆい_確かめの後"]["回答"] == "表"
+    assert r2["聞き手の問い"]["問い"] is None and "ことゆい_前" not in r2
+    assert r3["ことゆい_後"]["回答"] == "上" and "確かめ役の答え" not in r3 and r3["聞き手の答え"]["渡した行"] is None
+    assert roles.count(Y.SYS_CHECK) == 1 and roles.count(Y.SYS_ANS) == 4
+    t = res["集計"]
+    assert (t["区切り"], t["問い"], t["渡した言い直しの行"], t["前に回答した問い"], t["聞き返した問い"]) == (3, 2, 2, 2, 1)
+    assert t["前の回答が読み手の答えに含まれた"] == 2 and t["前の回答が聞き手の答えに含まれた"] == 0 and t["経験"] is None
