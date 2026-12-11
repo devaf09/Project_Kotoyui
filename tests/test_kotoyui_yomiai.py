@@ -119,7 +119,7 @@ def test_restate_compare_with_the_event_keeping_reader_passes_lines_without_choo
     def chat(system, user):
         seen.append(system)
         return "1. 甲は表に入った。\n2. 甲は裏に入る予定だ。"
-    res = C.compare({"問い": "？", "条件": {"a": ["一"]}}, chat, lambda: B.Bot(core="最後"), reader="出来事")
+    res = C.compare({"問い": "？", "条件": {"a": ["x「甲は下にいる」"]}}, chat, lambda: B.Bot(core="最後"), reader="出来事")
     assert seen == [Y.SYS_READ_EVENTS]
     assert res["a"]["言い直し"]["渡した行"] == [Y.READER + "「甲は表に入った」", Y.READER + "「甲は裏に入る予定だ」"]
     assert Y.events("なし") == [] and len(Y.events("\n".join("あ" * i for i in range(1, 9)))) == Y.MAX_EVENTS
