@@ -1,0 +1,64 @@
+"""読み合い v0.1 の道具。本文のファイルを区切って、LLM の 2 役 + 確かめ役と、ことゆいで読み合う。
+
+  python tools/kotoyui_yomiai_run.py --text 本文.txt --out 記録.json [--host 127.0.0.1:11447] [--model gemma4:12b-it-qat]
+      [--lines 4] [--chunks 6] [--per-day 3] [--skip 0] [--core 循環] [--mark --note --link]
+本文は 1 行に 1 文か 1 段落（空行は飛ばす）。--lines 行ずつを 1 区切りにし、--skip 区切りを飛ばして --chunks 区切りだけ読む。
+LLM は Ollama の /api/chat（温度 0、種 0、think なし）。同じ入力なら同じ返事に成る設定で呼ぶ。
+記録（生の出力）には本文と LLM の返事が入る。私的な本文を使う時は、記録を置き場の外へ出さない事。画面には数だけ出す。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.request
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intervention"))
+import kotoyui_bot as B  # noqa: E402
+import kotoyui_yomiai as Y  # noqa: E402
+
+
+def ollama(host, model, log):
+    def chat(system, user):
+        body = dict(model=model, stream=False, think=False, messages=[dict(role="system", content=system), dict(role="user", content=user)],
+                    options=dict(temperature=0, seed=0, num_ctx=4096, num_predict=200))
+        req = urllib.request.Request(f"http://{host}/api/chat", data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})
+        t0 = time.time()
+        with urllib.request.urlopen(req, timeout=600) as res:
+            out = json.loads(res.read().decode("utf-8"))["message"]["content"]
+        log.append(round(time.time() - t0, 1))
+        return out
+    return chat
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--text", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--host", default="127.0.0.1:11447")
+    ap.add_argument("--model", default="gemma4:12b-it-qat")
+    ap.add_argument("--lines", type=int, default=4)
+    ap.add_argument("--chunks", type=int, default=6)
+    ap.add_argument("--per-day", type=int, default=3)
+    ap.add_argument("--skip", type=int, default=0)
+    ap.add_argument("--core", default="循環")
+    for f in ("mark", "note", "link"):
+        ap.add_argument("--" + f, action="store_true")
+    a = ap.parse_args()
+    with open(a.text, encoding="utf-8") as f:
+        lines = [ln.strip() for ln in f if ln.strip()]
+    chunks = [lines[i:i + a.lines] for i in range(0, len(lines), a.lines)][a.skip:a.skip + a.chunks]
+    secs = []
+    bot = B.Bot(core=a.core, **{k: True for k in ("mark", "note", "link") if getattr(a, k)})
+    res = Y.read_together(chunks, ollama(a.host, a.model, secs), bot, a.per_day)
+    res["設定"] = dict(モデル=a.model, 区切りの行数=a.lines, 区切り=len(chunks), 飛ばした区切り=a.skip, 日ごとの区切り=a.per_day, 核=a.core,
+                     LLM の呼び出し=len(secs), LLM の秒=round(sum(secs), 1))
+    with open(a.out, "w", encoding="utf-8") as f:
+        json.dump(res, f, ensure_ascii=False, indent=1, default=str)
+    print(json.dumps(dict(設定=res["設定"], 集計=res["集計"]), ensure_ascii=False, indent=1))
+
+
+if __name__ == "__main__":
+    main()
