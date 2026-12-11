@@ -76,3 +76,18 @@ def test_runner_loads_and_talks_to_a_chat_function(tmp_path, monkeypatch):
     R.main()
     res = json.loads(out.read_text(encoding="utf-8"))
     assert res["設定"]["区切り"] == 2 and res["設定"]["LLMの呼び出し"] == 4 and res["集計"]["問い"] == 0
+
+
+def test_restate_compare_keeps_conditions_apart_and_passes_only_the_restatement():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+    import kotoyui_restate_run as C
+    seen = []
+
+    def chat(system, user):
+        seen.append((system, user))
+        return "甲は上にいる。" if "一" in user else "説明だけ"
+    spec = {"問い": "？", "条件": {"a": ["x「甲は下にいる」", "x「乙は一にいる」"], "b": ["x「甲は下にいる」"]}}
+    res = C.compare(spec, chat, lambda: B.Bot(core="最後"))
+    assert seen == [(Y.SYS_READ, "x「甲は下にいる」\nx「乙は一にいる」"), (Y.SYS_READ, "x「甲は下にいる」")]
+    assert res["a"]["その後"]["回答"] == "上" and res["a"]["言い直し"]["渡した行"] == [Y.READER + "「甲は上にいる」"]
+    assert res["b"]["言い直し"]["渡した行"] == [] and res["b"]["その後"]["種類"] == "保留" and res["b"]["単独"]["回答"] == "下"
