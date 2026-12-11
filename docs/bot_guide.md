@@ -1,4 +1,4 @@
-# 小さな BOT の入口 v0.1 の使い方
+# 小さな BOT の入口 v0.2 の使い方
 
 小さな認知循環 v0.1 を、1 行ずつ話しかけられる形に包んだ物。新しい機構は足していない。部品は `intervention/kotoyui_bot.py`、手で試す道具は `tools/kotoyui_bot_cli.py`。
 
@@ -26,6 +26,42 @@ bot.next_day()
 bot.save("bot.json"); bot = B.Bot.load("bot.json")
 ```
 
+## 台本で試す（評価する人向け）
+
+台本は 1 行に 1 つ。普通の行、「？」で終わる問い、`/翌日`、`/保存 <path>`、`/状態`。空行と `#` の行は飛ばす。
+
+```
+python tools/kotoyui_bot_cli.py --script 台本.txt --log 記録.json --save 終わりの状態.json
+python tools/kotoyui_bot_cli.py --load 終わりの状態.json --script 続きの台本.txt --log 記録2.json
+```
+
+- 記録（生の出力）は、問いごとに 問い・返事・種類・回答・保留の理由・根拠 を並べ、最後の状態を付ける。正解や期待は台本にも記録にも入れない。
+- 同じ保存の状態から、別々の続きの台本を流せる（同じ状態の写しから条件を分ける試しに使える）。保存の状態は書き換えられない限り同じ結果に成る。
+- 同じ入力なら、何回走らせても同じ記録に成る（乱数は無い）。
+- 版は、走らせた時のコミットを控える（`git rev-parse --short HEAD`）。
+
+## 中身（核）を差し替える
+
+BOT の口（say / ask / next_day / save / load）と中身は別の部品。中身は「核」と呼び、次の 2 つを持てばよい。
+
+```python
+class MyCore:
+    def __init__(self, parse=None, **切り替え): ...
+    def new(self):                 # 最初の持ち越し（JSON に書ける物）
+        return {...}
+    def day(self, mind, steps):    # steps = [{"行": 文} か {"問い": 文}, ...]（今日ここまで全部）
+        return new_mind, [返事, ...]   # 返事 = {返事, 種類, 回答, 聞き返し, 保留の理由, 根拠, 記録}。問いの数だけ
+    # 有れば /状態 に出る: def experience(self, mind)
+
+import kotoyui_bot
+kotoyui_bot.register("私の核", MyCore)
+```
+
+- ファイルに書いて `--plugin 私の核.py --core 私の核` で道具から使える。プログラムからは `Bot(core="私の核")`。
+- 既定の核は「循環」（小さな認知循環 v0.1 = `LoopCore`）。切り替え mark / note / link は、この核の引数。
+- `day` は、問いのたびに「日の始めの持ち越し + 今日の台本の全部」で呼ばれる。同じ入力には同じ結果を返す事。
+- 同じ台本を別の核に流せば、返事を並べて比べられる。
+
 ## 返事の決まり
 
 | 種類 | 返事 |
@@ -43,4 +79,4 @@ bot.save("bot.json"); bot = B.Bot.load("bot.json")
 
 ## 確かめ
 
-`tests/test_kotoyui_bot.py`（循環の道具と同じ記録に成る事、日をまたぐ事、保存して再開できる事）。
+`tests/test_kotoyui_bot.py`（循環の道具と同じ記録に成る事、日をまたぐ事、保存して再開できる事、別の核を差し込める事）。
