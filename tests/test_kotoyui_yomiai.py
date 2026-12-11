@@ -109,3 +109,17 @@ def test_listener_can_be_given_only_the_restatement():
     res = Y.read_together([["本文の行"]], chat, B.Bot(core="最後"), listener="言い直し")
     assert seen[1] == (Y.SYS_ASK, "甲は表にいる") and "本文の行" in seen[2][1] and seen[3][1].startswith("本文:\n甲は表にいる\n")
     assert res["聞き手が見る物"] == "言い直し" and res["集計"]["二体の答えが同じ文"] == 1 and res["集計"]["拾えたかを見た行"] == 0
+
+
+def test_restate_compare_with_the_event_keeping_reader_passes_lines_without_choosing_by_form():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+    import kotoyui_restate_run as C
+    seen = []
+
+    def chat(system, user):
+        seen.append(system)
+        return "1. 甲は表に入った。\n2. 甲は裏に入る予定だ。"
+    res = C.compare({"問い": "？", "条件": {"a": ["一"]}}, chat, lambda: B.Bot(core="最後"), reader="出来事")
+    assert seen == [Y.SYS_READ_EVENTS]
+    assert res["a"]["言い直し"]["渡した行"] == [Y.READER + "「甲は表に入った」", Y.READER + "「甲は裏に入る予定だ」"]
+    assert Y.events("なし") == [] and len(Y.events("\n".join("あ" * i for i in range(1, 9)))) == Y.MAX_EVENTS
