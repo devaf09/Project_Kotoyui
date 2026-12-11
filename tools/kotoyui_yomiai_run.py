@@ -54,7 +54,7 @@ def main():
     bot = B.Bot(core=a.core, **{k: True for k in ("mark", "note", "link") if getattr(a, k)})
     res = Y.read_together(chunks, ollama(a.host, a.model, secs), bot, a.per_day)
     res["設定"] = dict(モデル=a.model, 区切りの行数=a.lines, 区切り=len(chunks), 飛ばした区切り=a.skip, 日ごとの区切り=a.per_day, 核=a.core,
-                     LLM の呼び出し=len(secs), LLM の秒=round(sum(secs), 1))
+                     LLMの呼び出し=len(secs), LLMの秒=round(sum(secs), 1))
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1, default=str)
     print(json.dumps(dict(設定=res["設定"], 集計=res["集計"]), ensure_ascii=False, indent=1))

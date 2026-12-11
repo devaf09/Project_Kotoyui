@@ -62,3 +62,17 @@ def test_flow_days_and_tally():
     t = res["集計"]
     assert (t["区切り"], t["問い"], t["渡した言い直しの行"], t["前に回答した問い"], t["聞き返した問い"]) == (3, 2, 2, 2, 1)
     assert t["前の回答が読み手の答えに含まれた"] == 2 and t["前の回答が聞き手の答えに含まれた"] == 0 and t["経験"] is None
+
+
+def test_runner_loads_and_talks_to_a_chat_function(tmp_path, monkeypatch):
+    """道具が読み込めて、本文のファイルから記録まで通る事（LLM の口は偽物に差し替える。311 節の後の直し: 道具に書き誤りが在り、読み込みで止まった）。"""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+    import json
+    import kotoyui_yomiai_run as R
+    text, out = tmp_path / "t.txt", tmp_path / "o.json"
+    text.write_text("あ\nい\n\nう\n", encoding="utf-8")
+    monkeypatch.setattr(R, "ollama", lambda host, model, log: (lambda system, user: log.append(0.0) or "なし"))
+    monkeypatch.setattr(sys, "argv", ["x", "--text", str(text), "--out", str(out), "--lines", "2", "--chunks", "2", "--core", "最後"])
+    R.main()
+    res = json.loads(out.read_text(encoding="utf-8"))
+    assert res["設定"]["区切り"] == 2 and res["設定"]["LLMの呼び出し"] == 4 and res["集計"]["問い"] == 0
