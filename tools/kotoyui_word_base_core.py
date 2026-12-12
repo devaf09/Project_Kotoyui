@@ -85,7 +85,7 @@ class WordBaseCore:
         return new, out
 
     def experience(self, mind):
-        return dict(循環=mind["循環"]["経験"], 基準を要る語=mind["基準を要る語"])
+        return dict(mind["循環"]["経験"], 基準を要る語=mind["基準を要る語"])   # 循環の経験と同じ形に 1 欄足す（/状態・読み合いの集計がそのまま読める）
 
 
 def scripted_ask(bot, text):
