@@ -17,7 +17,7 @@ import hashlib
 
 import numpy as np
 
-VERSION = "時刻の刻みの波 v0.3"
+VERSION = "時刻の刻みの波 v0.4"
 D, N_P = 2048, 40
 
 
@@ -89,24 +89,54 @@ def line_no(line, day, per_day):
     return (day - 1) * (per_day + NIGHT) + line
 
 
-class Line:
-    """v0.3: 行の刻み 1 本の記憶。d = 次元、seg = 何行ごとに波を新しく始めるか（None なら 1 本）。"""
+def rates(kind, d=None):
+    """v0.4: 成分ごとの速さ（1 行で何周するか）。
+    基本 = 素数 2〜173 の 40 本の 1 倍（v0.3）。速い = 素数 2〜47 の 15 本の 1 倍。
+    倍音 = 40 本の素数 p ごとに、k / p（k = 1〜p−1 を sha256 で選ぶ）。混ぜ = 偶数の成分は基本、奇数の成分は倍音。"""
+    d = d or D
+    j = np.arange(d)
+    base = 1.0 / _per(V01_LINE_P, d)
+    if kind == "基本":
+        return base
+    if kind == "速い":
+        return 1.0 / _per(np.array(ALL_P[:15], float), d)
+    p = _per(V01_LINE_P, d)
+    k = np.array([1 + int.from_bytes(hashlib.sha256(f"倍音#{i}".encode()).digest()[:4], "big") % (int(q) - 1) for i, q in zip(j, p)], float)
+    harm = k / p
+    if kind == "倍音":
+        return harm
+    if kind == "混ぜ":
+        return np.where(j % 2 == 0, base, harm)
+    raise ValueError(kind)
 
-    def __init__(self, d=None, seg=None, ps=None):
+
+def near_r(dt, r):
+    return float(np.mean(np.cos(2 * np.pi * dt * r)))
+
+
+class Line:
+    """v0.3: 行の刻み 1 本の記憶。d = 次元、seg = 何行ごとに波を新しく始めるか（None なら 1 本）。
+    v0.4: kind = 成分の速さの組（rates）。既定 基本 は v0.3 と同じ。"""
+
+    def __init__(self, d=None, seg=None, ps=None, kind="基本"):
         self.d, self.seg, self.ps = d or D, seg, V01_LINE_P if ps is None else ps
+        self.r = None if kind == "基本" and ps is not None else rates(kind, self.d)
         self.waves, self.places = {}, []
+
+    def _c(self, t):
+        return clock(t, self.ps, self.d) if self.r is None else np.exp(2j * np.pi * t * self.r)
 
     def _k(self, t):
         return 0 if self.seg is None else (t - 1) // self.seg
 
     def put(self, item, place, t):
         w = self.waves.setdefault(self._k(t), np.zeros(self.d, complex))
-        w += sym(item, self.d) * sym(place, self.d) * clock(t, self.ps, self.d)
+        w += sym(item, self.d) * sym(place, self.d) * self._c(t)
         if place not in self.places:
             self.places.append(place)
 
     def read(self, item, t):
         w = self.waves.get(self._k(t), np.zeros(self.d, complex))
-        key = sym(item, self.d) * clock(t, self.ps, self.d)
+        key = sym(item, self.d) * self._c(t)
         s = [(p, round(float(np.real(np.vdot(key * sym(p, self.d), w))) / self.d, 4)) for p in self.places]
         return sorted(s, key=lambda x: -x[1])
