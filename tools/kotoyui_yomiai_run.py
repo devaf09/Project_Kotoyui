@@ -1,7 +1,7 @@
 """読み合い v0.1 の道具。本文のファイルを区切って、LLM の 2 役 + 確かめ役と、ことゆいで読み合う。
 
   python tools/kotoyui_yomiai_run.py --text 本文.txt --out 記録.json [--host 127.0.0.1:11447] [--model gemma4:12b-it-qat]
-      [--lines 4] [--chunks 6] [--per-day 3] [--skip 0] [--core 循環] [--mark --note --link] [--listener 本文|言い直し]
+      [--lines 4] [--chunks 6] [--per-day 3] [--skip 0] [--core 循環] [--mark --note --link] [--listener 本文|言い直し] [--replay 前の記録.json]
 本文は 1 行に 1 文か 1 段落（空行は飛ばす）。--lines 行ずつを 1 区切りにし、--skip 区切りを飛ばして --chunks 区切りだけ読む。
 LLM は Ollama の /api/chat（温度 0、種 0、think なし）。同じ入力なら同じ返事に成る設定で呼ぶ。
 記録（生の出力）には本文と LLM の返事が入る。私的な本文を使う時は、記録を置き場の外へ出さない事。画面には数だけ出す。
@@ -45,6 +45,7 @@ def main():
     ap.add_argument("--skip", type=int, default=0)
     ap.add_argument("--core", default="循環")
     ap.add_argument("--listener", default="本文", choices=["本文", "言い直し"])
+    ap.add_argument("--replay", default=None, help="前の実行の記録。読み手の言い直し・聞き手の問い・読み手の答えを写す（v0.3）")
     for f in ("mark", "note", "link"):
         ap.add_argument("--" + f, action="store_true")
     a = ap.parse_args()
@@ -53,8 +54,12 @@ def main():
     chunks = [lines[i:i + a.lines] for i in range(0, len(lines), a.lines)][a.skip:a.skip + a.chunks]
     secs = []
     bot = B.Bot(core=a.core, **{k: True for k in ("mark", "note", "link") if getattr(a, k)})
-    res = Y.read_together(chunks, ollama(a.host, a.model, secs), bot, a.per_day, a.listener)
-    res["設定"] = dict(モデル=a.model, 区切りの行数=a.lines, 区切り=len(chunks), 飛ばした区切り=a.skip, 日ごとの区切り=a.per_day, 核=a.core, 聞き手が見る物=a.listener,
+    replay = None
+    if a.replay:
+        with open(a.replay, encoding="utf-8") as f:
+            replay = json.load(f)["区切りごと"]
+    res = Y.read_together(chunks, ollama(a.host, a.model, secs), bot, a.per_day, a.listener, replay)
+    res["設定"] = dict(モデル=a.model, 区切りの行数=a.lines, 区切り=len(chunks), 飛ばした区切り=a.skip, 日ごとの区切り=a.per_day, 核=a.core, 聞き手が見る物=a.listener, 写しの元=os.path.basename(a.replay) if a.replay else None,
                      LLMの呼び出し=len(secs), LLMの秒=round(sum(secs), 1))
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1, default=str)

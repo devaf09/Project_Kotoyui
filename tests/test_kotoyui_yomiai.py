@@ -123,3 +123,16 @@ def test_restate_compare_with_the_event_keeping_reader_passes_lines_without_choo
     assert seen == [Y.SYS_READ_EVENTS]
     assert res["a"]["言い直し"]["渡した行"] == [Y.READER + "「甲は表に入った」", Y.READER + "「甲は裏に入る予定だ」"]
     assert Y.events("なし") == [] and len(Y.events("\n".join("あ" * i for i in range(1, 9)))) == Y.MAX_EVENTS
+
+
+def test_replay_copies_reader_and_question_and_calls_only_the_listener_answer():
+    seen = []
+
+    def chat(system, user):
+        seen.append((system, user))
+        return "分からない"
+    old = [dict(読み手の言い直し=dict(生="甲は表にいる。"), 聞き手の問い=dict(生="甲はどこ？"), 読み手の答え=dict(生="甲は表にいる。"))]
+    res = Y.read_together([["本文の行"]], chat, B.Bot(core="最後"), listener="言い直し", replay=old)
+    r = res["区切りごと"][0]
+    assert len(seen) == 1 and seen[0][1].startswith("本文:\n甲は表にいる\n") and r["写し"] and res["写し"]
+    assert r["読み手の答え"]["生"] == "甲は表にいる。" and r["聞き手の答えの型"] == dict(型="分からない", 見た行に在る=False)
