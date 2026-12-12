@@ -91,3 +91,15 @@ def test_another_core_can_be_plugged_in_under_the_same_mouth(tmp_path):
     bot.save(p)
     back = B.Bot.load(p)
     assert back.ask("？")["返事"] == "3！" and back.experience() is None and back.state()["核"] == "数える"
+
+
+def test_split_lists_candidates_with_shares():
+    """v0.3: 割れた問いの返事に、場所の候補ごとの支持と割合（支持 ÷ 合計、多い順、10 個まで）が付く。判断は変えない。"""
+    bot = B.Bot(parse=parse)
+    d1 = _feed(bot, T.DAY1)
+    c = d1[0]["候補"]
+    assert d1[0]["種類"] == L.HOLD and len(c) == 2
+    assert abs(sum(x["割合"] for x in c) - 1) < 1e-3 and c[0]["支持"] >= c[1]["支持"]
+    rows = B.shares([dict(場所=str(i), 支持=float(i)) for i in range(15)])
+    assert len(rows) == 10 and rows[0]["場所"] == "14" and all(r["支持"] > 0 for r in rows)
+    assert B.shares(None) == [] and B.shares([dict(場所="x", 支持=0.0)]) == []

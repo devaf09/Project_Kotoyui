@@ -80,7 +80,8 @@ def day(mind, steps, parse, say=None, mark=False, refer=False, note=False, link=
             rows.append(dict(日=today, 問い=st["問い"], 受けた行=len(t["行"]), 入口の回答=a["回答"], 回答の出所=a["回答の出所"], 保留の理由=a["保留の理由"],
                              保留の内訳=a.get("保留の内訳"), 根拠=a["根拠"], 聞き返し=q, 経験の読み=ln, 判断=judge(a, ln, exp),
                              経験=[dict(出どころ=e["出どころ"], 結果=e["結果"], 物=e["出典"]["物"], 日=e["出典"]["日"]) for e in exp["経験"]],
-                             未確認=[p["物"] for p in exp["未確認"]], 辿り=a["辿り"], 文=say(a, st["問い"]) if say else None))
+                             未確認=[p["物"] for p in exp["未確認"]], 辿り=a["辿り"], 文=say(a, st["問い"]) if say else None,
+                             候補=[dict(場所=c["場所"], 支持=float(c["支持"])) for c in (a.get("思考の波") or {}).get("候補") or []]))   # 記録だけ（BOT の候補の割合の為。判断は変えない）
             if link:                                             # 読み出しに使った経路を、記録と覗き口に写す（304 節。回答は変えない）
                 used = (a.get("思考の波") or {}).get("経路の使用")
                 rows[-1]["経路の使用"] = used
