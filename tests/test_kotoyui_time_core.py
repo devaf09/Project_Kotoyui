@@ -30,3 +30,12 @@ def test_point_reads_integer_before_and_wave_nearest():
     assert T.point(reps, "丙", 1, "波")["答え"] == "表"
     assert T.point(reps, "丙", 7, "波")["根拠の行"] == [7]
     assert T.point(reps, "丁", 3, "波")["答え"] is None
+
+
+def test_point_sign_drops_later_reports_from_the_overlapped_wave():
+    import kotoyui_time_core as T
+    reps = [("丙", "表", 1), ("丙", "横", 7)]
+    assert T.point_sign(reps, "丙", 0)["答え"] is None
+    r = T.point_sign(reps, "丙", 6)
+    assert r["答え"] == "表" and r["除いた"] == ["横"]
+    assert T.point_sign(reps, "丙", 7)["答え"] == "横"
