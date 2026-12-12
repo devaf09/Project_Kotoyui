@@ -77,3 +77,9 @@ def test_reuse_asks_only_the_next_day_from_the_saved_states_without_writing_them
     assert res["状態"]["書き換えなし"] is True
     one = res["翌日"][0]["群ごと"]
     assert (one["E"]["返事"], one["P"]["返事"], one["C"]["返事"]) == ("何の中？", "中", "中")
+
+
+def test_note_run_lists_predicates_and_attached_nouns_per_line():
+    import kotoyui_word_base_note_run as NR
+    res = NR.run({"対": [{"名": "a", "行": ["丁は中にある。"]}]}, parse)
+    assert res["対"][0]["行ごと"][0]["述語"][0]["原形"] == "ある"
