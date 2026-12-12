@@ -80,14 +80,15 @@ class TimeCore(B.LoopCore):
                 read = [(last[1], float(last[2]))]
             ans = read[0][0]
             r["状況"] = dict(版=VERSION, 読み=self.reader, 答え=ans, 並び=read, 行=t, 根拠の行=[x[2] for x in mine if x[1] == ans])
-            speech = {c["場所"] for c in r.get("候補") or []} | ({r["回答"]} if r["種類"] == L.ANSWER else set())
+            said = {x[1] for x in mine}   # 語りが言った場所（循環は語りも 1 人の語り手として数えるので、循環の候補から除いてセリフとする。324 節の後の直し）
+            speech = ({c["場所"] for c in r.get("候補") or []} | ({r["回答"]} if r["種類"] == L.ANSWER else set())) - said
             if self.mode == "先" and ans != r["回答"]:
                 r.update(返事=ans, 種類=L.ANSWER, 回答=ans, 聞き返し=None, 保留の理由=None, 食い違ったセリフ=sorted(speech - {ans}))
             elif self.mode == "並べ" and not speech:
                 r.update(返事=ans, 種類=L.ANSWER, 回答=ans, 聞き返し=None, 保留の理由=None)
             elif self.mode == "並べ" and speech - {ans}:
                 r.update(返事=B.DUNNO, 種類=L.HOLD, 回答=None, 保留の理由="状況とセリフが割れた",
-                         候補=[dict(場所=ans, 印="状況")] + [dict(c, 印="セリフ") for c in r.get("候補") or []]
+                         候補=[dict(場所=ans, 印="状況")] + [dict(c, 印="セリフ") for c in r.get("候補") or [] if c["場所"] not in said]
                          + ([dict(場所=r["回答"], 印="セリフ")] if r["種類"] == L.ANSWER and r["回答"] != ans and not r.get("候補") else []))
         return dict(版=VERSION, 循環=loop, 状況=reports, 行=t), rows
 
