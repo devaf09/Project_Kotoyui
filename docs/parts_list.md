@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 753 個。
+全部で 755 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -164,6 +164,7 @@
 | ファイル | 説明 |
 |---|---|
 | `kotoyui_bot.py` | ことゆいの小さな BOT の入口 v0.1（責任者 12/12「簡単な BOT 用インターフェースを作って試験してみたい」）。 |
+| `kotoyui_time_core.py` | 時刻の核 v0.1（開発用。BOT の核の差し替え。既定の循環は変えない）。掲示板 #774 の案。 |
 | `kotoyui_yomiai.py` | 読み合い v0.1（責任者 12/12「一般常識的な LLM にことゆいを乗せて、小説などを一緒に読み合う」の最小の試し。開発用）。 |
 | `openai_chat.py` | OpenAI Chat Completions 互換の口を呼ぶ小さな道具（先生役をクラウドの口でも呼べるようにする。I48bn・chat_partner の先生）。 |
 
@@ -455,6 +456,7 @@
 |---|---|
 | `kotoyui_bot_cli.py` | 小さな BOT の入口 v0.1 を、手で話しかけて試す道具。 |
 | `kotoyui_restate_run.py` | 言い直しの効きを比べる道具（掲示板 #758 の依頼の形。開発用）。条件ごとに、新しい状態から 3 つを取る。 |
+| `kotoyui_time_core_run.py` | 時刻の核 v0.1 の固定点（324 節、掲示板 #775）を 1 回流す。python tools/kotoyui_time_core_run.py --out 記録.json |
 | `kotoyui_yomiai_run.py` | 読み合い v0.1 の道具。本文のファイルを区切って、LLM の 2 役 + 確かめ役と、ことゆいで読み合う。 |
 | `make_parts_list.py` | 部品と道具の全部の一覧を作る（持ち主の頼み「過去の実験の概要も一覧があるといいかも」から）。 |
 | `make_sections_index.py` | 記録（docs/i49_inner_vessel.md）の全部の節の一覧を作る（持ち主の頼み 2026-12-08「過去の実験結果は体系的に保存されてる？」から）。 |
