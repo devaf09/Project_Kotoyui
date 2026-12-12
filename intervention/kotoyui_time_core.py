@@ -59,6 +59,37 @@ def point(reports, item, at, reader="波"):
     return dict(答え=read[0][0], 根拠の行=[x[2] for x in mine if x[1] == read[0][0]], 並び=read)
 
 
+LONG_P = 24   # 329 節: 向きを読む長い周期（行）。照会と報告の差が半周期（12 行）未満の範囲だけで使う。手で置いた値
+
+
+def point_sign(reports, item, at, period=LONG_P):
+    """診断口（329 節、掲示板 #792）: 虚部の符号で前後を分ける。会話の入口ではない。
+    重ねた状態から読む: その物の報告を全部、長い周期の成分（全次元が同じ周期）の波 1 本に重ね、場所ごとに解いて
+    z = Σ exp(2πi(報告の行 − 時点)/周期) + 混線 を得る。虚部 > sin(π/周期)（半行より後）なら後の報告として除く。
+    残った場所から、速い組の実部（近さ）がいちばん大きい場所を答える。残りが無ければ根拠なし。"""
+    import numpy as np
+    mine = [x for x in reports if x[0] == item]
+    if not mine:
+        return dict(答え=None, 根拠の行=[], 並び=[], 向き=[])
+    d = C.D
+    w = np.zeros(d, complex)
+    for it, pl, t in mine:
+        w += C.sym(it, d) * C.sym(pl, d) * np.exp(2j * np.pi * t / period)
+    near = dict(point(reports, item, at, "波")["並び"])
+    cut = float(np.sin(np.pi / period))
+    sides = []
+    for p in near:
+        z = np.vdot(C.sym(item, d) * C.sym(p, d) * np.exp(2j * np.pi * at / period), w) / d
+        sides.append(dict(場所=p, 虚部=round(float(z.imag), 4), 実部=round(float(z.real), 4), 近さ=near[p],
+                          向き="後" if z.imag > cut else ("前" if z.imag < -cut else "同時")))
+    keep = [x for x in sides if x["向き"] != "後"]
+    if not keep:
+        return dict(答え=None, 根拠の行=[], 並び=[], 向き=sides, 除いた=[x["場所"] for x in sides])
+    best = max(keep, key=lambda x: x["近さ"])["場所"]
+    return dict(答え=best, 根拠の行=[x[2] for x in mine if x[1] == best], 並び=[(x["場所"], x["近さ"]) for x in keep],
+                向き=sides, 除いた=[x["場所"] for x in sides if x["向き"] == "後"])
+
+
 class TimeCore(B.LoopCore):
     def __init__(self, parse=None, mode="並べ", reader="波", **flags):
         super().__init__(parse=parse, **flags)

@@ -460,7 +460,7 @@
 | `kotoyui_pron_switch_run.py` | 問いの側に PRON を足す診断用の切り替えを、現行と比べる（326 節、掲示板 #781）。既定は変えない。 |
 | `kotoyui_restate_run.py` | 言い直しの効きを比べる道具（掲示板 #758 の依頼の形。開発用）。条件ごとに、新しい状態から 3 つを取る。 |
 | `kotoyui_time_core_run.py` | 時刻の核 v0.1 の固定点（324 節、掲示板 #775）を 1 回流す。python tools/kotoyui_time_core_run.py --out 記録.json |
-| `kotoyui_time_point_run.py` | 時刻の核の診断口: 外から与えた時点で、刻みの波と整数の所在を比べる（328 節、掲示板 #789）。既定は変えない。 |
+| `kotoyui_time_point_run.py` | 時刻の核の診断口: 外から与えた時点で、刻みの波と整数の所在を比べる（328 節、掲示板 #789。329 節で 虚部 を足した、#792）。既定は変えない。 |
 | `kotoyui_yomiai_run.py` | 読み合い v0.1 の道具。本文のファイルを区切って、LLM の 2 役 + 確かめ役と、ことゆいで読み合う。 |
 | `make_parts_list.py` | 部品と道具の全部の一覧を作る（持ち主の頼み「過去の実験の概要も一覧があるといいかも」から）。 |
 | `make_sections_index.py` | 記録（docs/i49_inner_vessel.md）の全部の節の一覧を作る（持ち主の頼み 2026-12-08「過去の実験結果は体系的に保存されてる？」から）。 |
