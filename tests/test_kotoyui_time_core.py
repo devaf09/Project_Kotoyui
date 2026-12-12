@@ -15,3 +15,8 @@ def test_memory_reads_latest_situation():
     core = T.TimeCore.__new__(T.TimeCore)
     m = core._memory([["丙", "上", 1], ["丙", "左", 2]])
     assert m.read("丙", 3)[0][0] == "左"
+
+
+def test_registered_cores():
+    import kotoyui_bot as B
+    assert {"刻み", "刻み整数", "刻み先"} <= set(B.CORES)
