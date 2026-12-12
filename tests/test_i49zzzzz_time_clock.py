@@ -12,3 +12,10 @@ def test_clock_is_near_for_close_times_and_reads_the_nearest_report():
     m.put("丙", "表", 1)
     m.put("丙", "裏", 500)
     assert m.read("丙", 501)[0][0] == "裏" and m.read("丙", 2)[0][0] == "表"   # 古い報告も消えずに読める
+
+
+def test_one_line_reads_today_and_yesterday():
+    m = C.Line()
+    m.put("丙", "表", C.line_no(1, 1, 2))
+    m.put("丙", "裏", C.line_no(1, 2, 2))
+    assert m.read("丙", C.line_no(2, 2, 2))[0][0] == "裏" and m.read("丙", C.line_no(2, 1, 2))[0][0] == "表"
