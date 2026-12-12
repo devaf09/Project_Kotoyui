@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 758 個。
+全部で 759 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -460,6 +460,7 @@
 | `kotoyui_pron_switch_run.py` | 問いの側に PRON を足す診断用の切り替えを、現行と比べる（326 節、掲示板 #781）。既定は変えない。 |
 | `kotoyui_restate_run.py` | 言い直しの効きを比べる道具（掲示板 #758 の依頼の形。開発用）。条件ごとに、新しい状態から 3 つを取る。 |
 | `kotoyui_time_core_run.py` | 時刻の核 v0.1 の固定点（324 節、掲示板 #775）を 1 回流す。python tools/kotoyui_time_core_run.py --out 記録.json |
+| `kotoyui_time_point_run.py` | 時刻の核の診断口: 外から与えた時点で、刻みの波と整数の所在を比べる（328 節、掲示板 #789）。既定は変えない。 |
 | `kotoyui_yomiai_run.py` | 読み合い v0.1 の道具。本文のファイルを区切って、LLM の 2 役 + 確かめ役と、ことゆいで読み合う。 |
 | `make_parts_list.py` | 部品と道具の全部の一覧を作る（持ち主の頼み「過去の実験の概要も一覧があるといいかも」から）。 |
 | `make_sections_index.py` | 記録（docs/i49_inner_vessel.md）の全部の節の一覧を作る（持ち主の頼み 2026-12-08「過去の実験結果は体系的に保存されてる？」から）。 |

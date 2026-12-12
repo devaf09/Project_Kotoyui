@@ -39,6 +39,26 @@ def _pairs(line, parse):
     return out
 
 
+def point(reports, item, at, reader="波"):
+    """診断口（327 の後、掲示板 #789）: 外から与えた時点 at（通し行番号）で、item の所在を読む。会話の入口ではない。
+    reports = [(物, 場所, 行)]。波: 全部の報告を速い組の波に入れ、at で読んだ並び（前後の区別は持たない）。
+    整数: at 以前のいちばん新しい報告。無ければ答えなし（根拠なし）。"""
+    mine = [x for x in reports if x[0] == item]
+    if reader == "整数":
+        before = [x for x in mine if x[2] <= at]
+        if not before:
+            return dict(答え=None, 根拠の行=[], 並び=[])
+        last = max(before, key=lambda x: x[2])
+        return dict(答え=last[1], 根拠の行=[last[2]], 並び=[(last[1], float(last[2]))])
+    if not mine:
+        return dict(答え=None, 根拠の行=[], 並び=[])
+    m = C.Line(kind="速い")
+    for it, pl, t in mine:
+        m.put(it, pl, t)
+    read = m.read(item, at)
+    return dict(答え=read[0][0], 根拠の行=[x[2] for x in mine if x[1] == read[0][0]], 並び=read)
+
+
 class TimeCore(B.LoopCore):
     def __init__(self, parse=None, mode="並べ", reader="波", **flags):
         super().__init__(parse=parse, **flags)

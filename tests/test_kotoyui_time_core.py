@@ -20,3 +20,13 @@ def test_memory_reads_latest_situation():
 def test_registered_cores():
     import kotoyui_bot as B
     assert {"刻み", "刻み整数", "刻み先"} <= set(B.CORES)
+
+
+def test_point_reads_integer_before_and_wave_nearest():
+    import kotoyui_time_core as T
+    reps = [("丙", "表", 1), ("丙", "横", 7)]
+    assert T.point(reps, "丙", 0, "整数")["答え"] is None
+    assert T.point(reps, "丙", 6, "整数")["答え"] == "表"
+    assert T.point(reps, "丙", 1, "波")["答え"] == "表"
+    assert T.point(reps, "丙", 7, "波")["根拠の行"] == [7]
+    assert T.point(reps, "丁", 3, "波")["答え"] is None
