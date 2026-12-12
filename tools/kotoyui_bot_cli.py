@@ -3,7 +3,8 @@
   python tools/kotoyui_bot_cli.py [--core 循環] [--mark --note --link] [--load 状態.json] [--script 台本.txt] [--log 記録.json] [--save 状態.json]
 --core = 中身（核）の名。既定は 循環（小さな認知循環 v0.1）。--plugin <file.py> で、register を呼ぶ自作の核のファイルを読み込める。
 1 行ずつ打つ。「？」か「?」で終わる行は問い、それ以外は BOT に渡す行。
-  /翌日 = 日を進める   /保存 <path> = 状態を保存   /状態 = 経験と今日の行数を見る   /終わり = 終わる
+  /翌日 = 日を進める   /保存 <path> = 状態を保存   /状態 = 経験と今日の行数を見る   /候補 = 直前の問いの場所の候補と割合   /終わり = 終わる
+割れた時（保留・仮の答え）は、問いの返事の下に場所の候補と割合（多い順に 10 個まで）を並べる。
 --script を渡すと、ファイルの行を順に打ったのと同じに動く（試験用。空行と # の行は飛ばす）。--log に問いごとの記録（生の出力）を書く。
 """
 from __future__ import annotations
@@ -17,7 +18,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import kotoyui_bot as B  # noqa: E402
 
 
+def show(cands):
+    return "\n".join("　候補 %d: %s　%.1f%%（支持 %s）" % (i, c["場所"], 100 * c["割合"], c["支持"]) for i, c in enumerate(cands, 1)) or "　候補なし"
+
+
 def step(bot, line, log):
+    if line.startswith("/候補"):
+        return show(log[-1]["候補"]) if log else "（まだ問いが無い）"
     if line.startswith("/翌日"):
         return f"（{bot.next_day()} 日目）"
     if line.startswith("/保存"):
@@ -30,8 +37,11 @@ def step(bot, line, log):
         return "（今日の行 %d、経験 %s、未確認 %s）" % (n, [(e["出どころ"], e["結果"]) for e in exp["経験"]], [p["物"] for p in exp["未確認"]])
     if line.rstrip().endswith(("？", "?")):
         r = bot.ask(line)
-        log.append(dict(問い=line, 返事=r["返事"], 種類=r["種類"], 回答=r["回答"], 保留の理由=r["保留の理由"], 根拠=r["根拠"]))
-        return "BOT> %s　［%s%s］" % (r["返事"], r["種類"], "・" + r["保留の理由"] if r["保留の理由"] else "")
+        cands = r.get("候補") or []
+        log.append(dict(問い=line, 返事=r["返事"], 種類=r["種類"], 回答=r["回答"], 保留の理由=r["保留の理由"], 根拠=r["根拠"], 候補=cands))
+        out = "BOT> %s　［%s%s］" % (r["返事"], r["種類"], "・" + r["保留の理由"] if r["保留の理由"] else "")
+        split = r["種類"] != "回答" and len(cands) > 1
+        return out + ("\n" + show(cands) if split else "")
     bot.say(line)
     return None
 
