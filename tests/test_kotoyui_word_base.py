@@ -61,3 +61,11 @@ def test_the_state_survives_save_and_load(tmp_path):
     again = B.Bot.load(str(tmp_path / "s.json"), parse=parse)
     again.say("丁は中にある。")
     assert again.ask("丁はどこ？")["返事"] == "何の中？"
+
+
+def test_compare_runs_each_trial_on_a_fresh_bot_for_each_core():
+    import kotoyui_bot_compare_run as C
+    spec = {"試行": [{"名": "a", "行": ["丁は中にある。"], "問い": "丁はどこ？"}, {"名": "b", "行": ["丁は裏の中にある。"], "問い": "丁はどこ？"}]}
+    res = C.run(spec, parse, ["循環", W.NAME])
+    assert res["返事が違う試行"] == []                              # 経験が空なら候補版は直前版と同じ返事
+    assert [r["核ごと"]["循環"]["返事"] for r in res["試行"]] == ["中", "裏の中"]
