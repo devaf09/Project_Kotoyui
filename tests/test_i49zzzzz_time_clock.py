@@ -1,0 +1,14 @@
+"""時刻の刻みの波 v0.1 の確かめ（架空の 1 文字の名）。"""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intervention"))
+import i49zzzzz_time_clock as C  # noqa: E402
+
+
+def test_clock_is_near_for_close_times_and_reads_the_nearest_report():
+    assert C.near(5, 5) == 1.0 and C.near(0, 1) > C.near(0, 5) > C.near(0, 400)
+    m = C.Memory()
+    m.put("丙", "表", 1)
+    m.put("丙", "裏", 500)
+    assert m.read("丙", 501)[0][0] == "裏" and m.read("丙", 2)[0][0] == "表"   # 古い報告も消えずに読める
