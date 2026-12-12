@@ -71,11 +71,14 @@ def shown(table, pos):
     return "".join(Y.phrase(table, r["位置"]) + OF[0] for r in sorted(mods, key=lambda r: r["位置"])) + Y.phrase(table, pos)
 
 
+ASK_POS = NOUNS   # 問いの物に取る品詞。診断用の切り替え（326 節、研究担当 #781）では NOUNS + ("PRON",) にする。既定は変えない。
+
+
 def items_of(question, parse, mark=False):
-    """問いの物 = 問いの名詞の句（疑問の語と、複合の前の語を除く）。"""
+    """問いの物 = 問いの名詞の句（疑問の語と、複合の前の語を除く）。品詞は ASK_POS（既定 NOUN・PROPN）。"""
     table = O.word_table(parse(question))
     return [key_of(table, r["位置"], mark) for r in table
-            if r["UPOS"] in NOUNS and r["原形"] not in WH and r["依存ラベル"] != "compound"]
+            if r["UPOS"] in ASK_POS and r["原形"] not in WH and r["依存ラベル"] != "compound"]
 
 
 def rows_of(text, parse, mark=False):
