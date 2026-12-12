@@ -83,3 +83,22 @@ def test_mere_mention_or_unmatched_pointing_does_not_select():
 def test_without_pointing_the_new_mode_keeps_the_old_rule():
     r = RF.resolve(L("作る1", "出す"), parse, "指差し")[0]
     assert r["状態"] == RF.FIXED and r["理由"] == "候補が 1 つ" and r["指し先"] == dict(行="1", 位置=6)
+
+
+def test_alone_switch_counts_every_earlier_noun_and_is_off_by_default():
+    S2 = dict(S)
+    S2["それ在る"] = [(1, "それ", "PRON", 3, "nsubj", "それ"), (2, "は", "ADP", 1, "case", "は"),
+                    (3, "在る", "VERB", 0, "ROOT", "在る")]
+    p2 = lambda s: [tuple(t) for t in S2[s]]
+    lines = [dict(ID="1", 文="在る"), dict(ID="2", 文="それ在る")]
+    assert RF.resolve(lines, p2) == []
+    RF.ALONE = True
+    try:
+        r = RF.resolve(lines, p2)
+        assert len(r) == 1 and r[0]["種類"] == "単独" and r[0]["候補の句"] == ["器", "汁"]
+        assert r[0]["状態"] == RF.HOLD and r[0]["理由"] == "候補が複数"
+        assert RF.resolve(lines, p2, "直前")[0]["指し先"] == dict(行="1", 位置=3)
+        one = RF.resolve([dict(ID="2", 文="それ在る")], p2)[0]
+        assert one["状態"] == RF.HOLD and one["理由"] == "候補なし"
+    finally:
+        RF.ALONE = False

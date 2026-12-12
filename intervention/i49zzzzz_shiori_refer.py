@@ -18,6 +18,10 @@
            指差しの対象が無い時は、決まり 3 のまま（候補が 1 つなら決定、複数なら保留）。
      候補ごとに、在る所・指差しの対象・一致したかを、原文の位置付きで返す。
 知っている弱点（直していない）: 言及の数を個体の数の代わりに使っている。1 つの言及が 2 つ以上の個体を指す文では、決定と誤る。
+切り替え ALONE（327 節、掲示板 #784〜#786。既定は切。切の時の出力は変わらない。観測だけ、回答・保存・経験に未接続）:
+  入の時、単独の代名詞（UPOS が PRON、原形が ALONE_PRONS）も「指す側」とする。候補 = それより前（前の行、または同じ行の
+  前の位置）に出た名詞の言及すべて（句を問わない。話者の名などが混ざっても除かない）。状態は決まり 3・4 と同じ数え方。
+  方式「指差し」でも絞らない（決まり 3 のまま）。返す行に 種類=単独、候補の句 を付ける。
 手で置いた値: 指示の語 DEMS、限定のラベル DET、名詞の品詞。v0.2 で 指差しの動詞 POINT、場所の助詞 PLACE、目的語の助詞 OBJ、
   形容の掛かり方 ADJ_DEP。題材の語による分岐は無い。
 """
@@ -38,6 +42,18 @@ PLACE = ("に", "へ")
 OBJ = ("を",)
 ADJ_DEP = ("acl", "amod")
 FIXED, HOLD = "決定", "保留"
+ALONE = False
+ALONE_PRONS = ("それ", "これ", "あれ")
+
+
+def _state(cand, mode):
+    if not cand:
+        return HOLD, None, "候補なし"
+    if len(cand) == 1:
+        return FIXED, cand[0], "候補が 1 つ"
+    if mode == "直前":
+        return FIXED, cand[-1], "最も近い候補"
+    return HOLD, None, "候補が複数"
 
 
 def full(table, pos):
@@ -68,6 +84,12 @@ def resolve(lines, parse, mode=MODES[0]):
         dem = {r["係り先の位置"] for r in table if r["原形"] in DEMS and r["依存ラベル"] in DET
                and r["係り先の位置"] in by and by[r["係り先の位置"]]["UPOS"] in NOUNS}
         for r in table:
+            if ALONE and r["UPOS"] == "PRON" and r["原形"] in ALONE_PRONS:
+                cand = [dict(行=s["行"], 位置=s["位置"]) for s in seen]
+                state, to, why = _state(cand, mode)
+                out.append(dict(行=ln["ID"], 位置=r["位置"], 句=r["原形"], 候補=cand, 状態=state, 指し先=to, 理由=why,
+                                引用の中か="未検証", 種類="単独", 候補の句=[s["句"] for s in seen]))
+                continue
             if r["UPOS"] not in NOUNS or r["依存ラベル"] == "compound":
                 continue
             me = dict(行=ln["ID"], 位置=r["位置"], 句=Y.phrase(table, r["位置"]),
