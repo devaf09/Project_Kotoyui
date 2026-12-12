@@ -16,6 +16,9 @@ v0.2（315 節）: (1) 渡した行ごとに「場所の報告として拾えた
   (2) listener = "本文" / "言い直し"。"言い直し" なら、聞き手は本文を見ず、読み手が言い直した行だけを見て問いを作り、答える（2 役の見え方を分ける）。既定は "本文"（v0.1 と同じ）。
 v0.2 の足し（316 節、研究担当 #762）: 読み手の別の指示 SYS_READ_EVENTS（出来事の順と、起きた・起きなかった・まだの事を保って言い直す）と、
   その返事を形で選ばずに渡す events（最大 MAX_EVENTS 行）。言い直しの比べの道具だけが使う（読み合いの流れは変えない）。
+v0.3（331 節、研究担当 #798・#800）: replay = 前の実行の 区切りごと の記録。渡すと、区切りごとに 読み手の言い直し（生）・聞き手の問い（生）・
+  読み手の答え（生）を記録から写し、LLM を呼ばない（行に 写し=True）。新しく呼ぶのは、聞き手の答えと（聞き返した時の）確かめ役だけ。
+  状態は区切りごとに揃えない（連続実行）。各行に 聞き手の答えの型（答えた / 分からない / その他）と、答えの文が聞き手の見た行に在るか を足す。
 記録する物: 区切りごとの全部の発言と返事（生の出力）。集計 = ことゆいの返事の種類の数（前 / 後 / 確かめの後）、ことゆいの回答が 2 体の答えの文に含まれた数（ズレの粗い物差し）、経験。
 本文とのズレは、この版では機械では測らない（本文と照らす採点は、記録を読む人の側）。LLM の答えに合う事を成功とは数えない。
 ことゆいに渡す前の整え（決まり）: 返事を行に分け、行頭の記号・番号と、かぎ括弧・句点を落とす。言い直しは「は」と「に」か「へ」を含む行だけ、最大 MAX_FACTS 行。問いは「どこ」を含む最初の行。
@@ -30,7 +33,7 @@ import i49zzzzz_situation_front as F
 import i49zzzzz_trace as TR
 import kotoyui_bot as B
 
-VERSION = "読み合い v0.2"
+VERSION = "読み合い v0.3"
 MAX_FACTS = 3
 MAX_EVENTS = 5
 READER, LISTENER, CHECKER = "ヨミ", "キキ", "タシカ"
@@ -103,9 +106,17 @@ def pick(bot, line):
     return dict(拾えた=lost is None, 落ちた段=lost)
 
 
-def read_together(chunks, chat, bot=None, per_day=3, listener="本文"):
-    """chunks = 本文の区切り（文の並び）の並び。chat(役の指示, 入力) → 返事。→ {区切りごと, 集計, 最後の状態}。"""
+def _kind(raw):
+    if answer(raw):
+        return "答えた"
+    return "分からない" if any("分からない" in ln for ln in clean(raw)) else "その他"
+
+
+def read_together(chunks, chat, bot=None, per_day=3, listener="本文", replay=None):
+    """chunks = 本文の区切り（文の並び）の並び。chat(役の指示, 入力) → 返事。→ {区切りごと, 集計, 最後の状態}。
+    replay = 前の実行の 区切りごと（v0.3）。"""
     bot = bot or B.Bot()
+    live = chat
     rows, seen = [], []
     for i, chunk in enumerate(chunks, 1):
         if i > 1 and per_day and (i - 1) % per_day == 0:
@@ -113,6 +124,18 @@ def read_together(chunks, chat, bot=None, per_day=3, listener="本文"):
         body = "\n".join(chunk)
         seen.append(body)
         row = dict(区切り=i, 日=getattr(bot, "days", 1), 本文の行数=len(chunk))
+        old = replay[i - 1] if replay else None
+        if old is not None:
+            row["写し"] = True
+            copied = {SYS_READ: old["読み手の言い直し"]["生"], SYS_ASK: old["聞き手の問い"]["生"],
+                      "答え": (old.get("読み手の答え") or {}).get("生")}
+
+            def chat(system, user, _c=copied, _b=body):
+                if system == SYS_ANS and user.startswith("本文:\n" + _b + "\n\n問い: ") and _c["答え"] is not None:
+                    return _c["答え"]
+                return _c[system] if system in (SYS_READ, SYS_ASK) else live(system, user)
+        else:
+            chat = live
         raw = chat(SYS_READ, body)
         row["読み手の言い直し"] = dict(生=raw, 渡した行=facts(raw))
         lines = [f"{READER}「{f}」" for f in row["読み手の言い直し"]["渡した行"]]
@@ -131,6 +154,7 @@ def read_together(chunks, chat, bot=None, per_day=3, listener="本文"):
             la = chat(SYS_ANS, "本文:\n" + heard + "\n\n問い: " + q)
             row["読み手の答え"], row["聞き手の答え"] = dict(生=ra, 渡した行=answer(ra)), dict(生=la, 渡した行=answer(la))
             row["前の一致"] = dict(読み手=_in(answer(ra), before), 聞き手=_in(answer(la), before))
+            row["聞き手の答えの型"] = dict(型=_kind(la), 見た行に在る=bool(answer(la)) and answer(la) in clean(heard))
             for who, a in ((READER, answer(ra)), (LISTENER, answer(la))):
                 if a:
                     bot.say(f"{who}「{a}」")
@@ -143,7 +167,7 @@ def read_together(chunks, chat, bot=None, per_day=3, listener="本文"):
                     bot.say(f"{CHECKER}「{answer(rc)}」")
                 row["ことゆい_確かめの後"] = _brief(bot.ask(q))
         rows.append(row)
-    return dict(版=[VERSION, B.VERSION], 聞き手が見る物=listener, 区切りごと=rows, 集計=tally(rows, bot), 最後の状態=bot.state())
+    return dict(版=[VERSION, B.VERSION], 聞き手が見る物=listener, 写し=bool(replay), 区切りごと=rows, 集計=tally(rows, bot), 最後の状態=bot.state())
 
 
 def tally(rows, bot):
