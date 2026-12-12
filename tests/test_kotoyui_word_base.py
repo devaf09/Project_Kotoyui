@@ -69,3 +69,11 @@ def test_compare_runs_each_trial_on_a_fresh_bot_for_each_core():
     res = C.run(spec, parse, ["循環", W.NAME])
     assert res["返事が違う試行"] == []                              # 経験が空なら候補版は直前版と同じ返事
     assert [r["核ごと"]["循環"]["返事"] for r in res["試行"]] == ["中", "裏の中"]
+
+
+def test_reuse_asks_only_the_next_day_from_the_saved_states_without_writing_them(tmp_path):
+    R.run(SPEC, parse, str(tmp_path))
+    res = R.reuse({"翌日": SPEC["翌日"][:1]}, parse, str(tmp_path))
+    assert res["状態"]["書き換えなし"] is True
+    one = res["翌日"][0]["群ごと"]
+    assert (one["E"]["返事"], one["P"]["返事"], one["C"]["返事"]) == ("何の中？", "中", "中")
