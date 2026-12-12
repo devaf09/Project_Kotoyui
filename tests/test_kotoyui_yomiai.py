@@ -136,3 +136,18 @@ def test_replay_copies_reader_and_question_and_calls_only_the_listener_answer():
     r = res["区切りごと"][0]
     assert len(seen) == 1 and seen[0][1].startswith("本文:\n甲は表にいる\n") and r["写し"] and res["写し"]
     assert r["読み手の答え"]["生"] == "甲は表にいる。" and r["聞き手の答えの型"] == dict(型="分からない", 見た行に在る=False)
+
+
+def test_replay_keeps_the_copied_question_when_the_listener_sees_nothing():
+    seen = []
+
+    def chat(system, user):
+        seen.append((system, user))
+        return "分からない"
+    old = [dict(読み手の言い直し=dict(生="なし"), 聞き手の問い=dict(生="甲はどこ？"), 読み手の答え=dict(生="甲は表にいる。"))]
+    bot = B.Bot(core="最後")
+    res = Y.read_together([["本文の行"]], chat, bot, listener="言い直し", replay=old)
+    r = res["区切りごと"][0]
+    assert r["聞き手の問い"]["問い"] == "甲はどこ？" and len(seen) == 1 and seen[0][1] == "本文:\n\n\n問い: 甲はどこ？"
+    assert r["聞き手の答えの型"]["型"] == "分からない" and "根拠" in r["ことゆい_後"]
+    assert Y.answer("分からない") is None   # 答えでない返事は、ことゆいに渡さない（票に成らない）
