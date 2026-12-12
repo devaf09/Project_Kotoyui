@@ -9,7 +9,7 @@
   時点を今にすれば「今どこ」、前の時点にすれば「その時どこ」。古い報告は消さない（薄れの器と違い、強さを削らない）。
 今できない事: 「T の時点で最後に報告された場所」ではなく「T に一番近い報告」を引く（T より後の報告も近ければ鳴る）。
   刻みは状況（地の文）の報告にだけ使う想定。セリフ（意見）の割れには使わない（後に言った方が勝ってしまう為）。入口・循環には未接続。
-手で置いた値: D、素数の本数 N_P（行 40 本 = 2〜173、日は次の 40 本）。
+手で置いた値: D、素数の本数 N_P。v0.1 は行 40 本 = 2〜173、日は次の 40 本。v0.2（321 節）は最初の 80 本を交互に行・日へ分ける。
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import hashlib
 
 import numpy as np
 
-VERSION = "時刻の刻みの波 v0.1"
+VERSION = "時刻の刻みの波 v0.2"
 D, N_P = 2048, 40
 
 
@@ -31,7 +31,8 @@ def _primes(n, start=2):
 
 
 ALL_P = _primes(2 * N_P)
-LINE_P, DAY_P = np.array(ALL_P[:N_P], float), np.array(ALL_P[N_P:], float)
+LINE_P, DAY_P = np.array(ALL_P[0::2], float), np.array(ALL_P[1::2], float)   # v0.2: 素数 80 本を交互に分ける（どちらにも小さい素数と大きい素数が入る）
+V01_P = (np.array(ALL_P[:N_P], float), np.array(ALL_P[N_P:], float))         # v0.1 の分け方（日が大きい素数だけ。320 節で日を分けなかった）
 
 
 def _per(ps):
