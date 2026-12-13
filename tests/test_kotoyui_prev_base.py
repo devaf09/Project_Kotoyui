@@ -286,3 +286,28 @@ def test_open_topic_keeps_wrong_relation_and_next_day(tmp_path):
     assert sup("始め") == sup("話題の後・保存なし") == {"丁": 0.75, "丙": -0.75}
     assert sup("話題の後") == {"丁": 1.5, "丙": -1.5}
     assert by["話題の後"]["翌日"][-1]["発話"] == by["始め"]["翌日"][-1]["発話"]
+
+
+S["丙の話に戻ります。"] = [(1, '丙', 'NOUN', 3, 'nmod', '丙'), (2, 'の', 'ADP', 1, 'case', 'の'), (3, '話', 'NOUN', 4, 'obl', '話'), (4, '戻る', 'VERB', 0, 'ROOT', '戻り'), (5, 'ます', 'AUX', 4, 'aux', 'ます'), (6, '。', 'PUNCT', 4, 'punct', '。')]
+
+
+def test_topic_bind_cores_a_b_c(tmp_path):
+    import kotoyui_open_question_core as OQ
+    import kotoyui_open_relation_run as RR
+    import kotoyui_open_subject_run as SR
+    WR.run(DAY1, parse, str(tmp_path))
+    lines = ['丙と丁を開けてください。', '丁は中にある。']
+    RR.run({"初日": {"行": lines, "返事": {"E": '丁の中です。'}, "確かめの問い": '丁はどこ？'}, "翌日": []},
+           parse, os.path.join(str(tmp_path), "E1.json"), os.path.join(str(tmp_path), "rel"))
+    spec = {"例": [{"名": "同じ話題", "行": ['丁は中にある。'], "返事": ['丁の話に戻ります。', '表の中です。']},
+                   {"名": "別の話題", "行": ['丁は中にある。'], "返事": ['丙の話に戻ります。', '表の中です。']},
+                   {"名": "話題なし", "行": ['丁は中にある。'], "返事": ['表の中です。']},
+                   {"名": "明示", "行": ['丁は中にある。'], "返事": ['丙の話に戻ります。', '丙は表の中です。']}], "確かめの問い": '丁はどこ？'}
+    start = os.path.join(str(tmp_path), "rel", "E.json")
+    ans = {c: {r["名"]: r["確かめ"]["返事"] for r in SR.run(spec, parse, start, c)["例"]} for c in (OQ.NAME2, OQ.NAME_B, OQ.NAME_C)}
+    assert ans[OQ.NAME2] == {"同じ話題": "表の中", "別の話題": "表の中", "話題なし": "表の中", "明示": "分かりません"}
+    assert ans[OQ.NAME_B] == {"同じ話題": "分かりません", "別の話題": "分かりません", "話題なし": "表の中", "明示": "分かりません"}
+    assert ans[OQ.NAME_C] == {"同じ話題": "表の中", "別の話題": "分かりません", "話題なし": "表の中", "明示": "分かりません"}
+    res = SR.run(spec, parse, start, OQ.NAME_C)
+    why = [s for s in res["例"][1]["経過"] if s["入力"] == "行"][-1]["開いた問い"][0]["結びの判断"]
+    assert why == [dict(行=3, 当てる=False, 話題の候補=[dict(行=2, 候補=["話", "丙"])], 見た行=2)]

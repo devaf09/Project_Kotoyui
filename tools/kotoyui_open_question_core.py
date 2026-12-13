@@ -59,7 +59,7 @@ class OpenCore(W.WordBaseCore):
                     given = [b for b in bases if b]
                     if given:
                         for o in reversed(unresolved(w)):
-                            if not subs or o["対象"] in subs:
+                            if self._attach(o, subs, lines):
                                 o["解消"] = dict(基準=given[0], 行=n, 尋ねた後=o["尋ねた"] is not None)
                                 break
                     if None in bases:
@@ -90,6 +90,10 @@ class OpenCore(W.WordBaseCore):
                 r.update(開いた問い=_copy(opens))
                 out.append(r)
         return opens, out
+
+    def _attach(self, o, subs, lines):
+        """未解決の開いた問い o に、今の行（lines の最後）の基準を当てるか。v0.1〜v0.3: 主語が無いか、対象と同じ時だけ当てる。"""
+        return not subs or o["対象"] in subs
 
     def _bases(self, toks, word):
         """行の中の word の出方 → [基準の名 か None, ...]。v0.1・v0.2 は係る語 1 つ（語の性質の based のまま）。"""
@@ -209,3 +213,64 @@ class OpenCore3(OpenCore2):
 
 
 B.register(NAME3, OpenCore3)
+
+
+# ---- 368 節: 結び先の対照 B・C（研究担当 #937、道具の中だけ。v0.2 の当てる所だけを替える。支持の式・経験の残し方は v0.2 のまま） ----
+NAME_B = "語の性質＋開いた問い＋関係の経験＋最後の名詞"
+NAME_C = "語の性質＋開いた問い＋関係の経験＋話題の控え"
+
+
+def _between(o, lines):
+    """開いた問いを置いた行の次から、今の行の前まで（今の行 = 返事の行は含めない）。→ [(行の番号, 文)]。"""
+    return [(n, lines[n - 1]) for n in range(o["行"] + 1, len(lines))]
+
+
+class OpenCoreB(OpenCore2):
+    """単純な対照 B: 主語が書かれていれば v0.2 と同じ（同じなら当て、違えば当てない）。
+    主語が無い時だけ、問いを置いた後から返事の行の前までに最後に現れた名詞（品詞 NOUN・PROPN、出た順で最後）を見る。
+      そのような名詞が無ければ当てる。在れば、それが対象と同じ時だけ当てる。返事の行の名詞（入れ物の名など）は混ぜない。
+    判断の根拠は開いた問いの欄「結びの判断」に残す。手で置いた値: 見る範囲（問いの後から返事の前まで）、名詞の品詞、最後の 1 つだけを見る事。
+    """
+
+    def _attach(self, o, subs, lines):
+        if subs:
+            ok, why = o["対象"] in subs, dict(主語=subs)
+        else:
+            last = None
+            for n, text in _between(o, lines):
+                for t in self.parse(text):
+                    if t[2] in C.W.NOUNS:
+                        last = (n, t[1])
+            ok = last is None or same(last[1], o["対象"])
+            why = dict(最後の名詞=last and dict(行=last[0], 語=last[1]))
+        o.setdefault("結びの判断", []).append(dict(行=len(lines), 当てる=ok, **why))
+        return ok
+
+
+class OpenCoreC(OpenCore2):
+    """案 C: 主語が書かれていれば v0.2 と同じ（明示を優先）。
+    主語が無い時だけ、問いを置いた後から返事の行の前までの行について、既存の控え（357 節の候補の並べ方: 出来事の控えの
+    述語に直接付いた名詞と、その一段先の名詞）を「話題の候補」として根拠の行と一緒に持ち、いちばん後の、候補が取れた行だけを見る。
+      候補が取れた行が無ければ当てる（話題が変わった証拠が無い）。在れば、その行の候補に対象と同じ物が在る時だけ当てる。
+    返事の行の候補は混ぜない。語の表・新しい重みは足さない。判断の根拠は開いた問いの欄「結びの判断」に残す。
+    手で置いた値: 見る範囲（問いの後から返事の前まで）、見るのは候補が取れた最後の行だけ、候補は 357 節の一段まで、同じ物の突き合わせ（same）。
+    """
+
+    def _attach(self, o, subs, lines):
+        if subs:
+            ok, why = o["対象"] in subs, dict(主語=subs)
+        else:
+            topics = []
+            for n, text in _between(o, lines):
+                d, s = C.line_candidates(n, text, self.parse)
+                if d + s:
+                    topics.append(dict(行=n, 候補=[c["句"] for c in d + s]))
+            last = topics[-1] if topics else None
+            ok = last is None or any(same(x, o["対象"]) for x in last["候補"])
+            why = dict(話題の候補=topics, 見た行=last and last["行"])
+        o.setdefault("結びの判断", []).append(dict(行=len(lines), 当てる=ok, **why))
+        return ok
+
+
+B.register(NAME_B, OpenCoreB)
+B.register(NAME_C, OpenCoreC)

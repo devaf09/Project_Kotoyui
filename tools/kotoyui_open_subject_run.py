@@ -2,6 +2,7 @@
 
   python tools/kotoyui_open_subject_run.py --input <仕様.json> --out <出力.json> --start <363 節の E.json> [--compare]
 --compare（366 節、#931）: 同じ例を、核「…＋関係の経験」（v0.2、旧）と「…＋句の名」（v0.3、新）の両方で通し、核ごとに並べる。
+--topic（368 節、#937）: 同じ例を、A = v0.2（今の当て方）、B = 最後の名詞、C = 話題の控え の 3 つの核で通し、核ごとに並べる。
 367 節（#934）で足した物（どれも無くてもよい。無ければ 365・366 節と同じ動き）:
   例の "保存を切る写しも": true … 同じ入力を、関係の経験を残さない写し（keep=False）でも通し、「（名）・保存なし」として並べる。
   仕様の "翌日": {"名": 名, "入力": [行 か "◇"]} … 例ごとに日を進めた後の写しへ、そのまま渡して、開いた問い（候補と支持）と ◇ の発話を記す。
@@ -106,13 +107,15 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--start", required=True)
     ap.add_argument("--compare", action="store_true")
+    ap.add_argument("--topic", action="store_true")
     a = ap.parse_args()
     with open(a.input, encoding="utf-8") as f:
         spec = json.load(f)
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=HERE, capture_output=True, text=True).stdout.strip()
     parse = B._real_parse()
-    if a.compare:
-        res = {c: run(spec, parse, a.start, c) for c in (OQ.NAME2, OQ.NAME3)}
+    if a.compare or a.topic:
+        cores = (OQ.NAME2, OQ.NAME_B, OQ.NAME_C) if a.topic else (OQ.NAME2, OQ.NAME3)
+        res = {c: run(spec, parse, a.start, c) for c in cores}
         out = dict(版=[OQ.VERSION3, OQ.VERSION2, PB.VERSION2, OQ.W.VERSION, B.VERSION], コミット=head, 入力=dict(ファイル=os.path.basename(a.input), sha256=sha(a.input)), 核ごと=res)
         short = {c: brief(r) for c, r in res.items()}
     else:
