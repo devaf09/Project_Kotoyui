@@ -364,3 +364,28 @@ def test_elision_after_topic_move_reads_supported_names(tmp_path):
     assert by["丁・先"]["確かめ"][0]["返事"] == "表の中" and by["丁・先"]["確かめ"][1]["答え直し"] is None
     assert by["丁・先"]["補い"]["変わった"] is False and by["丙・元"]["補い"] is None
     assert len(by["丁・先"]["増えた経験"]) == 1
+
+
+def test_answer_again_gate_uses_only_matching_subject(tmp_path):
+    import kotoyui_elision_run as EL
+    import kotoyui_open_question_core as OQ
+    import kotoyui_open_relation_run as RR
+    WR.run(DAY1, parse, str(tmp_path))
+    lines = ['丙と丁を開けてください。', '丁は中にある。']
+    RR.run({"初日": {"行": lines, "返事": {"E": '丁の中です。'}, "確かめの問い": '丁はどこ？'}, "翌日": []},
+           parse, os.path.join(str(tmp_path), "E1.json"), os.path.join(str(tmp_path), "rel"))
+    spec = {"前の行": ['丙と丁を開けてください。'], "確かめの問い": ['丁はどこ？', '丙はどこ？'],
+            "例": [{"名": "丁・先", "元の問い": '丁は中にある。', "間の行": ['丙から丁に話を移します。'], "省略": '表の中です。'},
+                   {"名": "丁・対照", "元の問い": '丁は中にある。', "間の行": [], "省略": '表の中です。'}]}
+    start = os.path.join(str(tmp_path), "rel", "E.json")
+    res = EL.run(spec, parse, start, gate=True)
+    for r in res["例"]:
+        c, g = r["確かめ_核ごと"][OQ.NAME_C], r["確かめ_核ごと"][OQ.NAME_CG]
+        assert [a["最終回答"] for a in c] == [a["返事"] for a in r["確かめ"]]
+        assert g[0]["経路"] == "答え直し" and g[0]["最終回答"] == "表の中" and g[0]["照合"]["照合"] == "通った"
+        assert g[0]["根拠行"]["元の行"] == 2
+        if c[1]["経路"] == "答え直し":
+            assert g[1]["経路"] == "照合で除き、語の性質の核のまま" and g[1]["最終回答"] != "表の中"
+        else:
+            assert g[1]["経路"] == c[1]["経路"] and g[1]["最終回答"] == c[1]["最終回答"]
+    assert res["例"][0]["確かめ_核ごと"][OQ.NAME_C][1]["経路"] != "答え直し"
