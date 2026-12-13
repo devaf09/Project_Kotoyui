@@ -17,7 +17,7 @@ GiNZA をいずれ置き換える為の、互換の口と控え。この版で�
   GiNZA の間違いと、こちらの読み方の足りなさが混ざっている。どちらかは節を見る。
 確認の約束（責任者 12/13「30 コミットくらいの間隔でチェックして、忘れなければいい」）:
   CHECK_EVERY コミットごとに、控えの量・採点・食い違いを見直す。前回見た時のコミット数は LAST_CHECK。
-  見直したら LAST_CHECK を書き換える。道具 tools/kotoyui_parser_run.py の due で、過ぎたかどうかが出る。
+  見直したら LAST_CHECK を書き換える。コミット数は履歴が全部有る所（PC）で数える。浅い写しでは数が合わないので、道具は数えずに断る。道具 tools/kotoyui_parser_run.py の due で、過ぎたかどうかが出る。
 今できない事: 波による解析は入っていない（中身は GiNZA だけ）。候補をやわらかく持つ事も、違和感で決める事もまだ無い。
 手で置いた値: CHECK_EVERY = 30。しきい値は無い。
 """
@@ -30,7 +30,7 @@ VERSION = "解析の口 v0.1"
 DEFAULT = "GiNZA"
 ENV_NAME, ENV_LOG = "KOTOYUI_PARSER", "KOTOYUI_PARSE_LOG"
 COLUMNS = ("見出し語", "品詞", "掛かる先", "掛かり方", "表の形")
-CHECK_EVERY, LAST_CHECK = 30, 1136
+CHECK_EVERY, LAST_CHECK = 30, 1573
 MISSES = [
     dict(節=265, 型="行から物の名詞が取り出せない"),
     dict(節=339, 型="時の名詞が物として取られる"),
