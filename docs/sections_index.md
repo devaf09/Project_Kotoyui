@@ -433,4 +433,4 @@
 | 354 | 解析の口 v0.1: GiNZA をいずれ置き換える為の互換の口と控え（責任者 12/13、動きは変えない。測っていない） | — | — | — | — | `intervention/kotoyui_parser.py`<br>`tools/i49zzzzz_shiori_run.py`<br>`tools/kotoyui_parser_run.py` | 15389 |
 | 355 | 前の行からの補いと、自発の聞き返しの基準を現行の BOT で取る（研究担当 #893、開発用、観測だけ）と、固定点 | — | 開発 | — | #893・#900 | `tools/kotoyui_bot_compare_run.py` | 15417 |
 | 356 | 355 節の 10 例で、既存の出来事の控えは前の行の名詞を拾えているか（研究担当 #893 の「失敗時の切り分け」、観測だけ）と、固定点 | — | — | — | #893・#901 | `tools/kotoyui_word_base_note_run.py` | 15465 |
-| 357 | 基準の候補を「直接のみ」と「一段追加」で比べる（研究担当 #904、観測だけ）と、固定点 | — | — | — | #904・#903 | `tools/kotoyui_base_candidate_run.py` | 15501 |
+| 357 | 基準の候補を「直接のみ」と「一段追加」で比べる（研究担当 #904、観測だけ）と、固定点 | — | — | — | #904・#903・#905 | `tools/kotoyui_base_candidate_run.py` | 15501 |
