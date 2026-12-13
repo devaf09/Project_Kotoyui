@@ -219,3 +219,24 @@ def test_open_relation_more_adds_days_and_opposite_branch(tmp_path):
     assert sup("三反対の後") == {"丁": 0.75, "丙": -0.75}
     assert by["同じ形"]["重複の計算値"][3] == [[dict(句="丁", 支持=2.25), dict(句="丙", 支持=-2.25)]]
     assert all(by["明示"]["状態ごと"][n][-1]["動き"] == "黙る" for n in res["順"])
+
+
+S["丙は表の中です。"] = [(1, '丙', 'NOUN', 5, 'nsubj', '丙'), (2, 'は', 'ADP', 1, 'case', 'は'), (3, '表', 'NOUN', 5, 'nmod', '表'), (4, 'の', 'ADP', 3, 'case', 'の'), (5, '中', 'NOUN', 0, 'ROOT', '中'), (6, 'です', 'AUX', 5, 'cop', 'です'), (7, '。', 'PUNCT', 5, 'punct', '。')]
+
+
+def test_open_subject_attaches_only_without_other_subject(tmp_path):
+    import kotoyui_open_relation_run as RR
+    import kotoyui_open_subject_run as SR
+    WR.run(DAY1, parse, str(tmp_path))
+    lines = ['丙と丁を開けてください。', '丁は中にある。']
+    RR.run({"初日": {"行": lines, "返事": {"E": '丁の中です。'}, "確かめの問い": '丁はどこ？'}, "翌日": []},
+           parse, os.path.join(str(tmp_path), "E1.json"), os.path.join(str(tmp_path), "rel"))
+    spec = {"例": [{"名": "主語なし", "行": ['丁は中にある。'], "返事": ['表の中です。']},
+                   {"名": "別の主語", "行": ['丁は中にある。'], "返事": ['丙は表の中です。']}], "確かめの問い": '丁はどこ？'}
+    res = SR.run(spec, parse, os.path.join(str(tmp_path), "rel", "E.json"))
+    assert res["始めの状態"]["書き換えなし"]
+    by = {r["名"]: r for r in res["例"]}
+    assert by["主語なし"]["成立"] and by["主語なし"]["経過"][1]["発話"] == "丁は、何の中？"
+    assert (by["主語なし"]["確かめ"]["返事"], by["主語なし"]["確かめ"]["種類"]) == ("表の中", "回答")
+    assert (by["別の主語"]["確かめ"]["返事"], by["別の主語"]["確かめ"]["種類"]) == ("分かりません", "保留")
+    assert by["主語なし"]["増えた経験"] == [] and by["別の主語"]["増えた経験"] == []
