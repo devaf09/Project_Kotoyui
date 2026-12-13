@@ -66,12 +66,12 @@ class Baseline:
         return out
 
 
-def run(sents, teacher, n_train, n_test):
+def run(sents, teacher, n_train, n_test, mode="sum"):
     train, test = split(sents)
     train, test = train[:n_train], test[:n_test]
     gold_train = [teacher(s) for s in train]
     gold_test = [teacher(s) for s in test]
-    wp, base = WP.WaveParser(segment=None), Baseline()
+    wp, base = WP.WaveParser(segment=None, mode=mode), Baseline()
     t0 = time.time()
     for g in gold_train:
         wp.learn(g)
@@ -88,7 +88,7 @@ def run(sents, teacher, n_train, n_test):
             ncand[min(r["候補の数"], WP.TOP)] += 1
     t2 = time.time()
     unseen = sum(1 for g in gold_test for t in g if t[5] not in base.by)
-    return dict(版=[WP.VERSION, P.VERSION], 文=dict(全部=len(sents), 覚えた=len(train), 試した=len(test)),
+    return dict(版=[WP.VERSION, P.VERSION], 支持の取り方=mode, 文=dict(全部=len(sents), 覚えた=len(train), 試した=len(test)),
                 覚えた量=wp.size(), 試した語=sum(len(g) for g in gold_test), 覚えていない形の語=unseen,
                 波=P.score(pairs_w), 対照=P.score(pairs_b),
                 出した札の順位={str(k): v for k, v in sorted(ranks.items(), key=lambda x: (x[0] is None, x[0] or 0))},
@@ -107,6 +107,7 @@ def main():
     r.add_argument("--out", required=True)
     r.add_argument("--train", type=int, default=600)
     r.add_argument("--test", type=int, default=150)
+    r.add_argument("--mode", default="sum", choices=WP.MODES, help="sum = v0.1、nearest = v0.2（376 節）")
     a = ap.parse_args()
     if a.cmd == "material":
         with open(a.doc, encoding="utf-8") as f:
@@ -117,7 +118,7 @@ def main():
     else:
         with open(a.text, encoding="utf-8") as f:
             sents = [x.strip() for x in f if x.strip()]
-        res = run(sents, P.make(log=""), a.train, a.test)
+        res = run(sents, P.make(log=""), a.train, a.test, a.mode)
         with open(a.out, "w", encoding="utf-8", newline="\n") as f:
             json.dump(res, f, ensure_ascii=False, indent=1)
     sys.stdout.buffer.write((json.dumps(res, ensure_ascii=False, indent=1) + "\n").encode("utf-8"))

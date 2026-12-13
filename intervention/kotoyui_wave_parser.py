@@ -17,6 +17,8 @@
 手で置いた値: D = 2048（責任者 12/13 で足りる）、SHIFT = 37（文字の雲 v0.1 と同じ）、WIN = 2、TOP = 40（責任者 12/13）、
   正の重なりだけを足す事、札の 4 つの欄の選び方、見出し語の作り方の形。しきい値は無い。
 数の型: complex64（float32 の対）。
+v0.2（376 節）: mode="nearest" で、札ごとの支持を「いちばん近い例の重なり」にする（足さない）。375 節で、足すと例の多い札に
+  関係の無い重なりが積もって場面の似かたが埋もれた様に見えたので。既定は v0.1 の "sum" のまま。手で置く値は増えない。
 """
 from __future__ import annotations
 
@@ -28,6 +30,7 @@ VERSION = "波の解析 v0.1"
 NAME = "波 v0.1"
 D, SHIFT, WIN, TOP = 2048, 37, 2, 40
 EDGE = "端"
+MODES = ("sum", "nearest")   # sum = v0.1（正の重なりを札ごとに足す）、nearest = v0.2（札ごとにいちばん近い例の重なりだけ、376 節）
 
 
 def _stream(tag):
@@ -83,8 +86,9 @@ def apply_rule(form, rule):
 class WaveParser:
     """先生の並びから例を覚え、同じ形の並びを返す。segment(文) → 表の形の並び（この版は外から渡す）。"""
 
-    def __init__(self, segment, dim=D):
-        self.segment, self.w = segment, Waves(dim)
+    def __init__(self, segment, dim=D, mode="sum"):
+        assert mode in MODES, mode
+        self.segment, self.w, self.mode = segment, Waves(dim), mode
         self.X, self.labels, self._label_ids, self._M = [], [], {}, None
 
     def learn(self, toks):
@@ -111,10 +115,14 @@ class WaveParser:
             self._M = (np.stack([x for x, _ in self.X]).conj(), np.array([k for _, k in self.X]))
         M, ids = self._M
         sim = (M @ q).real / np.float32(self.w.dim)
-        sup = np.zeros(len(self.labels), dtype=np.float32)
-        np.add.at(sup, ids, np.maximum(sim, 0))
+        if self.mode == "sum":
+            sup = np.zeros(len(self.labels), dtype=np.float32)
+            np.add.at(sup, ids, np.maximum(sim, 0))
+        else:
+            sup = np.full(len(self.labels), -np.inf, dtype=np.float32)
+            np.maximum.at(sup, ids, sim.astype(np.float32))
         order = np.argsort(-sup, kind="stable")[:TOP]
-        return [(self.labels[k], float(sup[k])) for k in order if sup[k] > 0]
+        return [(self.labels[k], float(sup[k])) for k in order if sup[k] > (0 if self.mode == "sum" else -np.inf)]
 
     def read(self, forms):
         """表の形の並び → (並び, 候補の記録)。"""
