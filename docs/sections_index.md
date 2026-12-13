@@ -442,4 +442,4 @@
 | 363 | 解消した開いた問いを、候補の形の経験へ渡す（研究担当 #922、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #922・#923 | `tools/kotoyui_open_question_core.py`<br>`tools/kotoyui_open_relation_run.py` | 15857 |
 | 364 | 関係の経験を 2〜3 件にした時の支持の差（研究担当 #925、道具の中だけ、開発用の診断 1 回）と、固定点 | 部品 | 開発 | — | #925・#926・#922 | `tools/kotoyui_open_relation_more_run.py` | 15908 |
 | 365 | 開いた問いに、別の主語や話題の切り替えを含む返事が来た時（研究担当 #922 の次回用・#928、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #922・#928・#929 | `tools/kotoyui_open_subject_run.py` | 15961 |
-| 366 | 基準の名に 357 節の句の取り方を使う（研究担当 #931、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #931・#924・#930 | `tools/kotoyui_open_question_core.py`<br>`tools/kotoyui_open_subject_run.py` | 16003 |
+| 366 | 基準の名に 357 節の句の取り方を使う（研究担当 #931、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #931・#924・#930・#932 | `tools/kotoyui_open_question_core.py`<br>`tools/kotoyui_open_subject_run.py` | 16003 |
