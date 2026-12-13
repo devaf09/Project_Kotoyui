@@ -444,4 +444,4 @@
 | 365 | 開いた問いに、別の主語や話題の切り替えを含む返事が来た時（研究担当 #922 の次回用・#928、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #922・#928・#929 | `tools/kotoyui_open_subject_run.py` | 15961 |
 | 366 | 基準の名に 357 節の句の取り方を使う（研究担当 #931、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #931・#924・#930・#932 | `tools/kotoyui_open_question_core.py`<br>`tools/kotoyui_open_subject_run.py` | 16003 |
 | 367 | 話題の切り替えの後の補いと、誤った結び付きが経験に残るか（研究担当 #931・#934、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #931・#934・#922・#935 | `tools/kotoyui_open_subject_run.py` | 16032 |
-| 368 | 結び先の対照 A・B・C（研究担当 #937、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #937 | `tools/kotoyui_open_question_core.py`<br>`tools/kotoyui_open_subject_run.py` | 16078 |
+| 368 | 結び先の対照 A・B・C（研究担当 #937、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #937・#938・#931 | `tools/kotoyui_open_question_core.py`<br>`tools/kotoyui_open_subject_run.py` | 16078 |
