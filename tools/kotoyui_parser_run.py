@@ -37,6 +37,8 @@ def rescore(rows, parse, name):
 
 
 def commits():
+    shallow = subprocess.check_output(["git", "rev-parse", "--is-shallow-repository"], cwd=ROOT).decode().strip()
+    assert shallow != "true", "浅い写しなのでコミット数が合わない。履歴が全部有る所で数える"
     return int(subprocess.check_output(["git", "rev-list", "--count", "HEAD"], cwd=ROOT).decode().strip())
 
 
