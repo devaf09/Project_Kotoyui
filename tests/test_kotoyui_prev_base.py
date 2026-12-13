@@ -311,3 +311,26 @@ def test_topic_bind_cores_a_b_c(tmp_path):
     res = SR.run(spec, parse, start, OQ.NAME_C)
     why = [s for s in res["例"][1]["経過"] if s["入力"] == "行"][-1]["開いた問い"][0]["結びの判断"]
     assert why == [dict(行=3, 当てる=False, 話題の候補=[dict(行=2, 候補=["話", "丙"])], 見た行=2)]
+
+
+S["丙から丁に話を移します。"] = [(1, '丙', 'NOUN', 7, 'obl', '丙'), (2, 'から', 'ADP', 1, 'case', 'から'), (3, '丁', 'NOUN', 7, 'obl', '丁'), (4, 'に', 'ADP', 3, 'case', 'に'), (5, '話', 'NOUN', 7, 'obj', '話'), (6, 'を', 'ADP', 5, 'case', 'を'), (7, '移す', 'VERB', 0, 'ROOT', '移し'), (8, 'ます', 'AUX', 7, 'aux', 'ます'), (9, '。', 'PUNCT', 7, 'punct', '。')]
+S["丁は表の中です。"] = [(1, '丁', 'NOUN', 5, 'nsubj', '丁'), (2, 'は', 'ADP', 1, 'case', 'は'), (3, '表', 'NOUN', 5, 'nmod', '表'), (4, 'の', 'ADP', 3, 'case', 'の'), (5, '中', 'NOUN', 0, 'ROOT', '中'), (6, 'です', 'AUX', 5, 'cop', 'です'), (7, '。', 'PUNCT', 5, 'punct', '。')]
+
+
+def test_role_readout_matches_named_to_topic_roles(tmp_path):
+    import kotoyui_open_relation_run as RR
+    import kotoyui_role_readout_run as RO
+    WR.run(DAY1, parse, str(tmp_path))
+    lines = ['丙と丁を開けてください。', '丁は中にある。']
+    RR.run({"初日": {"行": lines, "返事": {"E": '丁の中です。'}, "確かめの問い": '丁はどこ？'}, "翌日": []},
+           parse, os.path.join(str(tmp_path), "E1.json"), os.path.join(str(tmp_path), "rel"))
+    spec = {"行": lines, "例": [{"名": "対象", "間の行": ['丙から丁に話を移します。'], "明示": '丁は表の中です。'},
+                                {"名": "別の物", "間の行": ['丙から丁に話を移します。'], "明示": '丙は表の中です。'}]}
+    res = RO.run(spec, parse, os.path.join(str(tmp_path), "rel", "E.json"))
+    assert res["始めの状態"]["書き換えなし"]
+    by = {r["名"]: r for r in res["例"]}
+    pick = lambda n: [(c["句"], c["助詞"], c["出現順"]) for c in by[n]["対応"]]  # noqa: E731
+    assert pick("対象") == [("丁", ["に"], 3)] and pick("別の物") == [("丙", ["から"], 1)]
+    assert by["対象"]["元の問いの対象と同じ"] == [True] and by["別の物"]["元の問いの対象と同じ"] == [False]
+    assert by["対象"]["読んだ後の開いた問い"][0]["解消"]["基準"] == "表"
+    assert by["別の物"]["読んだ後の開いた問い"][0]["解消"] is None
