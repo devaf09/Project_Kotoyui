@@ -78,7 +78,11 @@ class OpenCore(W.WordBaseCore):
                 qi += 1
                 use = r.get("語の性質の使用")
                 o = next((x for x in opens if use and x["行"] == use["行"] and x["語"] == use["語"]), None)
-                if o and o["解消"]:
+                self._gate = None
+                gate = self._may_answer(o, st) if o and o["解消"] else True
+                if o and o["解消"] and not gate:
+                    pass  # 照合を通らない解消は答え直しの根拠にしない（語の性質の核の返事のまま）。
+                elif o and o["解消"]:
                     ans = f"{o['解消']['基準']}の{o['語']}"
                     r.update(返事=ans, 種類="回答", 聞き返し=None, 保留の理由=None, 答え直し=dict(o["解消"], 元の行=o["行"]))
                 elif o and o["尋ねた"] is None:
@@ -87,9 +91,15 @@ class OpenCore(W.WordBaseCore):
                     r.update(返事=q, 聞き返し=q)
                 elif o:
                     r.update(返事=B.DUNNO, 聞き返し=None, 保留の理由="開いた問いが未解決（尋ね済み）")
+                if self._gate:
+                    r["答え直しの照合"] = self._gate
                 r.update(開いた問い=_copy(opens))
                 out.append(r)
         return opens, out
+
+    def _may_answer(self, o, st):
+        """解消済みの開いた問い o を、この問い st の答え直しの根拠にしてよいか。v0.1〜C: いつでもよい。"""
+        return True
 
     def _attach(self, o, subs, lines):
         """未解決の開いた問い o に、今の行（lines の最後）の基準を当てるか。v0.1〜v0.3: 主語が無いか、対象と同じ時だけ当てる。"""
@@ -274,3 +284,27 @@ class OpenCoreC(OpenCore2):
 
 B.register(NAME_B, OpenCoreB)
 B.register(NAME_C, OpenCoreC)
+
+
+# ---- C＋答え直しの照合（研究担当 #956、道具の中だけ、比較用。本体には採らない） ----
+NAME_CG = "語の性質＋開いた問い＋関係の経験＋話題の控え＋答え直しの照合"
+
+
+class OpenCoreCG(OpenCoreC):
+    """C と同じ。違いは答え直しの時だけ: 問いの主語（nsubj）が取れれば、開いた問いの対象と同じ時だけ、その解消を答え直しの根拠にする。
+    違えば答え直さず、語の性質の核の返事のままにする。主語が取れない時は C と同じに答え直し、「対象なし」と記して別に数える。
+    判断は問いの返事の欄「答え直しの照合」に残す。読み取り・当て方・経験の保存は C のまま。
+    手で置いた値: 照合に問いの主語（nsubj）を使う事、主語が取れない時は C と同じにする事（どちらも手書きの判断）。
+    """
+
+    def _may_answer(self, o, st):
+        subs = subjects(self.parse(st["問い"]))
+        if not subs:
+            self._gate = dict(照合="対象なし", 問いの主語=[], 対象=o["対象"])
+            return True
+        ok = o["対象"] in subs
+        self._gate = dict(照合="通った" if ok else "外れた", 問いの主語=subs, 対象=o["対象"])
+        return ok
+
+
+B.register(NAME_CG, OpenCoreCG)
