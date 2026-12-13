@@ -131,3 +131,34 @@ def test_after_line_reads_without_changing_state(tmp_path):
     assert e1["読み取り"]["不足"] == ["中"] and e2["読み取り"]["基準を要る語の出方"] == [dict(語="中", 基準="丁")]
     assert per["P"]["行ごと"][0]["読み取り"]["不足"] == [] and per["P"]["覚えている語"] == []
     assert per["E"]["比べる問い"]["語の性質"]["返事"] == "何の中？" and per["P"]["比べる問い"]["語の性質"]["返事"] == "中"
+
+
+S['丙は裏の中にある。'] = [(1, '丙', 'NOUN', 7, 'nsubj', '丙'), (2, 'は', 'ADP', 1, 'case', 'は'), (3, '裏', 'NOUN', 5, 'nmod', '裏'), (4, 'の', 'ADP', 3, 'case', 'の'), (5, '中', 'NOUN', 7, 'obl', '中'), (6, 'に', 'ADP', 5, 'case', 'に'), (7, 'ある', 'VERB', 0, 'ROOT', 'ある'), (8, '。', 'PUNCT', 7, 'punct', '。')]
+
+
+def test_open_question_put_attach_chance_and_no_repeat(tmp_path):
+    import kotoyui_open_question_run as OR
+    WR.run(DAY1, parse, str(tmp_path))
+    X, M = '丁は中にある。', OR.MARK
+    spec = {"例": [{"名": "尋ねて解消", "入力": [X, M, '表の中です。', M]},
+                   {"名": "先に補い", "入力": [X, '表の中です。', M]},
+                   {"名": "来ない", "入力": [X, M, 'うん。', M]},
+                   {"名": "別の物", "入力": [X, '丙は裏の中にある。', M]},
+                   {"名": "明示", "入力": ['丁は裏の中にある。', M]}],
+            "比べる問い": '丁はどこ？'}
+    res = OR.run(spec, parse, str(tmp_path))
+    assert res["読んだ状態"]["書き換えなし"]
+    by = {r["名"]: r["群ごと"] for r in res["例"]}
+    moves = lambda name, g: [(s["動き"], s["発話"]) for s in by[name][g]["あり"]["経過"] if s["入力"] == M]  # noqa: E731
+    final = lambda name, g, m: (by[name][g][m]["比べる問い"]["返事"], by[name][g][m]["比べる問い"]["種類"])  # noqa: E731
+    assert moves("尋ねて解消", "E") == [("発話", "何の中？"), ("黙る", None)] and final("尋ねて解消", "E", "あり") == ("表の中", "回答")
+    assert moves("先に補い", "E") == [("黙る", None)] and final("先に補い", "E", "あり") == ("表の中", "回答")
+    assert moves("来ない", "E") == [("発話", "何の中？"), ("待つ", None)] and final("来ない", "E", "あり") == ("分かりません", "保留")
+    assert moves("別の物", "E") == [("発話", "何の中？")] and final("別の物", "E", "あり") == ("分かりません", "保留")
+    assert moves("明示", "E") == [("黙る", None)] and final("明示", "E", "あり") == ("裏の中", "回答")
+    for name in by:
+        assert all(m == ("黙る", None) for m in moves(name, "P"))
+        assert final(name, "P", "あり") == final(name, "P", "なし")
+    assert final("先に補い", "E", "なし") == ("何の中？", "保留")
+    first = by["尋ねて解消"]["E"]["あり"]["経過"][0]["開いた問い"]
+    assert first == [dict(対象="丁", 行=1, 語="中", 候補=[], 尋ねた=None, 解消=None)]
