@@ -11,6 +11,7 @@
   補い: 凍結までを通した別の写しで補いの行を渡し、渡す前と後の開いた問いを並べる（凍結の採点は変えない）。
   経験: 凍結までを通した別の写しで日を進め、増えた関係の経験（選ばれた形・選ばれなかった形）を記す（ファイルには書かない）。
 --gate（373 節、研究担当 #956）: 確かめの問いを、同じ凍結までの写しで核 C と C＋答え直しの照合の両方で問い、経路・根拠行・最終回答・照合を並べる。
+--raw（374 節、研究担当 #959）: 確かめの返事ごとに、循環の返事の根拠・見た行・語の性質の使用（答え直しの前の循環の返事と種類を含む）を写し、間の行と問いの解析も残す。読み出しだけ。
 学習の既定・核は変えない。--start は書き換えない（前後の sha256）。
 手で置いた値: 支持した名の 4 つの分け方、名の組を元の問いの主語から作る事、見るのは結びの判断の最後の 1 件。
 """
@@ -80,7 +81,10 @@ def path(r):
     return dict(経路=way, 根拠行=a and dict(元の行=a["元の行"], 解消の行=a["行"]), 照合=g, 最終回答=r["返事"], 種類=r["種類"])
 
 
-def run(spec, parse, start, gate=False):
+RAW = ("根拠", "見た行", "語の性質の使用", "答え直し", "保留の理由", "聞き返し")
+
+
+def run(spec, parse, start, gate=False, raw=False):
     assert set(spec) == {"前の行", "例", "確かめの問い"}, sorted(spec)
     for ex in spec["例"]:
         assert set(ex) <= {"名", "元の問い", "間の行", "省略", "補い"}, ex
@@ -104,6 +108,11 @@ def run(spec, parse, start, gate=False):
                 other, _, _ = upto(spec, ex, parse, start)
                 r = other.ask(q)
                 asks.append(dict(問い=q, 返事=r["返事"], 種類=r["種類"], 答え直し=r.get("答え直し"), 保留の理由=r.get("保留の理由")))
+                if raw:
+                    asks[-1]["記録"] = {k: r.get(k) for k in RAW}
+                    asks[-1]["記録"]["問いの解析"] = parse(q)
+            if raw:
+                row["間の行の解析"] = [parse(x) for x in ex["間の行"]]
             if gate:
                 row["確かめ_核ごと"] = {}
                 for core in (OQ.NAME_C, OQ.NAME_CG):
@@ -148,12 +157,13 @@ def main():
     ap.add_argument("--input", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--start", required=True)
+    ap.add_argument("--raw", action="store_true", help="374 節: 確かめの返事の記録（循環の根拠・見た行・語の性質の使用など）と、間の行・問いの解析を残す")
     ap.add_argument("--gate", action="store_true", help="373 節: 確かめの問いを C と C＋答え直しの照合の両方で問い、核ごとに並べる")
     a = ap.parse_args()
     with open(a.input, encoding="utf-8") as f:
         spec = json.load(f)
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=HERE, capture_output=True, text=True).stdout.strip()
-    res = run(spec, B._real_parse(), a.start, a.gate)
+    res = run(spec, B._real_parse(), a.start, a.gate, a.raw)
     out = dict(版=[OQ.VERSION2, "話題の控え（368 節の核 C）", PB.VERSION2, B.VERSION], コミット=head,
                入力=dict(ファイル=os.path.basename(a.input), sha256=sha(a.input)), **res)
     with open(a.out, "w", encoding="utf-8") as f:
