@@ -263,3 +263,26 @@ def test_open_phrase_name_uses_compound_only(tmp_path):
     assert ans(old) == {"複合": "乙の中", "形容": "乙の中", "別の主語": "分かりません"}
     assert ans(new) == {"複合": "甲乙の中", "形容": "乙の中", "別の主語": "分かりません"}
     assert [r["成立"] for r in new["例"]] == [r["成立"] for r in old["例"]]
+
+
+S["丁の話に戻ります。"] = [(1, '丁', 'NOUN', 3, 'nmod', '丁'), (2, 'の', 'ADP', 1, 'case', 'の'), (3, '話', 'NOUN', 4, 'obl', '話'), (4, '戻る', 'VERB', 0, 'ROOT', '戻り'), (5, 'ます', 'AUX', 4, 'aux', 'ます'), (6, '。', 'PUNCT', 4, 'punct', '。')]
+
+
+def test_open_topic_keeps_wrong_relation_and_next_day(tmp_path):
+    import kotoyui_open_relation_run as RR
+    import kotoyui_open_subject_run as SR
+    WR.run(DAY1, parse, str(tmp_path))
+    lines = ['丙と丁を開けてください。', '丁は中にある。']
+    RR.run({"初日": {"行": lines, "返事": {"E": '丁の中です。'}, "確かめの問い": '丁はどこ？'}, "翌日": []},
+           parse, os.path.join(str(tmp_path), "E1.json"), os.path.join(str(tmp_path), "rel"))
+    spec = {"例": [{"名": "話題の後", "行": lines, "返事": ['丁の話に戻ります。', '丁の中です。'], "保存を切る写しも": True}],
+            "確かめの問い": '丁はどこ？', "翌日": {"名": "同じ形", "入力": lines + [RR.MARK]}}
+    res = SR.run(spec, parse, os.path.join(str(tmp_path), "rel", "E.json"))
+    by = {r["名"]: r for r in res["例"]}
+    assert list(by) == ["話題の後", "話題の後・保存なし", "始め"]
+    assert len(by["話題の後"]["増えた経験"]) == 1 and by["話題の後・保存なし"]["増えた経験"] == []
+    assert by["話題の後"]["確かめ"]["返事"] == "丁の中"
+    sup = lambda n: {c["句"]: c["支持"] for c in [s for s in by[n]["翌日"] if s["入力"] == "行"][-1]["開いた問い"][0]["候補と支持"]}  # noqa: E731
+    assert sup("始め") == sup("話題の後・保存なし") == {"丁": 0.75, "丙": -0.75}
+    assert sup("話題の後") == {"丁": 1.5, "丙": -1.5}
+    assert by["話題の後"]["翌日"][-1]["発話"] == by["始め"]["翌日"][-1]["発話"]
