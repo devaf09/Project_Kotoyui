@@ -439,4 +439,4 @@
 | 360 | 候補の選び方を 3 通りで比べる（研究担当 #913、診断、道具の中だけ）と、固定点 | 部品 | — | — | #913・#914 | `tools/kotoyui_prev_base_core.py`<br>`tools/kotoyui_base_choose_run.py` | 15684 |
 | 361 | 行を渡した直後に、不足は内部で観測できるか（研究担当 #916、観測だけ、道具の中だけ）と、固定点 | — | — | — | #916・#917 | `tools/kotoyui_after_line_run.py` | 15739 |
 | 362 | 開いた問いを今日の状態に置く口の有無を比べる（研究担当 #919、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #919・#920 | `tools/kotoyui_open_question_core.py`<br>`tools/kotoyui_open_question_run.py` | 15801 |
-| 363 | 解消した開いた問いを、候補の形の経験へ渡す（研究担当 #922、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #922 | `tools/kotoyui_open_question_core.py`<br>`tools/kotoyui_open_relation_run.py` | 15857 |
+| 363 | 解消した開いた問いを、候補の形の経験へ渡す（研究担当 #922、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #922・#923 | `tools/kotoyui_open_question_core.py`<br>`tools/kotoyui_open_relation_run.py` | 15857 |
