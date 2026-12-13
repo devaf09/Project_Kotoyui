@@ -162,3 +162,36 @@ def test_open_question_put_attach_chance_and_no_repeat(tmp_path):
     assert final("先に補い", "E", "なし") == ("何の中？", "保留")
     first = by["尋ねて解消"]["E"]["あり"]["経過"][0]["開いた問い"]
     assert first == [dict(対象="丁", 行=1, 語="中", 候補=[], 尋ねた=None, 解消=None)]
+
+
+S["丙の中です。"] = [(1, '丙', 'NOUN', 3, 'nmod', '丙'), (2, 'の', 'ADP', 1, 'case', 'の'), (3, '中', 'NOUN', 0, 'ROOT', '中'), (4, 'です', 'AUX', 3, 'cop', 'です'), (5, '。', 'PUNCT', 3, 'punct', '。')]
+
+
+def test_open_relation_keeps_shapes_and_moves_support_next_day(tmp_path):
+    import kotoyui_open_question_core as OQ
+    import kotoyui_open_relation_run as RR
+    WR.run(DAY1, parse, str(tmp_path))
+    start, M = os.path.join(str(tmp_path), "E1.json"), RR.MARK
+    lines = ['丙と丁を開けてください。', '丁は中にある。']
+    spec = {"初日": {"行": lines, "返事": {"E": '丁の中です。', "C": '丁の中です。', "R": '丙の中です。'}, "確かめの問い": '丁はどこ？'},
+            "翌日": [{"名": "同じ形", "入力": lines + [M]}, {"名": "前の行なし", "入力": ['丁は中にある。', M]}]}
+    res = RR.run(spec, parse, start, os.path.join(str(tmp_path), "rel"))
+    assert res["始めの状態"]["書き換えなし"] and res["翌日の後も状態は同じ"]
+    assert all(v["成立"] for v in res["初日"].values())
+    assert res["初日"]["E"]["経過"][2]["発話"] == "丁は、丁と丙のどちらの中？"
+    assert (res["初日"]["E"]["確かめ"]["返事"], res["初日"]["R"]["確かめ"]["返事"]) == ("丁の中", "丙の中")
+    kept = {g: len(s["残した経験"]) for g, s in res["状態"].items()}
+    assert kept == dict(P=0, E=1, C=0, R=1)
+    assert "句" not in json_text(res["状態"]["E"]["残した経験"])
+    by = {r["名"]: r["群ごと"] for r in res["翌日"]}
+    sup = lambda g: {c["句"]: c["支持"] for c in by["同じ形"][g][-1]["開いた問い"][0]["候補と支持"]}  # noqa: E731
+    assert sup("P") == sup("C") == {"丁": 0, "丙": 0}
+    assert sup("E") == {"丁": 0.75, "丙": -0.75} and sup("R") == {"丁": -0.75, "丙": 0.75}
+    assert len({by["同じ形"][g][-1]["発話"] for g in "PECR"}) == 1
+    assert all(by["前の行なし"][g][-1]["発話"] == "丁は、何の中？" for g in "PECR")
+    assert OQ.same("甲乙", "乙") and not OQ.same("甲", "乙")
+
+
+def json_text(x):
+    import json
+    return json.dumps(x, ensure_ascii=False)

@@ -47,12 +47,7 @@ class OpenCore(W.WordBaseCore):
         def unresolved(word=None):
             return [o for o in opens if o["解消"] is None and (word is None or o["語"] == word)]
 
-        def ask_text(o):
-            names = []
-            for c in o["候補"]:
-                if c["句"] not in names:
-                    names.append(c["句"])
-            return PB.question(names, o["語"])
+        ask_text = self._ask
 
         for st in steps:
             if "行" in st:
@@ -96,6 +91,13 @@ class OpenCore(W.WordBaseCore):
                 out.append(r)
         return opens, out
 
+    def _ask(self, o):
+        names = []
+        for c in o["候補"]:
+            if c["句"] not in names:
+                names.append(c["句"])
+        return PB.question(names, o["語"])
+
     def day(self, mind, steps):
         new, replies = super().day(mind, [s for s in steps if CHANCE not in s])
         return new, self._walk(mind, steps, replies)[1]
@@ -117,3 +119,65 @@ def chance(bot):
 
 
 B.register(NAME, OpenCore)
+
+
+# ---- v0.2: 解消した開いた問いを、候補の形の経験（359 節）の入口へ渡す（研究担当 #922、道具の中だけ） ----
+VERSION2 = "開いた問い v0.2"
+NAME2 = "語の性質＋開いた問い＋関係の経験"
+
+
+def same(phrase, base):
+    """候補の句と、返事の基準（係る語の見出し語）が同じ物か。句が複合語なら、終わりの語で比べる。"""
+    return phrase == base or phrase.endswith(base)
+
+
+class OpenCore2(OpenCore):
+    """v0.1 に 3 つ足す。
+      聞き返しに対象を入れる: 開いた問いの「対象」をそのまま頭に付ける（「（対象）は、…の◯◯？」。対象が無ければ v0.1 のまま）。
+      残す（keep=True の時だけ）: 日の終わりに、「尋ねた後に解消した」開いた問いごとに、置いた時の候補の形（述語・係り方・助詞・経路）を、
+        選ばれた形と選ばれなかった形に分けて持ち越す（359 節と同じ欄「基準の選ばれ方」、同じ形。名詞の語は残さない）。
+        尋ねる前に解消した物・候補が無かった物・未解決の物は残さない。
+      読み出す: 開いた問いの候補ごとに支持（359 節の support）を付けて記録する。聞き返しの文は候補を全部挙げる（支持で選ばない・並べ替えない）。
+    手で置いた値: v0.1 と 359 節の物に加えて、残すのは「尋ねた後に解消」だけ、句と基準の突き合わせ（同じか、句の終わりが基準）、対象を頭に付ける言い回し。
+    """
+
+    def __init__(self, parse=None, keep=True, **flags):
+        super().__init__(parse=parse, **flags)
+        self.keep = keep
+
+    def new(self):
+        return dict(super().new(), **{PB.KEEP: []})
+
+    def _ask(self, o):
+        q = super()._ask(o)
+        return f"{o['対象']}は、{q}" if o["対象"] else q
+
+    def _opens(self, mind, steps):
+        new, replies = W.WordBaseCore.day(self, mind, [s for s in steps if CHANCE not in s])
+        opens, out = self._walk(mind, steps, replies)
+        return new, opens, out
+
+    def day(self, mind, steps):
+        new, opens, out = self._opens(mind, steps)
+        records = list(mind.get(PB.KEEP, []))
+        today = mind["循環"]["日"] + 1
+        learned = []
+        for o in opens:
+            if o["解消"] and o["解消"]["尋ねた後"] and o["候補"]:
+                hit = [c for c in o["候補"] if same(c["句"], o["解消"]["基準"])]
+                learned.append(dict(日=today, 語=o["語"], 選ばれた=PB.shape(hit[0]) if hit else None,
+                                    選ばれなかった=[PB.shape(c) for c in o["候補"] if not same(c["句"], o["解消"]["基準"])]))
+        return dict(new, **{PB.KEEP: records + (learned if self.keep else [])}), out
+
+    def open_state(self, mind, steps):
+        """今の開いた問い（読むだけ）。候補ごとに形と支持を付ける。"""
+        records = list(mind.get(PB.KEEP, []))
+        _, opens, _ = self._opens(mind, steps)
+        return [dict(o, 候補=[c["句"] for c in o["候補"]],
+                     候補と支持=[dict(句=c["句"], 形=PB.shape(c), 支持=PB.support(c, records)) for c in o["候補"]]) for o in opens]
+
+    def experience(self, mind):
+        return dict(super().experience(mind), **{PB.KEEP: mind.get(PB.KEEP, [])})
+
+
+B.register(NAME2, OpenCore2)
