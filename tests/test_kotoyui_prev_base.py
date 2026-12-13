@@ -83,3 +83,38 @@ def test_take_reply_answer_again_and_keep_shapes_only(tmp_path):
     assert sup("経験あり") == [("丁", 0.75), ("丙", -0.75)] and sup("保存なし") == [("丁", 0), ("丙", 0)]
     assert len({day2["並列"][g]["返事"] for g in day2["並列"]}) == 1
     assert all(v["返事"] == "裏の中" for v in day2["明示"].values())
+
+
+def test_scores_and_choose_modes():
+    a = dict(句="甲", 述語="開ける", 係り方="obj", 助詞=["を"], 経路="直接")
+    b = dict(句="乙", 述語="開ける", 係り方="nmod", 助詞=["と"], 経路="一段先")
+    recs = [dict(選ばれた=PB.shape(a), 選ばれなかった=[PB.shape(b)])]
+    assert PB.scores(a, recs) == (0.75, 1.0) and PB.scores(b, recs) == (-0.75, 0.25) and PB.scores(a, []) == (0.0, 0.0)
+    cands = [dict(c, 平均差=PB.scores(c, recs)[0], 類似=PB.scores(c, recs)[1]) for c in (a, b)]
+    assert [c["句"] for c in PB.choose(cands, recs, PB.ALL)] == ["甲", "乙"]
+    assert [c["句"] for c in PB.choose(cands, recs, PB.DIFF)] == ["甲"] and [c["句"] for c in PB.choose(cands, recs, PB.LIKE)] == ["甲"]
+    assert [c["句"] for c in PB.choose(cands, [], PB.DIFF)] == ["甲", "乙"]
+    neg = [dict(b, 平均差=-0.75, 類似=0.25)]
+    assert PB.choose(neg, recs, PB.DIFF) == neg
+
+
+def test_choose_run_three_modes_and_added_group(tmp_path):
+    import kotoyui_base_choose_run as CR
+    import kotoyui_base_learn_run as LR
+    WR.run(DAY1, parse, str(tmp_path))
+    scene = {"名": "場面", "行": ['丙と丁を開けてください。', '丁は中にある。'], "問い": '丁はどこ？', "返事": '丁の中です。', "反転の返事": '表の中です。'}
+    LR.run({"場面": [scene], "分からない返事": 'うん。', "翌日": []}, parse, str(tmp_path / "E1.json"), str(tmp_path / "次"))
+    spec = {"追加の場面": [{k: scene[k] for k in ("名", "行", "問い", "返事")}],
+            "翌日": [{"名": "並列", "行": ['丙と丁を開けてください。', '丁は中にある。'], "問い": '丁はどこ？'},
+                     {"名": "明示", "行": ['丁は裏の中にある。'], "問い": '丁はどこ？'}]}
+    res = CR.run(spec, parse, str(tmp_path / "次"), str(tmp_path / "足"))
+    assert res["読んだ状態"]["書き換えなし"]
+    assert res["足した状態"]["追加の場面"][0]["二回目"] == ["丁の中", "回答"]
+    assert {g: len(v) for g, v in res["残した経験"].items()} == {"経験あり": 1, "反転": 1, "保存なし": 0, CR.MORE: 2}
+    by = {r["名"]: r["群ごと"] for r in res["翌日"]}
+    got = {g: {m: by["並列"][g][m]["返事"] for m in CR.MODES} for g in by["並列"]}
+    assert got["経験あり"] == {"全部": "丁と丙のどちらの中？", "平均差": "丁の中？", "類似": "丁の中？"}
+    assert set(got["保存なし"].values()) == {"丁と丙のどちらの中？"}
+    assert set(got["反転"].values()) == {"丁と丙のどちらの中？"}
+    assert all(by["並列"][g][m]["種類"] == "保留" for g in by["並列"] for m in CR.MODES)
+    assert all(by["明示"][g][m]["返事"] == "裏の中" for g in by["明示"] for m in CR.MODES)

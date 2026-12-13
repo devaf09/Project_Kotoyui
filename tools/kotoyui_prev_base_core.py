@@ -151,3 +151,69 @@ class PrevBaseCore2(PrevBaseCore):
 
 
 B.register(NAME2, PrevBaseCore2)
+
+
+# ---- v0.3: 候補の選び方を 3 通りで比べる（研究担当 #913、診断。道具の中だけ） ----
+VERSION3 = "前の行の候補の接続 v0.3"
+NAME3 = "語の性質＋前の行＋選び方"
+ALL, DIFF, LIKE = "全部", "平均差", "類似"
+
+
+def _mean(xs):
+    return sum(xs) / len(xs) if xs else 0.0
+
+
+def scores(c, records):
+    """候補 → (平均差, 類似)。類似 = 選ばれた形との重なりの平均。平均差 = 類似 − 選ばれなかった形との重なりの平均。"""
+    s = shape(c)
+    like = _mean([overlap(s, r["選ばれた"]) for r in records if r["選ばれた"]])
+    unlike = _mean([overlap(s, x) for r in records for x in r["選ばれなかった"]])
+    return round(like - unlike, 4), round(like, 4)
+
+
+def choose(cands, records, mode):
+    """候補（平均差・類似つき）→ 残す候補。全部 = そのまま。平均差 = 正の候補だけ（正が無ければ全部）。
+    類似 = 類似が最高の候補（同点は全部。経験が無ければ全部）。"""
+    if mode == ALL or not records or not cands:
+        return list(cands)
+    if mode == DIFF:
+        kept = [c for c in cands if c["平均差"] > 0]
+        return kept or list(cands)
+    top = max(c["類似"] for c in cands)
+    return [c for c in cands if c["類似"] == top]
+
+
+class PrevBaseCore3(PrevBaseCore2):
+    """v0.2 の聞き返しを作る所だけ変える: 候補ごとに 平均差 と 類似 を付け、mode の選び方で残した候補だけを挙げて聞く。
+    どの選び方でも確かめる質問に留める（断定しない）。明示の回答、候補なしの「何の◯◯？」、答え直し、経験の残し方は v0.2 のまま
+    （経験に残す時は、挙げた候補ではなく、集めた候補の全部を使う）。
+    手で置いた値: v0.2 の物に加えて、平均（合計でなく）、平均差は 0 より大きい物を残す、類似は最高だけ。
+    """
+
+    def __init__(self, parse=None, mode=ALL, **flags):
+        assert mode in (ALL, DIFF, LIKE), mode
+        super().__init__(parse=parse, **flags)
+        self.mode = mode
+
+    def day(self, mind, steps):
+        new, out = super().day(mind, steps)
+        records = list(mind.get(KEEP, []))
+        res = []
+        for r in out:
+            pb = r.get("前の行の候補")
+            if pb and pb.get("候補") and not r.get("答え直し"):
+                cands = []
+                for c in pb["候補"]:
+                    d, like = scores(c, records)
+                    cands.append(dict(c, 平均差=d, 類似=like))
+                kept, names = choose(cands, records, self.mode), []
+                for c in kept:
+                    if c["句"] not in names:
+                        names.append(c["句"])
+                q = question(names, r["語の性質の使用"]["語"])
+                r = dict(r, 返事=q, 聞き返し=q, 前の行の候補=dict(pb, 候補=cands, 選び方=self.mode, 残した句=names))
+            res.append(r)
+        return new, res
+
+
+B.register(NAME3, PrevBaseCore3)
