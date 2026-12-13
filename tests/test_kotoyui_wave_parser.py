@@ -41,3 +41,14 @@ def test_material_and_split():
     assert sents == ["一つ目の文はここです。", "二つ目の文もここに在ります。"]
     tr, te = R.split(list("abcdefghij"))
     assert te == ["e", "j"] and len(tr) == 8
+
+
+def test_nearest_mode_ignores_label_counts():
+    wp = WP.WaveParser(segment=None, dim=256, mode="nearest")
+    for _ in range(5):
+        wp.learn(B)
+    wp.learn(A)
+    out, rec = wp.read([t[5] for t in A])
+    assert out == A
+    sums = WP.WaveParser(segment=None, dim=256)
+    assert sums.mode == "sum"
