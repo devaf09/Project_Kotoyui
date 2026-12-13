@@ -55,7 +55,7 @@ class OpenCore(W.WordBaseCore):
                 n, toks = len(lines), self.parse(st["行"])
                 subs = subjects(toks)
                 for w in words:
-                    bases = W.based(toks, w)
+                    bases = self._bases(toks, w)
                     given = [b for b in bases if b]
                     if given:
                         for o in reversed(unresolved(w)):
@@ -90,6 +90,10 @@ class OpenCore(W.WordBaseCore):
                 r.update(開いた問い=_copy(opens))
                 out.append(r)
         return opens, out
+
+    def _bases(self, toks, word):
+        """行の中の word の出方 → [基準の名 か None, ...]。v0.1・v0.2 は係る語 1 つ（語の性質の based のまま）。"""
+        return W.based(toks, word)
 
     def _ask(self, o):
         names = []
@@ -181,3 +185,27 @@ class OpenCore2(OpenCore):
 
 
 B.register(NAME2, OpenCore2)
+
+
+# ---- v0.3: 基準の名に、357 節の句の取り方を使う（研究担当 #931、道具の中だけ。結び先の判断は変えない） ----
+VERSION3 = "開いた問い v0.3"
+NAME3 = "語の性質＋開いた問い＋関係の経験＋句の名"
+
+
+class OpenCore3(OpenCore2):
+    """v0.2 の、基準の名の取り方だけ変える: 係る語 1 つではなく、357 節の句（複合で掛かる語を前に付けた形、Y.phrase）を使う。
+    どの行に当てるか・当てないか、尋ねる時、経験の残し方は v0.2 のまま。句の取り方は 357 節のまま（複合 compound だけを付ける。
+    形容詞などの修飾 acl・amod は付けない）。手で置いた値: v0.2 の物のまま（足していない）。
+    """
+
+    def _bases(self, toks, word):
+        table = C.O.word_table(toks)
+        out = []
+        for t in toks:
+            if t[1] == word:
+                kid = next((c for c in toks if c[3] == t[0] and c[4] == W.BASE_DEP), None)
+                out.append(C.Y.phrase(table, kid[0]) if kid else None)
+        return out
+
+
+B.register(NAME3, OpenCore3)

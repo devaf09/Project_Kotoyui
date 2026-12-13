@@ -240,3 +240,26 @@ def test_open_subject_attaches_only_without_other_subject(tmp_path):
     assert (by["主語なし"]["確かめ"]["返事"], by["主語なし"]["確かめ"]["種類"]) == ("表の中", "回答")
     assert (by["別の主語"]["確かめ"]["返事"], by["別の主語"]["確かめ"]["種類"]) == ("分かりません", "保留")
     assert by["主語なし"]["増えた経験"] == [] and by["別の主語"]["増えた経験"] == []
+
+
+S["甲乙の中です。"] = [(1, '甲', 'NOUN', 2, 'compound', '甲'), (2, '乙', 'NOUN', 4, 'nmod', '乙'), (3, 'の', 'ADP', 2, 'case', 'の'), (4, '中', 'NOUN', 0, 'ROOT', '中'), (5, 'です', 'AUX', 4, 'cop', 'です'), (6, '。', 'PUNCT', 4, 'punct', '。')]
+S["古い乙の中です。"] = [(1, '古い', 'ADJ', 2, 'acl', '古い'), (2, '乙', 'NOUN', 4, 'nmod', '乙'), (3, 'の', 'ADP', 2, 'case', 'の'), (4, '中', 'NOUN', 0, 'ROOT', '中'), (5, 'です', 'AUX', 4, 'cop', 'です'), (6, '。', 'PUNCT', 4, 'punct', '。')]
+
+
+def test_open_phrase_name_uses_compound_only(tmp_path):
+    import kotoyui_open_question_core as OQ
+    import kotoyui_open_relation_run as RR
+    import kotoyui_open_subject_run as SR
+    WR.run(DAY1, parse, str(tmp_path))
+    lines = ['丙と丁を開けてください。', '丁は中にある。']
+    RR.run({"初日": {"行": lines, "返事": {"E": '丁の中です。'}, "確かめの問い": '丁はどこ？'}, "翌日": []},
+           parse, os.path.join(str(tmp_path), "E1.json"), os.path.join(str(tmp_path), "rel"))
+    spec = {"例": [{"名": "複合", "行": ['丁は中にある。'], "返事": ['甲乙の中です。']},
+                   {"名": "形容", "行": ['丁は中にある。'], "返事": ['古い乙の中です。']},
+                   {"名": "別の主語", "行": ['丁は中にある。'], "返事": ['丙は表の中です。']}], "確かめの問い": '丁はどこ？'}
+    start = os.path.join(str(tmp_path), "rel", "E.json")
+    old, new = (SR.run(spec, parse, start, c) for c in (OQ.NAME2, OQ.NAME3))
+    ans = lambda res: {r["名"]: r["確かめ"]["返事"] for r in res["例"]}  # noqa: E731
+    assert ans(old) == {"複合": "乙の中", "形容": "乙の中", "別の主語": "分かりません"}
+    assert ans(new) == {"複合": "甲乙の中", "形容": "乙の中", "別の主語": "分かりません"}
+    assert [r["成立"] for r in new["例"]] == [r["成立"] for r in old["例"]]

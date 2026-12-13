@@ -1,6 +1,7 @@
 """開いた問いに、別の主語や話題の切り替えを含む返事が来た時の当て方を見る（研究担当 #922 の次回用・#928、道具の中だけ、開発用の比較 1 回）。
 
-  python tools/kotoyui_open_subject_run.py --input <仕様.json> --out <出力.json> --start <363 節の E.json>
+  python tools/kotoyui_open_subject_run.py --input <仕様.json> --out <出力.json> --start <363 節の E.json> [--compare]
+--compare（366 節、#931）: 同じ例を、核「…＋関係の経験」（v0.2、旧）と「…＋句の名」（v0.3、新）の両方で通し、核ごとに並べる。
 仕様.json = {"例": [{"名": 名, "行": [行], "返事": [行]}], "確かめの問い": 文}。期待は入れない。
 例ごとに --start の独立した写しから始める（核は「語の性質＋開いた問い＋関係の経験」のまま、修正しない）:
   行 → ◇（外から与える発話の機会）→ ◇ で実際に尋ねた時だけ返事の行を順に渡す（尋ねなければ未成立と記し、返事は渡さない）。
@@ -34,6 +35,13 @@ def sha(path):
         return hashlib.sha256(f.read()).hexdigest()
 
 
+def fresh(start, parse, core):
+    st = B.Bot.load(start, parse=parse)
+    bot = B.Bot(parse=parse, core=core, mind=st.mind, today=st.today, keep=True)
+    bot.days = getattr(st, "days", 1)
+    return bot
+
+
 def flow(bot, ex):
     log = RR.feed(bot, list(ex["行"]) + [MARK])
     spoke = log[-1]["動き"] == OQ.SPEAK
@@ -42,17 +50,17 @@ def flow(bot, ex):
     return log, spoke
 
 
-def run(spec, parse, start):
+def run(spec, parse, start, core=OQ.NAME2):
     assert set(spec) == {"例", "確かめの問い"}, sorted(spec)
     for ex in spec["例"]:
         assert set(ex) <= {"名", "行", "返事"}, ex
     before = sha(start)
     rows = []
     for ex in spec["例"]:
-        bot = RR.fresh(start, parse, True)
+        bot = fresh(start, parse, core)
         n0 = len(bot.mind.get(PB.KEEP, []))
         log, spoke = flow(bot, ex)
-        other = RR.fresh(start, parse, True)
+        other = fresh(start, parse, core)
         flow(other, ex)
         r = other.ask(spec["確かめの問い"])
         bot.next_day()
@@ -76,15 +84,23 @@ def main():
     ap.add_argument("--input", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--start", required=True)
+    ap.add_argument("--compare", action="store_true")
     a = ap.parse_args()
     with open(a.input, encoding="utf-8") as f:
         spec = json.load(f)
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=HERE, capture_output=True, text=True).stdout.strip()
-    res = run(spec, B._real_parse(), a.start)
-    out = dict(版=[OQ.VERSION2, PB.VERSION2, OQ.W.VERSION, B.VERSION], コミット=head, 入力=dict(ファイル=os.path.basename(a.input), sha256=sha(a.input)), **res)
+    parse = B._real_parse()
+    if a.compare:
+        res = {c: run(spec, parse, a.start, c) for c in (OQ.NAME2, OQ.NAME3)}
+        out = dict(版=[OQ.VERSION3, OQ.VERSION2, PB.VERSION2, OQ.W.VERSION, B.VERSION], コミット=head, 入力=dict(ファイル=os.path.basename(a.input), sha256=sha(a.input)), 核ごと=res)
+        short = {c: brief(r) for c, r in res.items()}
+    else:
+        res = run(spec, parse, a.start)
+        out = dict(版=[OQ.VERSION2, PB.VERSION2, OQ.W.VERSION, B.VERSION], コミット=head, 入力=dict(ファイル=os.path.basename(a.input), sha256=sha(a.input)), **res)
+        short = brief(res)
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1, default=str)
-    sys.stdout.buffer.write((json.dumps(brief(res), ensure_ascii=False, indent=1) + "\n").encode("utf-8"))
+    sys.stdout.buffer.write((json.dumps(short, ensure_ascii=False, indent=1) + "\n").encode("utf-8"))
 
 
 if __name__ == "__main__":
