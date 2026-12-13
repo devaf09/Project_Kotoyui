@@ -118,3 +118,16 @@ def test_choose_run_three_modes_and_added_group(tmp_path):
     assert set(got["反転"].values()) == {"丁と丙のどちらの中？"}
     assert all(by["並列"][g][m]["種類"] == "保留" for g in by["並列"] for m in CR.MODES)
     assert all(by["明示"][g][m]["返事"] == "裏の中" for g in by["明示"] for m in CR.MODES)
+
+
+def test_after_line_reads_without_changing_state(tmp_path):
+    import kotoyui_after_line_run as AL
+    WR.run(DAY1, parse, str(tmp_path))
+    res = AL.run({"例": [{"名": "補い", "行": ['丁は中にある。', '丁の中です。']}], "比べる問い": '丁はどこ？'}, parse, str(tmp_path))
+    assert res["読んだ状態"]["書き換えなし"]
+    per = res["例"][0]["群ごと"]
+    e1, e2 = per["E"]["行ごと"]
+    assert e1["入口"]["持ち越しが変わった"] is False and e1["入口"]["経験の読み出しで状態が変わった"] is False
+    assert e1["読み取り"]["不足"] == ["中"] and e2["読み取り"]["基準を要る語の出方"] == [dict(語="中", 基準="丁")]
+    assert per["P"]["行ごと"][0]["読み取り"]["不足"] == [] and per["P"]["覚えている語"] == []
+    assert per["E"]["比べる問い"]["語の性質"]["返事"] == "何の中？" and per["P"]["比べる問い"]["語の性質"]["返事"] == "中"
