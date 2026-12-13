@@ -195,3 +195,27 @@ def test_open_relation_keeps_shapes_and_moves_support_next_day(tmp_path):
 def json_text(x):
     import json
     return json.dumps(x, ensure_ascii=False)
+
+
+def test_open_relation_more_adds_days_and_opposite_branch(tmp_path):
+    import kotoyui_open_relation_more_run as MR
+    import kotoyui_open_relation_run as RR
+    WR.run(DAY1, parse, str(tmp_path))
+    M = RR.MARK
+    lines = ['丙と丁を開けてください。', '丁は中にある。']
+    RR.run({"初日": {"行": lines, "返事": {"E": '丁の中です。'}, "確かめの問い": '丁はどこ？'}, "翌日": []},
+           parse, os.path.join(str(tmp_path), "E1.json"), os.path.join(str(tmp_path), "rel"))
+    spec = {"追加": [{"名": "二", "行": lines, "返事": '丁の中です。'}, {"名": "三", "行": lines, "返事": '丁の中です。', "反対の返事": '丙の中です。'}],
+            "翌日": [{"名": "同じ形", "入力": lines + [M]}, {"名": "明示", "入力": ['丁は裏の中にある。', M]}]}
+    start = os.path.join(str(tmp_path), "rel", "E.json")
+    res = MR.run(spec, parse, start, os.path.join(str(tmp_path), "more"))
+    assert res["始めの状態"]["書き換えなし"] and res["翌日の後も状態は同じ"]
+    assert res["順"] == ["始め", "二の後", "三の後", "三反対の後"]
+    assert {n: s["経験の数"] for n, s in res["状態"].items()} == {"始め": 1, "二の後": 2, "三の後": 3, "三反対の後": 3}
+    assert all(v["成立"] for v in res["場面"].values())
+    by = {r["名"]: r for r in res["翌日"]}
+    sup = lambda n: {c["句"]: c["支持"] for c in [s for s in by["同じ形"]["状態ごと"][n] if s["入力"] == "行"][-1]["開いた問い"][0]["候補と支持"]}  # noqa: E731
+    assert sup("始め") == {"丁": 0.75, "丙": -0.75} and sup("三の後") == {"丁": 2.25, "丙": -2.25}
+    assert sup("三反対の後") == {"丁": 0.75, "丙": -0.75}
+    assert by["同じ形"]["重複の計算値"][3] == [[dict(句="丁", 支持=2.25), dict(句="丙", 支持=-2.25)]]
+    assert all(by["明示"]["状態ごと"][n][-1]["動き"] == "黙る" for n in res["順"])
