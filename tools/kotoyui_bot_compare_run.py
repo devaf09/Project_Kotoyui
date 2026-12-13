@@ -3,7 +3,7 @@
   python tools/kotoyui_bot_compare_run.py --input <台本.json> --out <出力.json> [--cores 循環,語の性質] [--plugin tools/kotoyui_word_base_core.py]
 台本.json = {"試行": [{"名": 名, "行": [行], "問い": 文}, ...]}。人が読んだ答え・期待は入れない（入っていたら止まる）。
 試行ごと・核ごとに、新しい BOT（経験は空、1 日目）を作り、その試行の行だけを聞かせて問う（試行どうしは混ざらない）。
-記録: 試行ごと・核ごとの 返事・種類・入口の回答・聞き返し・保留の理由・根拠、核の間で返事が同じか。
+記録: 試行ごと・核ごとの 返事・種類・入口の回答・聞き返し・保留の理由・根拠・候補（場所の候補ごとの支持と割合。355 節で足した）、核の間で返事が同じか。
 手で置いた値: 無し（並べ方だけ）。
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "intervention"))
 import kotoyui_bot as B  # noqa: E402
 
-KEYS = ("返事", "種類", "回答", "聞き返し", "保留の理由", "根拠")
+KEYS = ("返事", "種類", "回答", "聞き返し", "保留の理由", "根拠", "候補")
 
 
 def run(spec, parse, cores):
