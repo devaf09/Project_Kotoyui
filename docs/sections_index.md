@@ -436,4 +436,4 @@
 | 357 | 基準の候補を「直接のみ」と「一段追加」で比べる（研究担当 #904、観測だけ）と、固定点 | — | — | — | #904・#903・#905 | `tools/kotoyui_base_candidate_run.py` | 15501 |
 | 358 | 聞き返しの経験を持つ核に、前の行の候補を渡す（研究担当 #907、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #907・#908 | `tools/kotoyui_prev_base_core.py`<br>`tools/kotoyui_prev_base_run.py` | 15546 |
 | 359 | 聞き返しへの返事を取り込み、その場で答え直し、候補の形の経験を翌日読み出す（研究担当 #910、道具の中だけ、開発用の比較）と、固定点 | — | 開発 | — | #910・#911 | `tools/kotoyui_prev_base_core.py`<br>`tools/kotoyui_base_learn_run.py` | 15610 |
-| 360 | 候補の選び方を 3 通りで比べる（研究担当 #913、診断、道具の中だけ）と、固定点 | 部品 | — | — | #913 | `tools/kotoyui_prev_base_core.py`<br>`tools/kotoyui_base_choose_run.py` | 15684 |
+| 360 | 候補の選び方を 3 通りで比べる（研究担当 #913、診断、道具の中だけ）と、固定点 | 部品 | — | — | #913・#914 | `tools/kotoyui_prev_base_core.py`<br>`tools/kotoyui_base_choose_run.py` | 15684 |
