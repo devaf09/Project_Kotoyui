@@ -389,3 +389,23 @@ def test_answer_again_gate_uses_only_matching_subject(tmp_path):
         else:
             assert g[1]["経路"] == c[1]["経路"] and g[1]["最終回答"] == c[1]["最終回答"]
     assert res["例"][0]["確かめ_核ごと"][OQ.NAME_C][1]["経路"] != "答え直し"
+
+
+def test_elision_raw_keeps_loop_reply_before_answer_again(tmp_path):
+    import kotoyui_elision_run as EL
+    import kotoyui_open_relation_run as RR
+    WR.run(DAY1, parse, str(tmp_path))
+    lines = ['丙と丁を開けてください。', '丁は中にある。']
+    RR.run({"初日": {"行": lines, "返事": {"E": '丁の中です。'}, "確かめの問い": '丁はどこ？'}, "翌日": []},
+           parse, os.path.join(str(tmp_path), "E1.json"), os.path.join(str(tmp_path), "rel"))
+    spec = {"前の行": ['丙と丁を開けてください。'], "確かめの問い": ['丁はどこ？', '丙はどこ？'],
+            "例": [{"名": "丁・先", "元の問い": '丁は中にある。', "間の行": ['丙から丁に話を移します。'], "省略": '表の中です。'}]}
+    start = os.path.join(str(tmp_path), "rel", "E.json")
+    plain = EL.run(spec, parse, start)
+    res = EL.run(spec, parse, start, raw=True)
+    r = res["例"][0]
+    assert [a["返事"] for a in r["確かめ"]] == [a["返事"] for a in plain["例"][0]["確かめ"]]
+    assert r["間の行の解析"] == [parse('丙から丁に話を移します。')]
+    first = r["確かめ"][0]["記録"]
+    assert first["語の性質の使用"]["行"] == 2 and first["答え直し"]["元の行"] == 2
+    assert set(first) == set(EL.RAW) | {"問いの解析"}
