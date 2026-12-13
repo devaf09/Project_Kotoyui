@@ -334,3 +334,33 @@ def test_role_readout_matches_named_to_topic_roles(tmp_path):
     assert by["対象"]["元の問いの対象と同じ"] == [True] and by["別の物"]["元の問いの対象と同じ"] == [False]
     assert by["対象"]["読んだ後の開いた問い"][0]["解消"]["基準"] == "表"
     assert by["別の物"]["読んだ後の開いた問い"][0]["解消"] is None
+
+
+S["丁から丙に話を移します。"] = [(1, '丁', 'NOUN', 7, 'obl', '丁'), (2, 'から', 'ADP', 1, 'case', 'から'), (3, '丙', 'NOUN', 7, 'obl', '丙'), (4, 'に', 'ADP', 3, 'case', 'に'), (5, '話', 'NOUN', 7, 'obj', '話'), (6, 'を', 'ADP', 5, 'case', 'を'), (7, '移す', 'VERB', 0, 'ROOT', '移し'), (8, 'ます', 'AUX', 7, 'aux', 'ます'), (9, '。', 'PUNCT', 7, 'punct', '。')]
+S["丙はどこ？"] = [(1, '丙', 'NOUN', 3, 'nsubj', '丙'), (2, 'は', 'ADP', 1, 'case', 'は'), (3, 'どこ', 'PRON', 0, 'ROOT', 'どこ'), (4, '?', 'PUNCT', 3, 'punct', '？')]
+S["今のは丁のことです。"] = [(1, '今', 'NOUN', 6, 'nsubj', '今'), (2, 'の', 'ADP', 1, 'case', 'の'), (3, 'は', 'ADP', 1, 'case', 'は'), (4, '丁', 'NOUN', 6, 'nmod', '丁'), (5, 'の', 'ADP', 4, 'case', 'の'), (6, 'こと', 'NOUN', 0, 'ROOT', 'こと'), (7, 'です', 'AUX', 6, 'cop', 'です'), (8, '。', 'PUNCT', 6, 'punct', '。')]
+
+
+def test_elision_after_topic_move_reads_supported_names(tmp_path):
+    import kotoyui_elision_run as EL
+    import kotoyui_open_relation_run as RR
+    WR.run(DAY1, parse, str(tmp_path))
+    lines = ['丙と丁を開けてください。', '丁は中にある。']
+    RR.run({"初日": {"行": lines, "返事": {"E": '丁の中です。'}, "確かめの問い": '丁はどこ？'}, "翌日": []},
+           parse, os.path.join(str(tmp_path), "E1.json"), os.path.join(str(tmp_path), "rel"))
+    spec = {"前の行": ['丙と丁を開けてください。'], "確かめの問い": ['丁はどこ？', '丙はどこ？'],
+            "例": [{"名": "丁・先", "元の問い": '丁は中にある。', "間の行": ['丙から丁に話を移します。'], "省略": '表の中です。', "補い": '今のは丁のことです。'},
+                   {"名": "丙・元", "元の問い": '丙は中にある。', "間の行": ['丙から丁に話を移します。'], "省略": '表の中です。'},
+                   {"名": "丁・話なし", "元の問い": '丁は中にある。', "間の行": [], "省略": '表の中です。'}]}
+    start = os.path.join(str(tmp_path), "rel", "E.json")
+    res = EL.run(spec, parse, start)
+    assert res["始めの状態"]["書き換えなし"] and res["名の組"] == ['丁', '丙']
+    by = {r["名"]: r for r in res["例"]}
+    assert all(r["成立"] for r in res["例"])
+    assert [by[n]["元の問い"]["解消"]["基準"] for n in by] == ["表", "表", "表"]
+    assert by["丁・先"]["支持した名"] == "両方" and by["丁・先"]["根拠行"] == 3
+    assert by["丙・元"]["支持した名"] == "両方"
+    assert by["丁・話なし"]["支持した名"] == "不明" and by["丁・話なし"]["根拠行"] is None
+    assert by["丁・先"]["確かめ"][0]["返事"] == "表の中" and by["丁・先"]["確かめ"][1]["答え直し"] is None
+    assert by["丁・先"]["補い"]["変わった"] is False and by["丙・元"]["補い"] is None
+    assert len(by["丁・先"]["増えた経験"]) == 1
