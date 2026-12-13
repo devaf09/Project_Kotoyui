@@ -42,20 +42,9 @@ def load_results(path):
 
 
 def make_parse():
-    import spacy
-    nlp = spacy.load("ja_ginza")
-
-    def toks(span):
-        out = []
-        for i, t in enumerate(span, 1):
-            head = 0 if t.head.i == t.i else t.head.i - span[0].i + 1
-            out.append((i, t.lemma_, t.pos_, head, t.dep_, t.text))
-        return out
-
-    def parse(text, sents=False):
-        doc = nlp(text)
-        return [toks(s) for s in doc.sents] if sents else toks(doc)
-    return parse
+    """解析の口（intervention/kotoyui_parser.py）を通す。札が無ければ今まで通り GiNZA、控え無し。"""
+    import kotoyui_parser
+    return kotoyui_parser.make()
 
 
 def peak_mb():
