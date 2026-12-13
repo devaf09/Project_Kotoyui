@@ -44,3 +44,42 @@ def test_only_experienced_group_changes_and_states_untouched(tmp_path):
     assert by["前の行なし"]["E"]["あり"]["返事"] == "何の中？"
     assert by["明示"]["E"]["あり"]["返事"] == by["明示"]["E"]["なし"]["返事"] == "裏の中"
     assert res["別の欄"] == dict(Eだけで変わった例=["並列"], 全群で変わった例=[], 変わらなかった例=["前の行なし", "明示"])
+
+
+S["丁の中です。"] = [(1, '丁', 'NOUN', 3, 'nmod', '丁'), (2, 'の', 'ADP', 1, 'case', 'の'), (3, '中', 'NOUN', 0, 'ROOT', '中'), (4, 'です', 'AUX', 3, 'cop', 'です'), (5, '。', 'PUNCT', 3, 'punct', '。')]
+
+
+def test_overlap_and_support():
+    a = dict(述語="開ける", 係り方="obj", 助詞=["を"], 経路="直接")
+    b = dict(述語="開ける", 係り方="nmod", 助詞=["と"], 経路="一段先")
+    assert PB.overlap(PB.shape(a), PB.shape(a)) == 1 and PB.overlap(PB.shape(a), PB.shape(b)) == 0.25
+    recs = [dict(選ばれた=PB.shape(a), 選ばれなかった=[PB.shape(b)])]
+    assert PB.support(a, recs) == 0.75 and PB.support(b, recs) == -0.75 and PB.support(a, []) == 0
+
+
+def test_take_reply_answer_again_and_keep_shapes_only(tmp_path):
+    import kotoyui_base_learn_run as LR
+    WR.run(DAY1, parse, str(tmp_path))
+    spec = {"場面": [{"名": "場面", "行": ['丙と丁を開けてください。', '丁は中にある。'], "問い": '丁はどこ？', "返事": '丁の中です。', "反転の返事": '表の中です。'}],
+            "分からない返事": 'うん。',
+            "翌日": [{"名": "並列", "行": ['丙と丁を開けてください。', '丁は中にある。'], "問い": '丁はどこ？'},
+                     {"名": "明示", "行": ['丁は裏の中にある。'], "問い": '丁はどこ？'}]}
+    start = str(tmp_path / "E1.json")
+    res = LR.run(spec, parse, start, str(tmp_path / "次"))
+    assert res["始めの状態"]["書き換えなし"]
+    d1 = {g: rows[0] for g, rows in res["初日"].items()}
+    assert d1["経験あり"]["一回目"]["返事"] == "丁と丙のどちらの中？"
+    assert (d1["経験あり"]["二回目"]["返事"], d1["経験あり"]["二回目"]["種類"]) == ("丁の中", "回答")
+    assert d1["保存なし"]["二回目"]["返事"] == "丁の中" and d1["分からない"]["二回目"]["返事"] == "丁と丙のどちらの中？"
+    assert d1["反転"]["二回目"]["返事"] == "表の中"
+    kept = {g: s["残した経験"] for g, s in res["状態"].items()}
+    assert kept["保存なし"] == [] and kept["分からない"] == []
+    assert kept["経験あり"] == [dict(日=2, 語="中", 選ばれた=dict(述語="開ける", 係り方="obj", 助詞="を", 経路="直接"),
+                                  選ばれなかった=[dict(述語="開ける", 係り方="nmod", 助詞="と", 経路="一段先")])]
+    assert kept["反転"][0]["選ばれた"] is None and len(kept["反転"][0]["選ばれなかった"]) == 2
+    assert "丁" not in str(kept) and "丙" not in str(kept)
+    day2 = {r["名"]: r["群ごと"] for r in res["翌日"]}
+    sup = lambda g: [(c["句"], c["支持"]) for c in day2["並列"][g]["前の行の候補"]["候補"]]  # noqa: E731
+    assert sup("経験あり") == [("丁", 0.75), ("丙", -0.75)] and sup("保存なし") == [("丁", 0), ("丙", 0)]
+    assert len({day2["並列"][g]["返事"] for g in day2["並列"]}) == 1
+    assert all(v["返事"] == "裏の中" for v in day2["明示"].values())
