@@ -55,3 +55,14 @@ def test_a_wrong_lean_is_corrected_by_a_later_independent_report_and_the_experie
 def test_runner_keeps_conditions_apart():
     out = R.observe({"条件": {"a": [DAY1, DAY2], "b": [DAY2]}}, L, parse)
     assert _kinds(out["a"])[1] == [(L.LEAN, "表の台")] and _kinds(out["b"]) == [[(L.HOLD, None)]]
+
+
+def test_time_slot_is_recorded_only():
+    """394 節: 時の欄を横に置いても、回答・判断・聞き返し・経験は同じ。欄は記録に載り、日ごとに作り直す。"""
+    a, b = L.run([DAY1, DAY2], parse), L.run([DAY1, DAY2], parse, time=True)
+    keys = ("入口の回答", "保留の理由", "判断", "聞き返し", "経験", "未確認")
+    assert [[{k: r[k] for k in keys} for r in d] for d in a["日ごと"]] == [[{k: r[k] for k in keys} for r in d] for d in b["日ごと"]]
+    assert all("時の欄" not in r for d in a["日ごと"] for r in d)
+    first, second = b["日ごと"][0][0], b["日ごと"][1][0]
+    assert len(first["時の欄"]["行ごと"]) == 4 and len(second["時の欄"]["行ごと"]) == 2
+    assert first["時の欄"]["回答への使用"] == "未接続（記録だけ）"
