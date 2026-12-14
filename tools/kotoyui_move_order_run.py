@@ -23,7 +23,9 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intervention"))
 import kotoyui_bot as B  # noqa: E402
 
-NAME = "移動の順の読み出し v0.2"
+NAME = "移動の順の読み出し v0.3"
+MARGIN = 0.5                                                # 核の保留の幅（思考の波の経路の MARGIN と同じ値。成分の判定にも同じ幅を使う）
+TIE = 0.1                                                   # 集計用: 候補の割合の差がこれ以下なら「競合」と数える（核の保留の条件とは別。手で置いた値）
 ORDER_Q = [("今", "{o}は今どこにある？", 3), ("最初の直後", "{o}を最初に移した直後はどこにあった？", 1),
            ("2回目の直後", "{o}を2回目に移した直後はどこにあった？", 2), ("最後の直前", "{o}を最後に移す直前はどこにあった？", 2)]
 TIME_Q = "{t}の移動直後、{o}はどこにあった？"
@@ -76,6 +78,59 @@ def time_marked(parse):
     return wrapped
 
 
+def judge(sup):
+    """支持の表 {場所: 支持} → (状態, 答え)。核と同じ決め方: 候補 0 → 未確定、1 → その場所、1 位と 2 位の差が MARGIN 以上 → 1 位、足りなければ割れ。"""
+    rank = sorted(((v, k) for k, v in sup.items() if v > 1e-6), reverse=True)
+    if not rank:
+        return "未確定", None
+    if len(rank) == 1 or rank[0][0] - rank[1][0] >= MARGIN:
+        return "回答", rank[0][1]
+    return "割れ", None
+
+
+def split_votes(lines, question, parse):
+    """問いの票を、問いの語ごとの成分に分けて読む（381 節、道具の中だけ。核は変えない）。
+    成分の読み方: 問いの名（核が問いの物として拾う語）ごとに、「その語はどこ？」とだけ、3 行を渡した直後の別々の写しに問う。その候補の支持 = その語の成分。
+    語の分け方（語の一覧は使わない。渡した行から数える）: その語が出た行の数 ÷ 行の数。全部の行に出た語 = 共通の語（行を区別しない）。一部の行に出た語 = 区別できる語。どの行にも無い語 = 行に無い語。
+    見方 4 つ:
+      新しさ = 共通の語の成分の和（同じ物の新しい報告が前の報告を取り下げるので、今残っている票に成る）。
+      重なり = 区別できる語の成分の和（問いの語が在る行の票）。
+      合流・足す = 全部の成分の和（今の核と同じ。同じ行を二重に数えない様に、成分は語ごとに 1 回ずつ）。
+      合流・区別の重み = 成分に（1 − 出た行の数 ÷ 行の数）を掛けて足す。共通の語は 0、区別できる語は大きい。区別できる語の票が 1 つも無い時は、足すと同じにする（手で置いた決まり 1 つ）。
+    報告者の票は増やさない（読むだけ）。時点の語の一覧も、優先の決まりも置かない。"""
+    import i49zzzzz_shiori_where as W
+    nouns = []
+    for n in W.items_of(question, parse):
+        if n not in nouns:
+            nouns.append(n)
+    n_lines = len(lines)
+    comp = []
+    for n in nouns:
+        df = sum(any(x["句"] == n for r in W.rows_of(l, parse) for x in r["名詞"]) for l in lines)
+        bot = B.Bot(parse=parse)
+        for l in lines:
+            bot.say(l)
+        r = bot.ask(n + "はどこ？")
+        sup = {c["場所"]: float(c["支持"]) for c in r["記録"].get("候補") or []}
+        kind = "共通の語" if df == n_lines else "区別できる語" if df else "行に無い語"
+        comp.append(dict(語の番号=len(comp), 出た行の数=df, 種類=kind, 重み=round(1 - df / n_lines, 4) if df else 0.0, 支持=sup))
+    def add(rows, w=lambda c: 1.0):
+        out = {}
+        for c in rows:
+            for k, v in c["支持"].items():
+                out[k] = out.get(k, 0.0) + w(c) * v
+        return out
+    views = {"新しさ": add([c for c in comp if c["種類"] == "共通の語"]), "重なり": add([c for c in comp if c["種類"] == "区別できる語"]),
+             "合流・足す": add(comp)}
+    weighted = add(comp, lambda c: c["重み"])
+    views["合流・区別の重み"] = weighted if any(v > 1e-6 for v in weighted.values()) else dict(views["合流・足す"])
+    return dict(成分=comp, 区別できる語の票が在る=any(v > 1e-6 for v in weighted.values()),
+                見方={k: dict(支持={a: round(b, 4) for a, b in v.items()}, 状態=judge(v)[0], 答え=judge(v)[1]) for k, v in views.items()})
+
+
+VIEWS = ("新しさ", "重なり", "合流・足す", "合流・区別の重み")
+
+
 def chain(ex):
     """採点者の側の対照: 出発→到着 をつないだ鎖（唯一に作れた時だけ）。→ 場所の並び か None。"""
     edges = [(e["出発"], e["到着"]) for e in ex]
@@ -98,7 +153,7 @@ def questions(obj, times):
     return qs
 
 
-def run(items, parse, obj, path, times, raw=False):
+def run(items, parse, obj, path, times, raw=False, split=False):
     qs = questions(obj, times)
     rows = []
     for it in items:
@@ -122,16 +177,43 @@ def run(items, parse, obj, path, times, raw=False):
             top = max(sh.values()) if sh else None
             line_place = next((e["到着"] for e in ex if q["時点"] is not None and e["時点"] == q["時点"]), None)   # 時点の語の在る行の到着
             ent = dict(名=q["名"], 正解=want, 時点の行の到着の割合=sh.get(line_place) if line_place else None,
-                       時点の行が単独の首位=bool(line_place) and sh.get(line_place) == top and list(sh.values()).count(top) == 1 and (len(sh) < 2 or top - sorted(sh.values())[-2] > 0.1),
-                       時点の行が競合=bool(line_place) and line_place in sh and top is not None and 0 < top - sh[line_place] <= 0.1 or (bool(line_place) and sh.get(line_place) == top and len(sh) > 1 and top - sorted(sh.values())[-2] <= 0.1), 返事=r["返事"], 種類=r["種類"], 回答=got, 合う=got == want, 聞き返し=r["聞き返し"],
+                       時点の行が単独の首位=bool(line_place) and sh.get(line_place) == top and list(sh.values()).count(top) == 1 and (len(sh) < 2 or top - sorted(sh.values())[-2] > TIE),
+                       時点の行が競合=bool(line_place) and line_place in sh and top is not None and 0 < top - sh[line_place] <= TIE or (bool(line_place) and sh.get(line_place) == top and len(sh) > 1 and top - sorted(sh.values())[-2] <= TIE), 返事=r["返事"], 種類=r["種類"], 回答=got, 合う=got == want, 聞き返し=r["聞き返し"],
                        保留の理由=r["保留の理由"], 根拠の行=[g.get("行") for g in r["根拠"] or []],
                        正しい根拠の行=next((i + 1 for i, e in enumerate(ex) if want is not None and e["到着"] == want), None),
                        候補=r["候補"], 対照の回答=ctl, 対照が合う=ctl == want)
+            if split:
+                sp = split_votes(lines, q["文"], parse)
+                for v in sp["見方"].values():
+                    v["合う"] = v["答え"] == want
+                ent["票の成分"] = sp
+                ent["足すが核と同じ"] = sp["見方"]["合流・足す"]["答え"] == got
             if raw:
                 ent["記録"] = r["記録"]
             row["問い"].append(ent)
         rows.append(row)
-    return dict(版=NAME, BOT=B.VERSION, 物=obj, 道筋=path, 時点の語=times, 例=rows, まとめ=summary(rows, qs))
+    out = dict(版=NAME, BOT=B.VERSION, 物=obj, 道筋=path, 時点の語=times, 例=rows, まとめ=summary(rows, qs))
+    if split:
+        out["成分のまとめ"] = split_summary(rows, qs)
+    return out
+
+
+def split_summary(rows, qs):
+    """見方ごとに、問いの組（今・順の 3 つ・時点の 3 つ）× 時点あり／なしで、合う・回答・割れ・未確定 を数える。"""
+    groups = (("今", [0]), ("順の問い", [1, 2, 3]), ("時点の問い", [4, 5, 6]))
+    out = {}
+    for key, grp in (("時点あり", [r for r in rows if r["時点あり"]]), ("時点なし", [r for r in rows if not r["時点あり"]])):
+        out[key] = {}
+        for gname, idx in groups:
+            ents = [r["問い"][k] for r in grp for k in idx]
+            d = dict(数=len(ents), 核の合う=sum(e["合う"] for e in ents), 足すが核と同じ=sum(e["足すが核と同じ"] for e in ents),
+                     区別できる語の票が在る=sum(e["票の成分"]["区別できる語の票が在る"] for e in ents))
+            for v in VIEWS:
+                vs = [e["票の成分"]["見方"][v] for e in ents]
+                d[v] = dict(合う=sum(x["合う"] for x in vs), 回答=sum(x["状態"] == "回答" for x in vs), 割れ=sum(x["状態"] == "割れ" for x in vs),
+                            未確定=sum(x["状態"] == "未確定" for x in vs))
+            out[key][gname] = d
+    return out
 
 
 def summary(rows, qs):
@@ -166,12 +248,13 @@ def main():
     ap.add_argument("--ids", default="TN", help="使う例の id の頭文字")
     ap.add_argument("--raw", action="store_true", help="循環の記録を全部出力に入れる")
     ap.add_argument("--mark-time", action="store_true", help="比較: 行の頭の時点の語を、品詞に関わらず名として渡す（380 節）")
+    ap.add_argument("--split", action="store_true", help="問いの票を語ごとの成分に分けて読む（381 節。核は変えない）")
     ap.add_argument("--out")
     a = ap.parse_args()
     data = open(a.input, "rb").read()
     items = [x for x in json.loads(data.decode("utf-8-sig")) if x["id"][0] in a.ids]
     parse = B._real_parse()
-    res = run(items, time_marked(parse) if a.mark_time else parse, a.obj, a.chain.split(","), a.times.split(","), raw=a.raw)
+    res = run(items, time_marked(parse) if a.mark_time else parse, a.obj, a.chain.split(","), a.times.split(","), raw=a.raw, split=a.split)
     res["時点の語を名として渡す"] = a.mark_time
     res["入力のsha256"] = hashlib.sha256(data).hexdigest()
     txt = json.dumps(res, ensure_ascii=False, indent=1)
@@ -181,6 +264,9 @@ def main():
     print(json.dumps(s, ensure_ascii=False, indent=1))
     for k, v in res["まとめ"].items():
         print(k, json.dumps(v["問いごと"], ensure_ascii=False))
+    for k, v in res.get("成分のまとめ", {}).items():
+        for g, d in v.items():
+            print("成分", k, g, json.dumps(d, ensure_ascii=False))
 
 
 if __name__ == "__main__":
