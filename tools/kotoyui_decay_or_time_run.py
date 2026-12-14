@@ -24,6 +24,9 @@ v0.3（研究担当 #1032）: 3 つ目の例「三」を足す。1 日目は入�
   問いは 0・4・6・10・12・30 日目（期待は 不明・入れ物A・鞄・鞄・入れ物A・入れ物A）。入れ物A の根拠の日は 4 日目なら 1、12 日目以降なら 12。
   刻みの波の読み（近さ）は、どの記録を根拠にしたかを出さないので、根拠の日は「未測定」と書く（v0.2 までは問いの日を書いていた。誤解を招く為に直す）。
   採点側の対照「時点順」は、問いの日より後の記録を除いて出来事の日が一番遅い物を取る単純な基準。読み分けの条件の確かめで、波の成績には数えない。
+v0.4（研究担当 #1035 の (1)）: 刻みの波の読みに「寄与」を足す。記録 1 つずつだけを入れた波で同じ式の実部を読み、
+  場所ごとの合算と、全部の記録を入れた時の点との差を残す（読み方も答えも変えない。最大の寄与を根拠とは断定しない）。
+  例三に報告の順「混ぜ順」（6 日目・1 日目・12 日目の順に報告）を足す。
 手で置いた値: 刻みの波は 323 節の「速い」（素数 2〜47 の 15 本、D 2048）。報告ごとに 1 日進める事。保留の線（記録の無い場所の強さの絶対値の最大）。
 """
 from __future__ import annotations
@@ -40,7 +43,7 @@ import i49e_relation as R  # noqa: E402
 import i49zzzzz_time_clock as C  # noqa: E402
 import numpy as np  # noqa: E402
 
-VERSION = "時点で読むか薄れで読むか v0.3"
+VERSION = "時点で読むか薄れで読むか v0.4"
 WORD = "中"
 NOISE = "（記録の無い場所）"
 
@@ -57,6 +60,8 @@ def records(names, order, case="一"):
         ev.append((item, a, BACK_DAY[case]))
     if order == "逆順":
         ev = ev[::-1]
+    elif order == "混ぜ順":
+        ev = [ev[1], ev[0]] + ev[2:]
     return [(i, p, d, k) for k, (i, p, d) in enumerate(ev, 1)]
 
 
@@ -88,7 +93,20 @@ def wave_read(recs, use, places, item, day):
     w = m.waves.get(m._k(day))
     key = C.sym(item, m.d) * m._c(day)
     turn = {c: round(float(np.imag(np.vdot(key * C.sym(c, m.d), w))) / m.d, 4) for c in places}
-    return dict(点=pts, 雑音=s[NOISE], 差=gap, 答え=rank[0] if gap > floor else None, 向き=turn)
+    parts = []
+    for i, p, d, k in recs:
+        one = C.Line(kind="速い")
+        t = d if use == "出来事の日" else k
+        one.put(i, p, t)
+        w1 = one.waves.get(one._k(day))
+        v = {c: round(float(np.real(np.vdot(key * C.sym(c, m.d), w1))) / m.d, 6) for c in places}
+        parts.append(dict(場所=p, 日=t, 前後="前" if t < day else ("同じ日" if t == day else "後"), 読み=v))
+    full = {c: float(np.real(np.vdot(key * C.sym(c, m.d), w))) / m.d for c in places}
+    total = {c: round(sum(x["読み"][c] for x in parts), 6) for c in places}
+    own = {c: round(sum(x["読み"][c] for x in parts if x["場所"] == c), 6) for c in places}
+    return dict(点=pts, 雑音=s[NOISE], 差=gap, 答え=rank[0] if gap > floor else None, 向き=turn,
+                寄与=dict(記録ごと=parts, 同じ場所の合算=own, 全寄与の合計=total,
+                          全部の時との差={c: round(full[c] - total[c], 6) for c in places}))
 
 
 def last_before(recs, day):
@@ -110,7 +128,7 @@ def run(names, case="一"):
     places = [names["入れ物A"], names["鞄"]]
     qs = questions(names, case)
     res = dict(版=VERSION, 例=case, 刻みの波=C.VERSION, 速さ="速い", D=C.D, 問い={k: dict(日=v[0], 期待=v[1]) for k, v in qs.items()}, 順={})
-    for order in ("正順", "逆順"):
+    for order in ("正順", "逆順") + (("混ぜ順",) if case == "三" else ()):
         recs = records(names, order, case)
         o = dict(記録=[dict(物=i, 場所=p, 出来事の日=d, 報告の日=k) for i, p, d, k in recs], 方式={})
         for meth, half in (("元", 1024.0), ("減衰なし", float("inf"))):
@@ -158,6 +176,14 @@ def main():
             if "現在が遠い時" in qs:
                 far = " / 遠い現在 " + ", ".join("%s日→%s（差 %s）" % (d, lab[v["答え"]], v["差"]) for d, v in qs["現在が遠い時"].items())
             o.write(("例%s・%s・%s: %s%s\n" % (case, order, meth, " / ".join(row), far)).encode("utf-8"))
+
+    for order in ("正順", "混ぜ順"):
+        m = res["三"]["順"][order]["方式"]["時点・出来事の日"]
+        for q, x in m.items():
+            z = x["寄与"]
+            parts = "; ".join("%s %s日(%s) 入れ物A %s 鞄 %s" % (lab[p["場所"]], p["日"], p["前後"], p["読み"][names["入れ物A"]], p["読み"][names["鞄"]]) for p in z["記録ごと"])
+            o.write(("寄与 例三・%s・%s: %s / 合算 %s / 全部との差 %s\n" % (order, q, parts,
+                     {lab[c]: v for c, v in z["同じ場所の合算"].items()}, {lab[c]: v for c, v in z["全部の時との差"].items()})).encode("utf-8"))
 
 
 if __name__ == "__main__":
