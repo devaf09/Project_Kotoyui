@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 812 個。
+全部で 813 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -491,6 +491,7 @@
 | `kotoyui_pron_check_run.py` | 代名詞（PRON）に成る 1 字の品名と、指し先の無い代名詞の対照（325 節、掲示板 #778・#779）を 1 回流す。既定は変えない。 |
 | `kotoyui_pron_switch_run.py` | 問いの側に PRON を足す診断用の切り替えを、現行と比べる（326 節、掲示板 #781）。既定は変えない。 |
 | `kotoyui_report_frame_run.py` | 移動の述語の枠: 意向・否定・引用・伝言（研究担当 #1086、測る側の claude、開発用）。部品も入口の規則も変えない。 |
+| `kotoyui_report_source_run.py` | 報告の出典を、表には通さず横に残す読み出し（研究担当 #1095、測る側の claude、開発用）。部品は変えない。 |
 | `kotoyui_restate_run.py` | 言い直しの効きを比べる道具（掲示板 #758 の依頼の形。開発用）。条件ごとに、新しい状態から 3 つを取る。 |
 | `kotoyui_role_exp_run.py` | 役の経験 v0.1 の読み出し（研究担当 #1059、測る側の claude、開発用）。 |
 | `kotoyui_role_head_only_run.py` | 役の経験: 形の単位と頭だけの単位の比べ（研究担当 #1065、測る側の claude、開発用、診断）。 |
