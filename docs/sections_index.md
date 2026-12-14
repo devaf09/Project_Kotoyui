@@ -470,4 +470,4 @@
 | 391 | 文から出来事の日を取り出す入口は、今の解析でどこまで取れるか（研究担当 #1038）と、固定点 | — | — | — | #1038・#1025・#1039 | `tools/kotoyui_day_entry_run.py` | 17083 |
 | 392 | 言い方を替えた日の句を、今の解析と問いの入口はどう残すか（研究担当 #1041）と、固定点 | — | — | — | #1041・#1042 | `tools/kotoyui_day_entry_run.py` | 17120 |
 | 393 | 時の欄 v0.1（形の観測と基準の候補まで）を作り、言い方の例と対照で読む（研究担当 #1046）と、固定点 | — | — | — | #1046・#1044・#1047 | `intervention/i49_time_slot.py`<br>`tools/kotoyui_time_slot_run.py` | 17162 |
-| 394 | 時の欄を最小の認知循環の入口の横に置き、欄が記録まで届くかを確かめる（研究担当 #1049）と、固定点 | — | — | — | #1049 | `intervention/i49zzzzz_small_loop.py`<br>`tools/kotoyui_time_slot_loop_run.py` | 17207 |
+| 394 | 時の欄を最小の認知循環の入口の横に置き、欄が記録まで届くかを確かめる（研究担当 #1049）と、固定点 | — | — | — | #1049・#1050 | `intervention/i49zzzzz_small_loop.py`<br>`tools/kotoyui_time_slot_loop_run.py` | 17207 |
