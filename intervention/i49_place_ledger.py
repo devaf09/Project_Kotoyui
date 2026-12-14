@@ -11,10 +11,16 @@
   日=None は「今」= 表の中で最も遅い日。問いの日より前に記録が無ければ「不明」。同じ日に有効な記録が 2 つ以上なら「未確定」。
   対照 deny_all=True: 取り消された記録の入れ物を、その物について全時点で答えから除く（TeachBoard の deny を全時点に当てた時の写し）。
 手で置いた値: 日の比べ方（整数の大小）、保留の扱い、同じ ID を 1 件とする事。乱数なし。
+v0.2（研究担当 #1107、429 節）: 保存口。save(path) は JSON 1 つ（版・rows・order・replays）と、path + ".sha256"（その sha256）を書く。
+  load(path) は版と sha256 を照らし（違えば止める）、表をそのまま戻す。作り直す物は無い。pickle は使わない。
 """
 from __future__ import annotations
 
-VERSION = "所在の記録の表 v0.1"
+import hashlib
+import json
+
+VERSION = "所在の記録の表 v0.2"
+FORMAT = "所在の記録の表の保存 v1"
 
 
 class PlaceLedger:
@@ -73,3 +79,28 @@ class PlaceLedger:
 
     def table(self):
         return [dict(self.rows[i]) for i in self.order]
+
+    def save(self, path):
+        body = json.dumps(dict(版=FORMAT, rows=self.rows, order=self.order, replays=self.replays),
+                          ensure_ascii=False, indent=1, sort_keys=True).encode("utf-8")
+        with open(path, "wb") as f:
+            f.write(body)
+        sha = hashlib.sha256(body).hexdigest()
+        with open(path + ".sha256", "w", encoding="utf-8") as f:
+            f.write(sha + "\n")
+        return sha
+
+
+def load(path):
+    body = open(path, "rb").read()
+    want = open(path + ".sha256", encoding="utf-8").read().strip()
+    if hashlib.sha256(body).hexdigest() != want:
+        raise ValueError("所在の表の保存: sha256 が合わない")
+    d = json.loads(body.decode("utf-8"))
+    if d.get("版") != FORMAT:
+        raise ValueError("所在の表の保存: 版が違う %r" % d.get("版"))
+    L = PlaceLedger()
+    L.rows = d["rows"]
+    L.order = d["order"]
+    L.replays = d["replays"]
+    return L
