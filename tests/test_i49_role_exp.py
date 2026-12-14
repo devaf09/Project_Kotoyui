@@ -28,3 +28,11 @@ def test_two_candidates_are_undecided_and_kind_needs_one_word():
     assert rx.confirm("q", Q_WHEN, "a2", A_TWO)["結果"] == "未確定"
     assert rx.confirm("q2", Q_WHEN + Q_WHERE, "a", A_DAY)["結果"] == "問いの種類なし"
     assert rx.read(FIVE)["未学習"]
+
+
+def test_head_only_unit_spreads_across_number_flag():
+    rx = RX.RoleExp()
+    rx.confirm("q", Q_WHEN, "a", A_DAY)
+    bare = dict(句="後", 頭="後", 形の合図=[], 候補=["時"])
+    r = rx.read(bare)
+    assert r["形"] == dict(時=[], 場所=[]) and r["頭だけ"] == dict(時=[1], 場所=[]) and r["未学習"]
