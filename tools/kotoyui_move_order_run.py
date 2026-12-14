@@ -23,7 +23,8 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intervention"))
 import kotoyui_bot as B  # noqa: E402
 
-NAME = "移動の順の読み出し v0.3"
+NAME = "移動の順の読み出し v0.4"
+NULL = "（聞いていない）"                                   # 行に無い語の票の行き先（382 節。場所ではない候補）
 MARGIN = 0.5                                                # 核の保留の幅（思考の波の経路の MARGIN と同じ値。成分の判定にも同じ幅を使う）
 TIE = 0.1                                                   # 集計用: 候補の割合の差がこれ以下なら「競合」と数える（核の保留の条件とは別。手で置いた値）
 ORDER_Q = [("今", "{o}は今どこにある？", 3), ("最初の直後", "{o}を最初に移した直後はどこにあった？", 1),
@@ -129,6 +130,48 @@ def split_votes(lines, question, parse):
 
 
 VIEWS = ("新しさ", "重なり", "合流・足す", "合流・区別の重み")
+
+
+def null_view(sp):
+    """382 節の見方「聞いていないを候補に置く」: 381 節の成分から読み直す（新しく問わない）。
+    成分に（1 − 出た行の数 ÷ 行の数）を掛けて足すのは 区別の重み と同じ。違いは 2 つ。
+    行に無い語（出た行 0、重み 1）の票を捨てずに、場所ではない候補 NULL に 1 語につき 1 入れる。
+    区別できる語の票が無い時に「足すと同じにする」決まり（381 節の手で置いた決まり）は使わない。代わりに、問いの語が全部 共通の語 の時だけ、その成分をそのまま読む
+    （重みが全部 0 で、行に無い語も無い = 問いが行を選ばない時。これは残る手で置いた決まり 1 つ）。
+    決め方は核と同じ（judge）。NULL が 1 位で回答に成った時は「聞いていない」= 保留として数える。"""
+    comp = sp["成分"]
+    if all(c["種類"] == "共通の語" for c in comp):
+        sup = {}
+        for c in comp:
+            for k, v in c["支持"].items():
+                sup[k] = sup.get(k, 0.0) + v
+    else:
+        sup = {}
+        for c in comp:
+            for k, v in c["支持"].items():
+                sup[k] = sup.get(k, 0.0) + c["重み"] * v
+        miss = sum(c["種類"] == "行に無い語" for c in comp)
+        if miss:
+            sup[NULL] = float(miss)
+    state, ans = judge(sup)
+    return dict(支持={a: round(b, 4) for a, b in sup.items()}, 状態="聞いていない" if ans == NULL else state, 答え=None if ans == NULL else ans)
+
+
+def reread(res):
+    """既に測った出力（--split 付き）から、382 節の見方を数え直す。→ 問いの組ごとの数。"""
+    groups = (("今", [0]), ("順の問い", [1, 2, 3]), ("時点の問い", [4, 5, 6]))
+    out = {}
+    for key, timed in (("時点あり", True), ("時点なし", False)):
+        out[key] = {}
+        for gname, idx in groups:
+            ents = [r["問い"][k] for r in res["例"] if r["時点あり"] == timed for k in idx]
+            vs = [(e, null_view(e["票の成分"])) for e in ents]
+            core_wrong = sum(e["回答"] is not None and e["回答"] != e["正解"] for e in ents)
+            out[key][gname] = dict(数=len(ents), 核の合う=sum(e["合う"] for e in ents), 核の誤った断定=core_wrong,
+                                   合う=sum(v["答え"] == e["正解"] for e, v in vs), 誤った断定=sum(v["答え"] is not None and v["答え"] != e["正解"] for e, v in vs),
+                                   回答=sum(v["状態"] == "回答" for e, v in vs), 割れ=sum(v["状態"] == "割れ" for e, v in vs),
+                                   聞いていない=sum(v["状態"] == "聞いていない" for e, v in vs), 未確定=sum(v["状態"] == "未確定" for e, v in vs))
+    return out
 
 
 def chain(ex):
@@ -242,15 +285,25 @@ def summary(rows, qs):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("input")
-    ap.add_argument("--obj", required=True)
-    ap.add_argument("--chain", required=True, help="出発,1 回目の先,2 回目の先,3 回目の先")
+    ap.add_argument("--obj")
+    ap.add_argument("--chain", help="出発,1 回目の先,2 回目の先,3 回目の先")
     ap.add_argument("--times", default="朝,昼,夕方")
     ap.add_argument("--ids", default="TN", help="使う例の id の頭文字")
     ap.add_argument("--raw", action="store_true", help="循環の記録を全部出力に入れる")
     ap.add_argument("--mark-time", action="store_true", help="比較: 行の頭の時点の語を、品詞に関わらず名として渡す（380 節）")
     ap.add_argument("--split", action="store_true", help="問いの票を語ごとの成分に分けて読む（381 節。核は変えない）")
+    ap.add_argument("--reread", action="store_true", help="input を --split 付きの出力として読み、382 節の見方を数え直す（新しく問わない）")
     ap.add_argument("--out")
     a = ap.parse_args()
+    if a.reread:
+        data = open(a.input, "rb").read()
+        res = dict(版=NAME, 元の出力のsha256=hashlib.sha256(data).hexdigest(), 見方="聞いていないを候補に置く", 数=reread(json.loads(data.decode("utf-8"))))
+        if a.out:
+            open(a.out, "w", encoding="utf-8").write(json.dumps(res, ensure_ascii=False, indent=1))
+        for k, v in res["数"].items():
+            for g, d in v.items():
+                print("読み直し", k, g, json.dumps(d, ensure_ascii=False))
+        return
     data = open(a.input, "rb").read()
     items = [x for x in json.loads(data.decode("utf-8-sig")) if x["id"][0] in a.ids]
     parse = B._real_parse()
