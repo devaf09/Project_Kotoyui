@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 792 個。
+全部で 793 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -480,6 +480,7 @@
 | `kotoyui_pron_switch_run.py` | 問いの側に PRON を足す診断用の切り替えを、現行と比べる（326 節、掲示板 #781）。既定は変えない。 |
 | `kotoyui_restate_run.py` | 言い直しの効きを比べる道具（掲示板 #758 の依頼の形。開発用）。条件ごとに、新しい状態から 3 つを取る。 |
 | `kotoyui_role_readout_run.py` | 後から名指しされた名と、話題の行の控えの役割の対応を読み出す（研究担当 #943、道具の中だけ、読み出しだけ。開発用の観測 1 回）。 |
+| `kotoyui_sign_range_run.py` | 刻みの波の重なりの虚部の符号が、記録が問いより前か後かを示す範囲（研究担当 #1029、測る側の claude、開発用の点検）。 |
 | `kotoyui_time_combo_run.py` | 「今」の所在の組み合わせの読み（346 節、掲示板 #857・#858）。道具の中だけの診断、本体・既定は変えない。 |
 | `kotoyui_time_core_run.py` | 時刻の核 v0.1 の固定点（324 節、掲示板 #775）を 1 回流す。python tools/kotoyui_time_core_run.py --out 記録.json |
 | `kotoyui_time_frame_run.py` | 時間の枠の受け継ぎの診断（347 節、掲示板 #861）。道具の中だけ、本体・既定は変えない。実行済みの出来事だけ。 |
