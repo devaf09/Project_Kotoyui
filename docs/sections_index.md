@@ -455,4 +455,4 @@
 | 376 | 波の解析 v0.2: 札ごとにいちばん近い例だけを支持にする（375 節の次の一手、測る前の固定点） | — | — | — | — | — | 16394 |
 | 377 | 縛りの見直し（責任者 12/14 16:04〜16:13）: 学んだ状態は保存して良い、測定の条件はその回だけ | — | — | — | — | `intervention/kotoyui_bot.py` | 16423 |
 | 378 | 語板の本体の、学んだ状態の保存と読み込み v0.1（377 節の次の作業、`intervention/kotoyui_board_state.py`） | — | — | — | — | `intervention/kotoyui_board_state.py` | 16450 |
-| 379 | 同じ物の 3 回の移動を、行の順を入れ替えて渡した時の読み出し（研究担当 #972・#976 の G、`tools/kotoyui_move_order_run.py`、測る前の固定点） | — | — | — | #972・#976 | `tools/kotoyui_move_order_run.py` | 16488 |
+| 379 | 同じ物の 3 回の移動を、行の順を入れ替えて渡した時の読み出し（研究担当 #972・#976 の G、`tools/kotoyui_move_order_run.py`、測る前の固定点） | — | — | — | #972・#976・#981 | `tools/kotoyui_move_order_run.py` | 16488 |
