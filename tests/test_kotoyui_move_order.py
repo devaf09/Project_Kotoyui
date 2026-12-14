@@ -62,3 +62,14 @@ def test_judge_same_rule_as_core_margin():
     assert M.judge({"い": 1.0, "ろ": -0.002}) == ("回答", "い")                      # 0 以下の候補は数えない
     assert M.judge({"い": 1.0, "ろ": 0.99}) == ("割れ", None)
     assert M.judge({"い": 1.0, "ろ": 0.5}) == ("回答", "い")
+
+
+def test_null_view_puts_missing_words_on_a_non_place_candidate():
+    c = lambda kind, df, sup: dict(種類=kind, 出た行の数=df, 重み=round(1 - df / 3, 4) if df else 0.0, 支持=sup)
+    only_common = dict(成分=[c("共通の語", 3, {"い": 1.0, "ろ": -0.002})])
+    assert M.null_view(only_common)["答え"] == "い"                                  # 問いが行を選ばない時は、そのまま読む
+    timed = dict(成分=[c("区別できる語", 1, {"ろ": 1.0}), c("共通の語", 3, {"い": 1.0})])
+    assert M.null_view(timed)["答え"] == "ろ"                                        # 区別できる語が選ぶ
+    missing = dict(成分=[c("行に無い語", 0, {}), c("共通の語", 3, {"い": 1.0})])
+    v = M.null_view(missing)
+    assert v["状態"] == "聞いていない" and v["答え"] is None and v["支持"][M.NULL] == 1.0
