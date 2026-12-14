@@ -51,3 +51,10 @@ def test_case_three_records_and_control():
     r = T.run(N, "三")["順"]["正順"]["方式"]
     assert r["対照・時点順"]["4日目"]["根拠の日"] == 1 and r["対照・時点順"]["30日目"]["根拠の日"] == 12
     assert r["時点・出来事の日"]["4日目"]["根拠の日"] == "未測定"
+
+
+def test_parts_add_up_and_mixed_order():
+    r = T.run(N, "三")["順"]
+    assert [d for _, _, d, _ in T.records(N, "混ぜ順", "三")] == [6, 1, 12]
+    z = r["正順"]["方式"]["時点・出来事の日"]["6日目"]["寄与"]
+    assert len(z["記録ごと"]) == 3 and all(abs(v) < 1e-5 for v in z["全部の時との差"].values())
