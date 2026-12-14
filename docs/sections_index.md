@@ -471,4 +471,4 @@
 | 392 | 言い方を替えた日の句を、今の解析と問いの入口はどう残すか（研究担当 #1041）と、固定点 | — | — | — | #1041・#1042 | `tools/kotoyui_day_entry_run.py` | 17120 |
 | 393 | 時の欄 v0.1（形の観測と基準の候補まで）を作り、言い方の例と対照で読む（研究担当 #1046）と、固定点 | — | — | — | #1046・#1044・#1047 | `intervention/i49_time_slot.py`<br>`tools/kotoyui_time_slot_run.py` | 17162 |
 | 394 | 時の欄を最小の認知循環の入口の横に置き、欄が記録まで届くかを確かめる（研究担当 #1049）と、固定点 | — | — | — | #1049・#1050 | `intervention/i49zzzzz_small_loop.py`<br>`tools/kotoyui_time_slot_loop_run.py` | 17207 |
-| 395 | 問いの中の「移した」を基準の条件として残す（研究担当 #1052）と、固定点 | — | — | — | #1052 | `intervention/i49_time_slot.py`<br>`tools/kotoyui_time_cond_run.py` | 17245 |
+| 395 | 問いの中の「移した」を基準の条件として残す（研究担当 #1052）と、固定点 | — | — | — | #1052・#1053 | `intervention/i49_time_slot.py`<br>`tools/kotoyui_time_cond_run.py` | 17245 |
