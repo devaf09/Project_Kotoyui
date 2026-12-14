@@ -4,7 +4,10 @@
 
 文の理解は通さない。物・出来事の日・出典・訂正の対象の ID は、406 節（kotoyui_place_ledger_run）と同じく診断側から手で渡す。
 場合: 「移動→3日目戻し」「訂正→3日目戻し」。問い: 今、0日目、1日目、2日目、3日目、30日目（記録から遠い日）。対照に 全時点の否定 も読む。
-C は、保存したファイルを新しい python の工程（--read）で読み、答えを JSON で返させる。
+C は、保存したファイルを新しい python の工程（--read）で読み、答えを JSON で返させる（再起動の対照）。30日目は問いの時点を変えた対照。
+再提示（研究担当 #1109）: B に、保存前と同じ R1 の記録を同じ ID で 1 回渡し、R1 の状態と件数が変わらないか（訂正の場合は R1 が 取り消し のまま）。
+異常系（試験用の写しだけ）: 1 バイト足したファイル（sha256 不一致）と、版を書き換えて sha256 を付け直したファイル（未知の版）を読み、止まるか。
+  止まった後も、先に読んだ B の答えが変わらない（元の状態を保つ）か。
 手で置いた値: 遠い日（30日目）、場合の 2 組、問いの 6 つ。
 """
 from __future__ import annotations
@@ -22,7 +25,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "intervention"))
 import i49_place_ledger as PL  # noqa: E402
 import kotoyui_place_ledger_run as P  # noqa: E402
 
-VERSION = "所在の表の読み直し v0.1"
+VERSION = "所在の表の読み直し v0.1"  # 再提示と異常系は #1109
 CASES = ("移動→3日目戻し", "訂正→3日目戻し")
 ASK = P.ASK + [("30日目", 30)]
 
@@ -54,13 +57,40 @@ def run(folder, other=None):
         B = PL.load(path)
         a, b = answers(A), answers(B)
         c = other(path) if other else None
+        before = dict(B.rows["R1"]), B.count()
+        B.record(*P.R1[1:])
+        replay = dict(R1の状態=B.rows["R1"]["状態"], R1が同じ=B.rows["R1"] == before[0], 件数が同じ=B.count()["記録"] == before[1]["記録"],
+                      再提示の数=B.count()["再提示"], 答えが同じ=answers(B)["問い"] == a["問い"])
         same = lambda x, y: x is not None and y is not None and x == y  # noqa: E731
         res["場合"][case] = dict(ファイル=os.path.basename(path), 大きさ=os.path.getsize(path), sha256=sha[:12],
-                               A=a, B一致=same(a, b), C一致=same(a, c), C=c if c != a else "A と同じ",
+                               A=a, B一致=same(a, b), C一致=same(a, c), C=c if c != a else "A と同じ", 再提示=replay,
                                一致した問い=dict(B=sum(x == y for x, y in zip(a["問い"], b["問い"])),
                                               C=sum(x == y for x, y in zip(a["問い"], (c or {}).get("問い", []))),
                                               全体=len(a["問い"])))
+    res["異常系"] = broken(folder)
     return res
+
+
+def broken(folder):
+    keep = PL.load(os.path.join(folder, "ledger_1.json"))
+    ref = answers(keep)
+    out = {}
+    src = open(os.path.join(folder, "ledger_1.json"), "rb").read()
+    bad1 = os.path.join(folder, "broken_sha.json")
+    open(bad1, "wb").write(src + b" ")
+    open(bad1 + ".sha256", "w", encoding="utf-8").write(hashlib.sha256(src).hexdigest() + "\n")
+    body = src.decode("utf-8").replace(PL.FORMAT, "所在の記録の表の保存 v9").encode("utf-8")
+    bad2 = os.path.join(folder, "broken_version.json")
+    open(bad2, "wb").write(body)
+    open(bad2 + ".sha256", "w", encoding="utf-8").write(hashlib.sha256(body).hexdigest() + "\n")
+    for name, p in (("sha256 不一致", bad1), ("未知の版", bad2)):
+        try:
+            PL.load(p)
+            out[name] = dict(止まった=False)
+        except ValueError as e:
+            out[name] = dict(止まった=True, 理由=str(e))
+        out[name]["先に読んだ表の答えが同じ"] = answers(keep) == ref
+    return out
 
 
 def in_new_process(path):
@@ -88,8 +118,10 @@ def main():
     for c, v in res["場合"].items():
         o.write((json.dumps(dict(場合=c, ファイル=v["ファイル"], 大きさ=v["大きさ"], sha256=v["sha256"], 件数=v["A"]["件数"],
                                  B一致=v["B一致"], C一致=v["C一致"], 一致した問い=v["一致した問い"]), ensure_ascii=False) + "\n").encode("utf-8"))
+        o.write((json.dumps(dict(場合=c, 再提示=v["再提示"]), ensure_ascii=False) + "\n").encode("utf-8"))
         for q in v["A"]["問い"]:
             o.write((json.dumps(dict(場合=c, **q), ensure_ascii=False) + "\n").encode("utf-8"))
+    o.write((json.dumps(dict(異常系=res["異常系"]), ensure_ascii=False) + "\n").encode("utf-8"))
 
 
 if __name__ == "__main__":
