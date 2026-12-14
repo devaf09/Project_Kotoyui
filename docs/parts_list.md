@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 818 個。
+全部で 819 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -487,6 +487,7 @@
 | `kotoyui_open_subject_run.py` | 開いた問いに、別の主語や話題の切り替えを含む返事が来た時の当て方を見る（研究担当 #922 の次回用・#928、道具の中だけ、開発用の比較 1 回）。 |
 | `kotoyui_parser_run.py` | 解析の口（intervention/kotoyui_parser.py）の道具。 |
 | `kotoyui_place_ledger_run.py` | 所在の記録の表の読み出し（研究担当 #1071、測る側の claude、開発用）。 |
+| `kotoyui_place_time_position_run.py` | 10 行の所在と日付の位置（研究担当 #1122、資料 place_time_position_20261215、測る側の claude、開発用、1 回）。部品は変えない。 |
 | `kotoyui_plan_neg_run.py` | 予定・否定の最小の動詞の対: 語りの行が場所の報告に入るかと、解析に何が残っているかの観測（333 節）。既定は変えない。 |
 | `kotoyui_prev_base_core.py` | 前の行の候補の接続 v0.1（研究担当 #907、道具の中だけ、通常入口は変えない）。 |
 | `kotoyui_prev_base_run.py` | 前の行の候補の接続あり・なしを、保存済みの P1・E1・C1（349 節）から比べる（研究担当 #907、道具の中だけ、開発用の比較 1 回）。 |
