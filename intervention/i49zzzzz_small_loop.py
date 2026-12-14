@@ -13,12 +13,15 @@
   保留      = それ以外の保留（理由は入口のまま）
 入口の回答そのものは変えない（保留は保留のまま）。仮の答えは解答成功に数えない（採点では保留と分けて別の欄に数える）。
 手で置いた値: 判断の 3 つの名、日ごとに波を作り直して経験だけ持ち越す事。しきい値・係数は無い。
+time=True（開発用、394 節）: 時の欄 v0.1（i49_time_slot）を入口の横に置き、行ごと・問いごとの欄を記録と覗き口に写す。
+  回答・聞き返し・経験には使わない（記録だけ）。欄は日ごとに作り直す（前の日の欄は持ち越さない）。
 """
 from __future__ import annotations
 
 import i49zzzzz_event_note as N
 import i49zzzzz_probe as P
 import i49zzzzz_situation_front as F
+import i49_time_slot as TS
 import i49zzzzz_source_exp as E
 
 VERSION = "小さな認知循環 v0.1"
@@ -27,6 +30,7 @@ PT_JUDGE, PT_DAY = "循環.判断", "循環.日"
 PT_REFER = "循環.指示の語"
 PT_NOTE = "循環.控え"
 PT_LINK = "循環.経路の使用"
+PT_TIME = "循環.時の欄"
 
 
 def new():
@@ -48,12 +52,12 @@ def judge(answer, lean, exp):
     return dict(種類=HOLD, 中身=None, 出所=None, 理由=answer["保留の理由"], 経験の出典=[])
 
 
-def day(mind, steps, parse, say=None, mark=False, refer=False, note=False, link=False):
+def day(mind, steps, parse, say=None, mark=False, refer=False, note=False, link=False, time=False):
     """1 日分の台本（行・問い・待つ の並び）を通す。→ (新しい持ち越し, 問いごとの記録)。say = 文にする関数（無ければ文なし）。
     会話の状態は日ごとに作り直す。経験と、決着していない控えは持ち越す。"""
     today = mind["日"] + 1
     t, exp, rows = F.open_talk(version=F.VERSION9, mark=mark), mind["経験"], []
-    notes = []
+    notes, slots = [], []
     P.mark(PT_DAY, "始まり", 日=today, 持ち越した経験=len(exp["経験"]), 持ち越した控え=len(exp["未確認"]))
     for st in steps:
         assert len(st) == 1 and set(st) <= {"行", "問い", "待つ"}, st
@@ -61,6 +65,8 @@ def day(mind, steps, parse, say=None, mark=False, refer=False, note=False, link=
             t = F.hear(t, st["行"], parse)
             if note:                                             # 開発用: 質問の前に、言及と出来事の関係を控える（記録だけ）
                 notes.append(N.note(len(t["行"]), st["行"], parse))
+            if time:                                             # 開発用: 時の欄（記録だけ。394 節）
+                slots.append(TS.read_line(len(t["行"]), parse(st["行"]), slots))
         elif "待つ" in st:
             t = F.wait(t, st["待つ"])
         else:
@@ -87,6 +93,10 @@ def day(mind, steps, parse, say=None, mark=False, refer=False, note=False, link=
                 rows[-1]["経路の使用"] = used
                 P.mark(PT_LINK, "使った対 " + str(len(used or [])) if used is not None else "場所の問いの道でない",
                        渡した経路=fin, 使った対=[dict(後=u["後"], 前=u["前"], 置き換えた組の数=len(u["置き換えた組"])) for u in used or []])
+            if time:
+                qs = TS.read_line("問い", parse(st["問い"]), slots)
+                rows[-1]["時の欄"] = dict(版=TS.VERSION, 行ごと=slots[:], 問い=qs, 回答への使用="未接続（記録だけ）")
+                P.mark(PT_TIME, "行 " + str(len(slots)), 版=TS.VERSION, 行ごと=slots[:], 問い=qs)
             if note:
                 rows[-1]["控え"] = dict(版=N.VERSION, 行ごと=notes[:], 経路=ways, 回答への使用="未接続（記録だけ）")
                 P.mark(PT_NOTE, "経路 " + str(len(ways)), 版=N.VERSION, 控えた行=len(notes), 経路=ways)
@@ -100,10 +110,10 @@ def day(mind, steps, parse, say=None, mark=False, refer=False, note=False, link=
     return dict(mind, 日=today, 経験=exp), rows
 
 
-def run(days, parse, say=None, mind=None, mark=False, refer=False, note=False, link=False):
+def run(days, parse, say=None, mind=None, mark=False, refer=False, note=False, link=False, time=False):
     """days = [1 日分の台本, ...]。→ {日ごと: [記録], 持ち越し}。"""
     mind, out = mind or new(), []
     for steps in days:
-        mind, rows = day(mind, steps, parse, say, mark, refer, note, link)
+        mind, rows = day(mind, steps, parse, say, mark, refer, note, link, time)
         out.append(rows)
     return dict(版=[VERSION, F.VERSION9, E.VERSION], 日ごと=out, 持ち越し=mind)
