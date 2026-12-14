@@ -73,3 +73,26 @@ def test_null_view_puts_missing_words_on_a_non_place_candidate():
     missing = dict(成分=[c("行に無い語", 0, {}), c("共通の語", 3, {"い": 1.0})])
     v = M.null_view(missing)
     assert v["状態"] == "聞いていない" and v["答え"] is None and v["支持"][M.NULL] == 1.0
+
+
+def test_custom_counts_plan_answers(monkeypatch):
+    """問い 1 つの形: 予定の行の到着を答えたら「予定を答えた」に数える（核と見方は手作りの返事で差し替え）。"""
+    class FakeBot:
+        def __init__(self, parse=None):
+            pass
+
+        def say(self, text):
+            pass
+
+        def ask(self, q):
+            return dict(回答="は", 種類="回答", 聞き返し=None, 保留の理由=None, 根拠=[dict(行=3)], 候補=[dict(場所="は", 支持=1.0, 割合=1.0)], 記録={})
+
+    monkeypatch.setattr(M.B, "Bot", FakeBot)
+    monkeypatch.setattr(M, "split_votes", lambda lines, q, parse: dict(成分=[], 区別できる語の票が在る=False, 見方={
+        v: dict(支持={"は": 1.0}, 状態="回答", 答え="は") for v in M.VIEWS}))
+    lines = ["l1", "l2", "l3"]
+    parse = lambda text: line("朝", "甲", "い", {"l1": "ろ", "l2": "に", "l3": "は"}[text])
+    res = M.custom([dict(id="B1", lines=lines)], parse, "問い", {"B1": "に"}, trap="は")
+    d = res["まとめ"]["B"]
+    assert d["核の合う"] == 0 and d["核が予定を答えた"] == 1 and d["新しさ"]["予定を答えた"] == 1
+    assert res["例"][0]["根拠の行"] == [3] and res["例"][0]["正しい根拠の行"] == [2]

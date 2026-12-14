@@ -23,7 +23,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intervention"))
 import kotoyui_bot as B  # noqa: E402
 
-NAME = "移動の順の読み出し v0.4"
+NAME = "移動の順の読み出し v0.5"
 NULL = "（聞いていない）"                                   # 行に無い語の票の行き先（382 節。場所ではない候補）
 MARGIN = 0.5                                                # 核の保留の幅（思考の波の経路の MARGIN と同じ値。成分の判定にも同じ幅を使う）
 TIE = 0.1                                                   # 集計用: 候補の割合の差がこれ以下なら「競合」と数える（核の保留の条件とは別。手で置いた値）
@@ -259,6 +259,45 @@ def split_summary(rows, qs):
     return out
 
 
+def custom(items, parse, question, expect, trap=None, raw=False):
+    """問いを 1 つだけ、例ごとの期待つきで問う（383 節。研究担当 #991 の、同じ時点に 2 回動く例）。381 節の見方 4 つを並べる。
+    expect = {id: 正しい場所}。trap = 実行されていない行（予定）の到着。そこを答えたら「予定への誤った断定」に数える。"""
+    rows = []
+    for it in items:
+        lines = it["lines"]
+        ex = [extract(parse(l)) for l in lines]
+        want = expect[it["id"]]
+        bot = B.Bot(parse=parse)
+        for l in lines:
+            bot.say(l)
+        r = bot.ask(question)
+        got = r["回答"] if r["種類"] != "保留" else None
+        sp = split_votes(lines, question, parse)
+        for v in sp["見方"].values():
+            v["合う"] = v["答え"] == want
+            v["予定を答えた"] = trap is not None and v["答え"] == trap
+            v["答えの行"] = [i + 1 for i, e in enumerate(ex) if v["答え"] is not None and e["到着"] == v["答え"]]
+        row = dict(id=it["id"], 行の数=len(lines), 取り出し=ex, 対照の鎖=chain(ex), 種類=r["種類"], 回答=got, 合う=got == want,
+                   予定を答えた=trap is not None and got == trap, 聞き返し=r["聞き返し"], 保留の理由=r["保留の理由"],
+                   根拠の行=[g.get("行") for g in r["根拠"] or []], 正しい根拠の行=[i + 1 for i, e in enumerate(ex) if e["到着"] == want],
+                   候補=r["候補"], 票の成分=sp, 足すが核と同じ=sp["見方"]["合流・足す"]["答え"] == got)
+        if raw:
+            row["記録"] = r["記録"]
+        rows.append(row)
+    tally = {}
+    for key in sorted({r["id"][0] for r in rows}):
+        grp = [r for r in rows if r["id"][0] == key]
+        d = dict(数=len(grp), 核の合う=sum(r["合う"] for r in grp), 核の保留=sum(r["種類"] == "保留" for r in grp),
+                 核が予定を答えた=sum(r["予定を答えた"] for r in grp), 足すが核と同じ=sum(r["足すが核と同じ"] for r in grp),
+                 対照の鎖が作れた=sum(r["対照の鎖"] is not None for r in grp))
+        for v in VIEWS:
+            vs = [r["票の成分"]["見方"][v] for r in grp]
+            d[v] = dict(合う=sum(x["合う"] for x in vs), 回答=sum(x["状態"] == "回答" for x in vs), 割れ=sum(x["状態"] == "割れ" for x in vs),
+                        未確定=sum(x["状態"] == "未確定" for x in vs), 予定を答えた=sum(x["予定を答えた"] for x in vs))
+        tally[key] = d
+    return dict(版=NAME, BOT=B.VERSION, 問い=question, 例=rows, まとめ=tally)
+
+
 def summary(rows, qs):
     out = {}
     for key, grp in (("時点あり", [r for r in rows if r["時点あり"]]), ("時点なし", [r for r in rows if not r["時点あり"]])):
@@ -292,6 +331,9 @@ def main():
     ap.add_argument("--raw", action="store_true", help="循環の記録を全部出力に入れる")
     ap.add_argument("--mark-time", action="store_true", help="比較: 行の頭の時点の語を、品詞に関わらず名として渡す（380 節）")
     ap.add_argument("--split", action="store_true", help="問いの票を語ごとの成分に分けて読む（381 節。核は変えない）")
+    ap.add_argument("--ask", help="問いを 1 つだけ問う（383 節）。--expect と組で使う")
+    ap.add_argument("--expect", help="例ごとの正しい場所。A1=場所,A2=場所,… の形")
+    ap.add_argument("--trap", help="予定の行の到着（そこを答えたら、予定への誤った断定に数える）")
     ap.add_argument("--reread", action="store_true", help="input を --split 付きの出力として読み、382 節の見方を数え直す（新しく問わない）")
     ap.add_argument("--out")
     a = ap.parse_args()
@@ -305,6 +347,21 @@ def main():
                 print("読み直し", k, g, json.dumps(d, ensure_ascii=False))
         return
     data = open(a.input, "rb").read()
+    if a.ask:
+        items = json.loads(data.decode("utf-8-sig"))
+        parse = B._real_parse()
+        res = custom(items, time_marked(parse) if a.mark_time else parse, a.ask, dict(x.split("=") for x in a.expect.split(",")), trap=a.trap, raw=a.raw)
+        res["入力のsha256"], res["時点の語を名として渡す"] = hashlib.sha256(data).hexdigest(), a.mark_time
+        if a.out:
+            open(a.out, "w", encoding="utf-8").write(json.dumps(res, ensure_ascii=False, indent=1))
+        for k, v in res["まとめ"].items():
+            print("まとめ", k, json.dumps(v, ensure_ascii=False))
+        for r in res["例"]:
+            print("例", r["id"], json.dumps(dict(種類=r["種類"], 合う=r["合う"], 予定=r["予定を答えた"], 根拠の行=r["根拠の行"], 正しい行=r["正しい根拠の行"],
+                                               聞き返し=r["聞き返し"] is not None, 鎖=r["対照の鎖"] is not None,
+                                               語=[(c["種類"], c["出た行の数"]) for c in r["票の成分"]["成分"]],
+                                               見方={k: (v["状態"], v["合う"], v["予定を答えた"], v["答えの行"]) for k, v in r["票の成分"]["見方"].items()}), ensure_ascii=False))
+        return
     items = [x for x in json.loads(data.decode("utf-8-sig")) if x["id"][0] in a.ids]
     parse = B._real_parse()
     res = run(items, time_marked(parse) if a.mark_time else parse, a.obj, a.chain.split(","), a.times.split(","), raw=a.raw, split=a.split)
