@@ -45,3 +45,13 @@ def test_chain_only_when_unique():
 def test_questions_and_summary_shape():
     qs = M.questions("甲", ["朝", "昼", "夕方"])
     assert len(qs) == 7 and [q["鎖の位置"] for q in qs] == [3, 1, 2, 2, 1, 2, 3]
+
+
+def test_time_marked_wrapper_only_touches_bare_head_word():
+    adv = [(1, "朝", "ADV", 5, "advmod", "朝"), (2, "、", "PUNCT", 1, "punct", "、"), (3, "甲", "NOUN", 5, "obj", "甲"),
+           (4, "を", "ADP", 3, "case", "を"), (5, "移す", "VERB", 0, "ROOT", "移し")]
+    w = M.time_marked(lambda text: adv)
+    assert w("朝、甲を移した。")[0][2:5] == ("NOUN", 5, "obl") and w("朝、甲を移した。")[1:] == adv[1:]
+    assert w("朝、甲を移した？")[0] == adv[0]                                   # 問いの文は変えない
+    plain = [(1, "甲", "NOUN", 3, "obj", "甲"), (2, "を", "ADP", 1, "case", "を"), (3, "移す", "VERB", 0, "ROOT", "移し")]
+    assert M.time_marked(lambda text: plain)("甲を移した。") == plain            # 読点の前の語が無ければ変えない
