@@ -1,0 +1,124 @@
+"""所在の記録を、薄れで読むか、時点で読むか（研究担当 #1022 の (a)、測る側の claude、開発用の比較）。
+
+  python tools/kotoyui_decay_or_time_run.py --out 出力.json [--words 語.json]
+
+責任者の案（12/15、研究担当の持ち主メモ経由）「時間の波で情報を時点ごとに使い分けられるなら、経過時間だけで薄める範囲を限定する」。
+採点の前提（研究担当の物）: 同じ物について、1 日目は入れ物A、2 日目に鞄へ移し、その後は移動なし。両日の所在を明示した確定記録だけを渡す。
+問いは 3 つを別々に: 現在（鞄）、1 日目（入れ物A）、2 日目（鞄）。
+報告の順: 正順（1 日目の記録を先に報告）と逆順（出来事の日はそのまま、2 日目の記録を先に報告）。
+比べる 4 つ（解析は使わない。日時つきの記録を直接渡し、順位と強さだけを見る）:
+  元       11 月の土台の関係の表（i49e_relation.Relation、半減 1,024）。報告ごとに時間を 1 つ進める。問いの時点は読めない。
+  減衰なし 同じ表で薄れを外す（半減を無限に）。
+  時点・出来事の日  刻みの波（i49zzzzz_time_clock.Line、速い 15 本）に、物×場所×出来事の日 を足し、問いの日で読む。薄れは無い。
+  時点・報告の日    同じ波に、報告の日（報告の順）だけを渡す診断。出来事の日が取れない時の姿。
+「現在」は 3 日目に問う。経過が延びた時の姿を見る為に、現在を 5・10・30 日目に置いた読みも別に残す。
+表の 2 つ（元・減衰なし）は、1 位と 2 位が同点なら「保留（競合）」と数える（表そのものは候補の並びで先の物を答える）。
+時点不明の扱い: 1 位と 2 位の差が、記録が 1 つも無い場所の強さ（雑音の大きさ）以下なら「保留」とする。
+手で置いた値: 刻みの波は 323 節の「速い」（素数 2〜47 の 15 本、D 2048）。報告ごとに 1 日進める事。保留の線（記録の無い場所の強さの絶対値の最大）。
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "intervention"))
+import i49e_relation as R  # noqa: E402
+import i49zzzzz_time_clock as C  # noqa: E402
+
+VERSION = "時点で読むか薄れで読むか v0.1"
+WORD = "中"
+NOISE = "（記録の無い場所）"
+
+
+def records(names, order):
+    """→ [(物, 場所, 出来事の日, 報告の日)]。報告の日 = 報告の順（1 から）。"""
+    item, a, b = names["物"], names["入れ物A"], names["鞄"]
+    ev = [(item, a, 1), (item, b, 2)]
+    if order == "逆順":
+        ev = ev[::-1]
+    return [(i, p, d, k) for k, (i, p, d) in enumerate(ev, 1)]
+
+
+def table_read(recs, half, places, item):
+    rel = R.Relation(lambda w: None, half=half)
+    for k, (i, p, _, _) in enumerate(recs):
+        if k:
+            rel.tick()
+        rel.learn((i, p, WORD))
+    rel.tick()                                           # 問う日（報告の最後の翌日）
+    out = rel.ask(1, (item, None, WORD), list(places))
+    pts = {c: round(float(out["点"].get(c, 0.0)), 6) for c in places}
+    top = sorted(pts.values(), reverse=True)
+    tie = len(top) > 1 and top[0] == top[1]
+    return dict(段=out["段"], 点=pts, 表の答え=out["答え"], 同点=tie, 答え=None if tie else out["答え"])
+
+
+def wave_read(recs, use, places, item, day):
+    m = C.Line(kind="速い")
+    for i, p, d, k in recs:
+        m.put(i, p, d if use == "出来事の日" else k)
+    if NOISE not in m.places:
+        m.places.append(NOISE)
+    s = dict(m.read(item, day))
+    pts = {c: s[c] for c in places}
+    rank = sorted(places, key=lambda c: -pts[c])
+    gap = round(pts[rank[0]] - pts[rank[1]], 4)
+    floor = abs(s[NOISE])
+    return dict(点=pts, 雑音=s[NOISE], 差=gap, 答え=rank[0] if gap > floor else None)
+
+
+def run(names):
+    places = [names["入れ物A"], names["鞄"]]
+    qs = dict(現在=(3, names["鞄"]), 一日目=(1, names["入れ物A"]), 二日目=(2, names["鞄"]))
+    res = dict(版=VERSION, 刻みの波=C.VERSION, 速さ="速い", D=C.D, 問い={k: dict(日=v[0], 期待=v[1]) for k, v in qs.items()}, 順={})
+    for order in ("正順", "逆順"):
+        recs = records(names, order)
+        o = dict(記録=[dict(物=i, 場所=p, 出来事の日=d, 報告の日=k) for i, p, d, k in recs], 方式={})
+        for meth, half in (("元", 1024.0), ("減衰なし", float("inf"))):
+            r = table_read(recs, half, places, names["物"])
+            o["方式"][meth] = {q: dict(r, 当たり=r["答え"] == want, 根拠の日="読まない") for q, (_, want) in qs.items()}
+        for use in ("出来事の日", "報告の日"):
+            o["方式"]["時点・" + use] = {}
+            for q, (day, want) in qs.items():
+                r = wave_read(recs, use, places, names["物"], day)
+                o["方式"]["時点・" + use][q] = dict(r, 当たり=r["答え"] == want, 保留=r["答え"] is None, 根拠の日=day)
+            o["方式"]["時点・" + use]["現在が遠い時"] = {str(d): wave_read(recs, use, places, names["物"], d) for d in (5, 10, 30)}
+        res["順"][order] = o
+    return res
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--words", default=None, help="{物, 入れ物A, 鞄} の実際の語（無ければ記号のまま）")
+    a = ap.parse_args()
+    names = dict(物="物A", 入れ物A="入れ物A", 鞄="鞄")
+    if a.words:
+        with open(a.words, encoding="utf-8") as f:
+            names.update(json.load(f))
+    res = run(names)
+    with open(a.out, "w", encoding="utf-8") as f:
+        json.dump(res, f, ensure_ascii=False, indent=1)
+    sha = hashlib.sha256(open(a.out, "rb").read()).hexdigest()[:12]
+    lab = {names["入れ物A"]: "入れ物A", names["鞄"]: "鞄", None: "保留"}
+    o = sys.stdout.buffer
+    o.write(("%s / 出力 sha256 %s\n" % (VERSION, sha)).encode("utf-8"))
+    for order, r in res["順"].items():
+        for meth, qs in r["方式"].items():
+            row = []
+            for q in ("現在", "一日目", "二日目"):
+                x = qs[q]
+                pts = ", ".join("%s %s" % (lab[c], v) for c, v in x["点"].items())
+                row.append("%s→%s%s（%s）" % (q, lab[x["答え"]], "○" if x["当たり"] else "×", pts))
+            far = ""
+            if "現在が遠い時" in qs:
+                far = " / 遠い現在 " + ", ".join("%s日→%s（差 %s）" % (d, lab[v["答え"]], v["差"]) for d, v in qs["現在が遠い時"].items())
+            o.write(("%s・%s: %s%s\n" % (order, meth, " / ".join(row), far)).encode("utf-8"))
+
+
+if __name__ == "__main__":
+    main()
