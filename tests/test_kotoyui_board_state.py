@@ -7,6 +7,9 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "past"))
 import i48ak_teach as AK  # noqa: E402
 import kotoyui_board_state as ST  # noqa: E402
+import i48ab_long_grain as G  # noqa: E402
+import i48ad_lookahead as AD  # noqa: E402
+from test_i48ab_long_grain import CB, FB, sent  # noqa: E402
 from test_i48ap_ar import model  # noqa: E402
 
 KEYS = [("先生", "NOUN"), ("散歩", "NOUN"), ("行く", "VERB")]
@@ -67,3 +70,39 @@ def test_check_catches_changed_file(tmp_path):
         assert False
     except AssertionError as e:
         assert "一覧と違う" in str(e)
+
+
+def fresh():
+    """材料から作り直した S と fill（学びの間に振られた番号は持っていない）。"""
+    S = G.AttrSpace(CB, G.Func(FB), 256, bands=("B", "C", "D"))
+    fill = AD.Fill(S)
+    for n in ("犬", "猫", "友達", "先生") * 3:
+        fill.see(sent(n))
+    return S, fill
+
+
+def test_load_into_rebuilt_space(tmp_path):
+    """v0.2: 作り直した S で読んでも同じ点（番号の表を戻す）。番号の順をわざと変えた S でも同じ。"""
+    m = model()
+    before = scores(m)
+    p = str(tmp_path / "board.pkl")
+    meta = ST.save(m, p)
+    assert meta["番号の数"] == len(m.S.idx) > 0
+    S, fill = fresh()
+    m2 = ST.load(p, S, fill)
+    assert m2.S is S and S.idx == m.S.idx and same(scores(m2), before)
+    S3, fill3 = fresh()
+    S3.attrs("行く", "VERB"), S3.attrs("散歩", "NOUN")       # 学びと違う順で先に番号が振られた S
+    try:
+        ST.load(p, S3, fill3)
+        ok = S3.idx == m.S.idx
+    except AssertionError as e:
+        ok = "違う番号" in str(e)
+    assert ok
+    S4, fill4 = fresh()
+    fill4.toks.clear()
+    try:
+        ST.load(p, S4, fill4)
+        assert False
+    except AssertionError as e:
+        assert "詰め物の表" in str(e)
