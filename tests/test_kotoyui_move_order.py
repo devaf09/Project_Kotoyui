@@ -1,0 +1,47 @@
+"""移動の順の読み出し v0.1 の確かめ（解析は手作りの並び。GiNZA は使わない）。"""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import kotoyui_move_order_run as M  # noqa: E402
+
+
+def line(time, obj, a, b, wrong_head=False):
+    """「（時点、）obj を a から b に 移した。」の解析の並び。wrong_head: を の語を述語でなく a に掛ける（解析の外れの真似）。"""
+    toks, n = [], 0
+
+    def add(lemma, upos, head, dep):
+        nonlocal n
+        n += 1
+        toks.append([n, lemma, upos, head, dep, lemma])
+        return n
+
+    if time:
+        add(time, "ADV", -1, "advmod"), add("、", "PUNCT", n, "punct")
+    o = add(obj, "NOUN", -1, "obj"), add("を", "ADP", n, "case")
+    f = add(a, "NOUN", -1, "obl"), add("から", "ADP", n, "case")
+    t = add(b, "NOUN", -1, "obl"), add("に", "ADP", n, "case")
+    root = add("移す", "VERB", 0, "ROOT")
+    for x in toks:
+        if x[3] == -1:
+            x[3] = f[0] if wrong_head and x[0] == o[0] else root
+    return [tuple(x) for x in toks]
+
+
+def test_extract_by_particles_even_with_wrong_head():
+    e = M.extract(line("朝", "甲", "い", "ろ"))
+    assert (e["対象"], e["出発"], e["到着"], e["時点"], e["述語に掛かる"]) == ("甲", "い", "ろ", "朝", 3)
+    e = M.extract(line(None, "甲", "い", "ろ", wrong_head=True))
+    assert (e["対象"], e["出発"], e["到着"], e["時点"], e["述語に掛かる"]) == ("甲", "い", "ろ", None, 2)
+
+
+def test_chain_only_when_unique():
+    ex = [dict(出発="ろ", 到着="は"), dict(出発="い", 到着="ろ"), dict(出発="は", 到着="に")]
+    assert M.chain(ex) == ["い", "ろ", "は", "に"]
+    assert M.chain([dict(出発="い", 到着="ろ"), dict(出発="ろ", 到着="い")]) is None      # 往復は始まりが決まらない
+    assert M.chain([dict(出発=None, 到着="ろ")]) is None
+
+
+def test_questions_and_summary_shape():
+    qs = M.questions("甲", ["朝", "昼", "夕方"])
+    assert len(qs) == 7 and [q["鎖の位置"] for q in qs] == [3, 1, 2, 2, 1, 2, 3]
