@@ -20,11 +20,16 @@
   報告の日   上の「報告の日」の句（出来事の日の欄に上書きしない）
   予定か実行か 根の見出し語・品詞と、根に付く aux・cop の表の形をそのまま（判定しない）
   指示の語   既存の入口の指示の候補は使っていない（未使用と書く）
-手で置いた値: 形の合図 4 つ、場所の候補の助詞 4 つ、述語の印（VERB か、cop の付く名詞の根）。
+v0.2（研究担当 #1052）: 時の句に acl で掛かる動詞（「物Aを移した翌日」の 移した）を「基準の条件」として残す
+  （述語の見出し語、その動詞の目的語の句、その動詞に付く時の候補の句、原文）。本文側の出来事の候補とは別の欄。
+  行ごとに「出来事」の欄（述語の見出し語・目的語の句・付く時の候補の句）を足す。
+  「条件に合う先の出来事」: 前の行の出来事のうち、述語の見出し語が同じで、条件に目的語が在れば目的語の句が重なり、
+  条件に時の句が在れば時の句が重なる物（照らし合わせは文字の一致だけ。観測の欄で、答えには使わない）。
+手で置いた値: 形の合図 4 つ、場所の候補の助詞 4 つ、述語の印（VERB か、cop の付く名詞の根）。v0.2 で、条件の照らし合わせを文字の一致にした事。
 """
 from __future__ import annotations
 
-VERSION = "時の欄 v0.1"
+VERSION = "時の欄 v0.2"
 PLACE_CASES = ("に", "へ", "から", "で")
 SLOT_RELS = ("obl", "advmod", "nmod")
 
@@ -49,6 +54,30 @@ def _is_pred(t, kids):
     return t[3] == 0 and any(c[4] == "cop" for c in kids.get(t[0], []))
 
 
+def _text(h, by, kids, drop=("case", "punct")):
+    return "".join(by[i][5] for i in sorted(_sub(h[0], kids)) if not (by[i][3] == h[0] and by[i][4] in drop))
+
+
+def _event(t, by, kids, time_texts):
+    objs = [_text(c, by, kids) for c in kids.get(t[0], []) if c[4] == "obj"]
+    days = [time_texts[c[0]] for c in kids.get(t[0], []) if c[0] in time_texts]
+    return dict(述語=t[1], 物=objs, 日の句=days)
+
+
+def match(cond, events):
+    """基準の条件に合う先の出来事（文字の一致だけ）。"""
+    out = []
+    for e in events:
+        if e["述語"] != cond["述語"]:
+            continue
+        if cond["物"] and not set(cond["物"]) & set(e["物"]):
+            continue
+        if cond["日の句"] and not set(cond["日の句"]) & set(e["日の句"]):
+            continue
+        out.append(e)
+    return out
+
+
 def read_line(no, toks, before=()):
     """1 行（1 文か数文）の語の並び → 時の欄。before = 前の行の read_line の結果の並び。"""
     by, kids = {t[0]: t for t in toks}, _kids(toks)
@@ -60,7 +89,8 @@ def read_line(no, toks, before=()):
                     report.append(dict(行=no, 句="".join(by[i][5] for i in sorted(_sub(c[0], kids)) if not (by[i][3] == c[0] and by[i][4] == "case")), 掛かる先=t[1]))
     reports = report + [r for b in before for r in b["報告の日"]]
     events = [dict(行=b["行"], 述語=p) for b in before for p in b["述語"]]
-    slots = []
+    full = [dict(e, 行=b["行"]) for b in before for e in b.get("出来事", [])]
+    slots, time_texts = [], {}
     for h in toks:
         head = by.get(h[3])
         if h[4] not in SLOT_RELS or head is None or not _is_pred(head, kids) or h[2] == "PUNCT":
@@ -94,8 +124,20 @@ def read_line(no, toks, before=()):
         s = dict(行=no, 句=text, 頭=h[1], 品詞=h[2], 掛かり方=h[4], 助詞=cases, 掛かる先=head[1], 形の合図=sig, 候補=cand, 確定した日="未解決")
         if "時" in cand:
             s["基準の候補"] = dict(先の出来事=events, 報告の日=reports, 発話の日=True)
-        slots.append(s)
+            time_texts[h[0]] = _text(h, by, kids)
+        slots.append((h, s))
+    for h, s in slots:
+        if "時" not in s["候補"]:
+            continue
+        conds = []
+        for c in kids.get(h[0], []):
+            if c[4] == "acl" and c[2] == "VERB":
+                cond = dict(_event(c, by, kids, time_texts), 原文=_text(c, by, kids, drop=("punct",)))
+                conds.append(dict(cond, 条件に合う先の出来事=[dict(行=e["行"], 述語=e["述語"], 物=e["物"], 日の句=e["日の句"]) for e in match(cond, full)]))
+        s["基準の条件"] = conds
+    slots = [s for _, s in slots]
+    preds_full = [_event(t, by, kids, time_texts) for t in toks if t[2] == "VERB" and t[4] in ("ROOT", "conj")]
     roots = [t for t in toks if t[3] == 0]
     plan = [dict(根=r[1], 品詞=r[2], 付く語=[c[5] for c in kids.get(r[0], []) if c[4] in ("aux", "cop")]) for r in roots]
     preds = [t[1] for t in toks if t[2] == "VERB" and t[4] in ("ROOT", "acl", "advcl", "conj")]
-    return dict(版=VERSION, 行=no, 欄=slots, 報告の日=report, 予定か実行か=plan, 述語=preds, 指示の語="未使用")
+    return dict(版=VERSION, 行=no, 欄=slots, 報告の日=report, 予定か実行か=plan, 述語=preds, 出来事=preds_full, 指示の語="未使用")

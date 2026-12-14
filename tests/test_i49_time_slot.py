@@ -36,3 +36,20 @@ def test_report_day_is_separate_and_adverb_gets_bases():
 def test_plain_place_is_not_time():
     s = TS.read_line(1, RIGHT)["欄"]
     assert s[0]["句"] == "右" and s[0]["候補"] == ["場所"] and "基準の候補" not in s[0]
+
+
+def test_condition_from_acl_verb():
+    """v0.2: 「物Aを移した翌日」の 移した を基準の条件に残し、同じ述語・同じ目的語の先の出来事だけを合う行にする。"""
+    l1 = [(1, "物", "NOUN", 2, "compound", "物"), (2, "a", "NOUN", 4, "obj", "A"), (3, "を", "ADP", 2, "case", "を"), (4, "移す", "VERB", 0, "ROOT", "移し")]
+    l2 = [(1, "手紙", "NOUN", 3, "obj", "手紙"), (2, "を", "ADP", 1, "case", "を"), (3, "移す", "VERB", 0, "ROOT", "移し")]
+    q = [(1, "物", "NOUN", 2, "compound", "物"), (2, "a", "NOUN", 4, "obj", "A"), (3, "を", "ADP", 2, "case", "を"),
+         (4, "移す", "VERB", 6, "acl", "移し"), (5, "た", "AUX", 4, "aux", "た"), (6, "翌日", "NOUN", 9, "obl", "翌日"),
+         (7, "どこ", "PRON", 9, "obl", "どこ"), (8, "に", "ADP", 7, "case", "に"), (9, "ある", "VERB", 0, "ROOT", "あり")]
+    a = TS.read_line(1, l1)
+    b = TS.read_line(2, l2, [a])
+    assert a["出来事"] == [dict(述語="移す", 物=["物A"], 日の句=[])] and b["出来事"][0]["物"] == ["手紙"]
+    r = TS.read_line("問い", q, [a, b])
+    s = [x for x in r["欄"] if "時" in x["候補"]][0]
+    c = s["基準の条件"][0]
+    assert c["述語"] == "移す" and c["物"] == ["物A"] and c["原文"] == "物Aを移した"
+    assert [e["行"] for e in c["条件に合う先の出来事"]] == [1]
