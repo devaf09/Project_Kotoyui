@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 817 個。
+全部で 818 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -515,6 +515,7 @@
 | `kotoyui_time_point_run.py` | 時刻の核の診断口: 外から与えた時点で、刻みの波と整数の所在を比べる（328 節、掲示板 #789。329 節で 虚部 を足した、#792。330 節で (C) を足した、#795）。既定は変えない。 |
 | `kotoyui_time_slot_loop_run.py` | 時の欄を最小の認知循環の入口の横に置き、欄が循環の記録まで届くかを確かめる（研究担当 #1049、測る側の claude、開発用）。 |
 | `kotoyui_time_slot_run.py` | 時の欄 v0.1 の読み出し（研究担当 #1046、測る側の claude、開発用）。 |
+| `kotoyui_time_source_run.py` | 時の欄と報告の経路を、別々に作ったまま同じ文・述語に照らす（研究担当 #1117、測る側の claude、開発用、1 回）。部品は変えない。 |
 | `kotoyui_wave_parser_run.py` | 波の解析 v0.1（intervention/kotoyui_wave_parser.py）を、GiNZA を先生にして覚えさせ、覚えていない文で GiNZA と照らして点を数える。 |
 | `kotoyui_word_base_core.py` | 語の性質の経験 v0.1（研究担当 #868・#871、責任者 12/12 23:01「決まりを足さず、経験や聞き返しで語の性質を学ぶ」。道具の中だけ、通常入口は変えない）。 |
 | `kotoyui_word_base_note_run.py` | 前の行に基準の候補が在る時、既存の「出来事の控え v0.1」で、何をどうするよう求めたかが読めているかを見る（研究担当 #882、観測だけ）。 |
