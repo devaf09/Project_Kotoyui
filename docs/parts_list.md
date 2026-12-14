@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 808 個。
+全部で 809 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -474,6 +474,7 @@
 | `kotoyui_elision_run.py` | 話を移す行の後の省略文に、開いた問いがどう当たるかを見る（研究担当 #947・#948・#952、道具の中だけ、開発用の観測 1 回）。 |
 | `kotoyui_ledger_entry_other_run.py` | 入口から表へ v0.1 を、別の題材で確かめる（研究担当 #1077、測る側の claude、開発用）。部品は変えない。 |
 | `kotoyui_ledger_entry_run.py` | 入口から所在の記録の表への小試験（研究担当 #1074、測る側の claude、開発用）。 |
+| `kotoyui_ledger_entry_swap_run.py` | 先の場所の語だけを置き換えた写し（研究担当 #1080、測る側の claude、開発用）。部品も入口の規則も変えない。 |
 | `kotoyui_move_order_run.py` | 同じ物の 3 回の移動を、行の順を入れ替えて渡した時の読み出し（研究担当 #972・#976 の G、379 節）。観測の道具。 |
 | `kotoyui_open_question_core.py` | 開いた問い v0.1（研究担当 #919、責任者の「開いた問い」の案に対応。道具の中だけ、通常入口は変えない）。 |
 | `kotoyui_open_question_run.py` | 開いた問いの口の有無を、同じ入力・同じ保存状態で比べる（研究担当 #919、道具の中だけ、開発用の比較 1 回）。 |
