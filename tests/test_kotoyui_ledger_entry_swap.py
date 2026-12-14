@@ -11,6 +11,6 @@ PLAN = [(1, "x", "NOUN", 3, "obj", "x"), (2, "を", "ADP", 1, "case", "を"), (3
 def test_two_groups_keep_only_numeric_lines_and_copies():
     seen = []
     res = S.run({"元": "p", "先": "q"}, lambda s: seen.append(s) or PLAN)
-    assert list(res["群"]) == ["元の語", "置換"]
+    assert list(res["群"]) == ["元の語", "置換", "元も置換"]
     assert set(res["群"]["置換"]["文"]) == set(S.KEEP_LINES) and set(res["群"]["置換"]["写し"]) == set(S.KEEP_COPIES)
-    assert any(S.SWAP_DST in s for s in seen)
+    assert any(S.SWAP_DST in s for s in seen) and any(S.SWAP_SRC in s for s in seen)
