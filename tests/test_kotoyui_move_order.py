@@ -55,3 +55,10 @@ def test_time_marked_wrapper_only_touches_bare_head_word():
     assert w("朝、甲を移した？")[0] == adv[0]                                   # 問いの文は変えない
     plain = [(1, "甲", "NOUN", 3, "obj", "甲"), (2, "を", "ADP", 1, "case", "を"), (3, "移す", "VERB", 0, "ROOT", "移し")]
     assert M.time_marked(lambda text: plain)("甲を移した。") == plain            # 読点の前の語が無ければ変えない
+
+
+def test_judge_same_rule_as_core_margin():
+    assert M.judge({}) == ("未確定", None)
+    assert M.judge({"い": 1.0, "ろ": -0.002}) == ("回答", "い")                      # 0 以下の候補は数えない
+    assert M.judge({"い": 1.0, "ろ": 0.99}) == ("割れ", None)
+    assert M.judge({"い": 1.0, "ろ": 0.5}) == ("回答", "い")
