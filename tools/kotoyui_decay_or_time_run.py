@@ -20,6 +20,10 @@ v0.2（研究担当 #1026 の (ii)）: 2 つ目の例「二」を足す。1 日�
   観測「向き」: 刻みの波の重なりの虚部（位相のずれの sin の平均）の符号を、場所ごとに残す。
   記録が問いの日より前か後かを表す既存の手掛かりに成るかを見るだけで、点数には使わない（新しい重みは置かない）。
   1 つ目の例「一」は v0.1 と同じ（出力も同じ欄に、対照と向きを足しただけ）。
+v0.3（研究担当 #1032）: 3 つ目の例「三」を足す。1 日目は入れ物A、6 日目に鞄へ移し、12 日目に入れ物A へ戻す。
+  問いは 0・4・6・10・12・30 日目（期待は 不明・入れ物A・鞄・鞄・入れ物A・入れ物A）。入れ物A の根拠の日は 4 日目なら 1、12 日目以降なら 12。
+  刻みの波の読み（近さ）は、どの記録を根拠にしたかを出さないので、根拠の日は「未測定」と書く（v0.2 までは問いの日を書いていた。誤解を招く為に直す）。
+  採点側の対照「時点順」は、問いの日より後の記録を除いて出来事の日が一番遅い物を取る単純な基準。読み分けの条件の確かめで、波の成績には数えない。
 手で置いた値: 刻みの波は 323 節の「速い」（素数 2〜47 の 15 本、D 2048）。報告ごとに 1 日進める事。保留の線（記録の無い場所の強さの絶対値の最大）。
 """
 from __future__ import annotations
@@ -36,18 +40,21 @@ import i49e_relation as R  # noqa: E402
 import i49zzzzz_time_clock as C  # noqa: E402
 import numpy as np  # noqa: E402
 
-VERSION = "時点で読むか薄れで読むか v0.2"
+VERSION = "時点で読むか薄れで読むか v0.3"
 WORD = "中"
 NOISE = "（記録の無い場所）"
 
 
-MOVE_DAY = dict(一=2, 二=6)
+MOVE_DAY = dict(一=2, 二=6, 三=6)
+BACK_DAY = dict(三=12)
 
 
 def records(names, order, case="一"):
     """→ [(物, 場所, 出来事の日, 報告の日)]。報告の日 = 報告の順（1 から）。"""
     item, a, b = names["物"], names["入れ物A"], names["鞄"]
     ev = [(item, a, 1), (item, b, MOVE_DAY[case])]
+    if case in BACK_DAY:
+        ev.append((item, a, BACK_DAY[case]))
     if order == "逆順":
         ev = ev[::-1]
     return [(i, p, d, k) for k, (i, p, d) in enumerate(ev, 1)]
@@ -93,7 +100,10 @@ def last_before(recs, day):
 def questions(names, case):
     if case == "一":
         return dict(現在=(3, names["鞄"]), 一日目=(1, names["入れ物A"]), 二日目=(2, names["鞄"]))
-    return {"0日目": (0, None), "4日目": (4, names["入れ物A"]), "6日目": (6, names["鞄"]), "10日目": (10, names["鞄"])}
+    qs = {"0日目": (0, None), "4日目": (4, names["入れ物A"]), "6日目": (6, names["鞄"]), "10日目": (10, names["鞄"])}
+    if case == "三":
+        qs.update({"12日目": (12, names["入れ物A"]), "30日目": (30, names["入れ物A"])})
+    return qs
 
 
 def run(names, case="一"):
@@ -110,7 +120,7 @@ def run(names, case="一"):
             o["方式"]["時点・" + use] = {}
             for q, (day, want) in qs.items():
                 r = wave_read(recs, use, places, names["物"], day)
-                o["方式"]["時点・" + use][q] = dict(r, 当たり=r["答え"] == want, 保留=r["答え"] is None, 根拠の日=day)
+                o["方式"]["時点・" + use][q] = dict(r, 当たり=r["答え"] == want, 保留=r["答え"] is None, 根拠の日="未測定")
             if case == "一":
                 o["方式"]["時点・" + use]["現在が遠い時"] = {str(d): wave_read(recs, use, places, names["物"], d) for d in (5, 10, 30)}
         o["方式"]["対照・時点順"] = {q: dict(答え=last_before(recs, day), 当たり=last_before(recs, day) == want, 根拠の日=max([d for _, _, d, _ in recs if d <= day], default=None))
@@ -128,7 +138,7 @@ def main():
     if a.words:
         with open(a.words, encoding="utf-8") as f:
             names.update(json.load(f))
-    res = dict(一=run(names, "一"), 二=run(names, "二"))
+    res = dict(一=run(names, "一"), 二=run(names, "二"), 三=run(names, "三"))
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
     sha = hashlib.sha256(open(a.out, "rb").read()).hexdigest()[:12]
