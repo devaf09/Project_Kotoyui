@@ -29,3 +29,16 @@ def test_event_day_wave_splits_the_days():
 
 def test_deterministic():
     assert T.run(N) == T.run(N)
+
+
+def test_last_before_control():
+    recs = T.records(N, "逆順", "二")
+    assert [T.last_before(recs, d) for d in (0, 4, 6, 10)] == [None, "入れ物A", "鞄", "鞄"]
+
+
+def test_direction_sign_in_case_two():
+    """虚部の符号: 問いの日より前の記録は負、後の記録は正（この例の範囲で）。"""
+    res = T.run(N, "二")["順"]["正順"]["方式"]["時点・出来事の日"]
+    assert res["4日目"]["向き"]["入れ物A"] < 0 < res["4日目"]["向き"]["鞄"]
+    assert all(v > 0 for v in res["0日目"]["向き"].values())
+    assert all(v < 0 for v in res["10日目"]["向き"].values())
