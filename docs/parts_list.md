@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 819 個。
+全部で 820 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -470,6 +470,7 @@
 | `kotoyui_bot_cli.py` | 小さな BOT の入口 v0.1 を、手で話しかけて試す道具。 |
 | `kotoyui_bot_compare_run.py` | BOT の節目の比較: 同じ短い固定台本を、直前版の核と候補版の核に、経験が空の同じ初期条件で流して並べる（研究担当 #869・#874、開発用）。 |
 | `kotoyui_correction_entry_run.py` | 訂正と移動の入口の読み出し（研究担当 #1068、測る側の claude、開発用、既存の部品だけ）。 |
+| `kotoyui_date_form_variants_run.py` | 日付の形の変種と保留の仮集計（研究担当 #1125、438 節の候補（1）、測る側の claude、開発用、1 回）。部品は変えない。 |
 | `kotoyui_day_entry_run.py` | 文から出来事の日を取り出す入口が、今の解析でどこまで取れるか（研究担当 #1038、測る側の claude、開発用の読み出し）。 |
 | `kotoyui_decay_or_time_run.py` | 所在の記録を、薄れで読むか、時点で読むか（研究担当 #1022 の (a)、測る側の claude、開発用の比較）。 |
 | `kotoyui_elision_run.py` | 話を移す行の後の省略文に、開いた問いがどう当たるかを見る（研究担当 #947・#948・#952、道具の中だけ、開発用の観測 1 回）。 |
