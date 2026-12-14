@@ -42,3 +42,12 @@ def test_direction_sign_in_case_two():
     assert res["4日目"]["向き"]["入れ物A"] < 0 < res["4日目"]["向き"]["鞄"]
     assert all(v > 0 for v in res["0日目"]["向き"].values())
     assert all(v < 0 for v in res["10日目"]["向き"].values())
+
+
+def test_case_three_records_and_control():
+    recs = T.records(N, "逆順", "三")
+    assert [(p, d) for _, p, d, _ in recs] == [("入れ物A", 12), ("鞄", 6), ("入れ物A", 1)]
+    assert [T.last_before(recs, d) for d in (0, 4, 6, 10, 12, 30)] == [None, "入れ物A", "鞄", "鞄", "入れ物A", "入れ物A"]
+    r = T.run(N, "三")["順"]["正順"]["方式"]
+    assert r["対照・時点順"]["4日目"]["根拠の日"] == 1 and r["対照・時点順"]["30日目"]["根拠の日"] == 12
+    assert r["時点・出来事の日"]["4日目"]["根拠の日"] == "未測定"
