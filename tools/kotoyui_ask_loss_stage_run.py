@@ -143,7 +143,7 @@ def correct(field, ans, right, opened, need_rows):
     return isinstance(ans, list) and sorted(map(str, ans)) == sorted(map(str, right))
 
 
-def score_one(parse, L, rows, truth_rows, ask, text, r3):
+def score_one(parse, L, rows, truth_rows, ask, text, r3, swap=None):
     name, field, want, need, right, src = ask
     out = dict(名=name, 段0=src, 抜けた段=[], 初めて抜けた段=None, 混入=[], 注記=[])
     if src == "未対応":
@@ -174,6 +174,8 @@ def score_one(parse, L, rows, truth_rows, ask, text, r3):
         ans, hit, opened = None, [], []
     else:
         hit, ans, raw = reached(L, rows, q, q["欄"])
+        if swap is not None:  # 模擬だけ: 最後の答えを入れ替える
+            ans = swap
         opened = raw.get("開いた", []) if q["欄"] != "有無" else []
     need_rows = sorted(need)
     miss = [i for i in need_rows if i not in hit]
