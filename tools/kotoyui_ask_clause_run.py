@@ -73,7 +73,7 @@ def run(parse):
         res["例"][name] = dict(返事=text, 部分={p: compare(q_items, content(ws)) for p, ws in ps.items()})
     for pname, (a, b) in PAIRS.items():
         res["対"][pname] = {}
-        for p in set(res["例"][a]["部分"]) & set(res["例"][b]["部分"]):
+        for p in [x for x in res["例"][a]["部分"] if x in res["例"][b]["部分"]]:
             res["対"][pname][p] = {}
             for op in WW.OPS:
                 da, db = (res["例"][x]["部分"][p][op]["差_缶引く籠"] for x in (a, b))
