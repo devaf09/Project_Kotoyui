@@ -28,6 +28,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "intervention"))
+import kotoyui_ask_answer_check_run as AC  # noqa: E402
 import kotoyui_ask_exist_ref_run as ER  # noqa: E402
 import kotoyui_ask_loss_stage_run as T  # noqa: E402
 import kotoyui_ask_question_read_run as QR  # noqa: E402
@@ -58,6 +59,9 @@ REC18, REC20 = "18日、鞄に入れた。", "20日、鞄に入れた。"
 Q18, Q20 = "18日、消しゴムを鞄に入れましたか？", "20日、消しゴムを鞄に入れましたか？"
 V18, V20 = ("消しゴム", "鞄", 18), ("消しゴム", "鞄", 20)
 STOP = ("知らない", "否定")
+# 返事を合わせる前の見比べ（570 節。診断用の対照で、本体には採らない）: 旧 = 見比べない ／ すだけ = 先か日が違えば合わせず別の行 ／ す＋せ = 加えて、履歴に「宛先が合わない」と書く
+FITS = ("旧", "すだけ", "す＋せ")
+FIT_FIELDS = ("先", "日")
 # 場面 = 記録の文と、順に起きる事。("問い", 問いの文, 値) は その問いで照らして聞く行を出す。("返事", 文, 合わせ方) は 直前の問いへの返事を受ける。
 SCENES = {
     "① 覚えていないの直後": dict(記録=[REC18], 手順=[("問い", Q18, V18), ("返事", "覚えていない", "元の行"), ("問い", Q18, V18)]),
@@ -108,7 +112,7 @@ def see(parse, lines, reads, ask, vals, memory, history, scene, mode):
         n = int(str(rid).split("-")[-1])
         if n in QR.answer(L, rows, A.passing(req, p))["開いた"]:
             recv.append([n, p])
-    done = [[h["行"], h["点"]] for h in history if h["場面"] == scene and h["返事の結果"] in STOP] if any(mode[k] for k in ("抑える", "印を足す", "決まり")) else []
+    done = [[h["行"], h["点"]] for h in history if h["場面"] == scene and h["返事の結果"] in STOP and not h.get("宛先が合わない")] if any(mode[k] for k in ("抑える", "印を足す", "決まり")) else []
     shape = list(v["形"][A.MAIN[0]])
     all_done = bool(recv) and all(x in done for x in recv)
     if mode["印を足す"] and all_done:
@@ -130,7 +134,7 @@ def see(parse, lines, reads, ask, vals, memory, history, scene, mode):
                 形=shape, 受けられる行=recv, こちらから聞く行=out_rows, 履歴で除いた=[x for x in recv if x in done] if asks and mode["抑える"] else [], 全部が返答済み=all_done, 実際の発話=0)
 
 
-def take(parse, lines, reads, text, way, last, history, scene):
+def take(parse, lines, reads, text, way, last, history, scene, fit="旧"):
     """返事を受ける。宛先は、直前の問いの「受けられる行」（履歴を見ない）が 1 つの時だけ。"""
     reply = T.N.read_rec(parse(text), True)
     out = dict(返事の文=text, 返事の読み={k: reply.get(k) for k in SHOW}, 解析=[list(t) for t in parse(text)], 合わせ方=way, 宛先=None, 選べない=False, 補った値=None, 履歴に書いた=None)
@@ -142,7 +146,14 @@ def take(parse, lines, reads, text, way, last, history, scene):
     n, p = recv[0]
     res = outcome(reply, p)
     lack = next((r["足りない"] or []) for r in last["表の行"] if r["行"] == n)
-    if way != "元の行" and reply.get("否定"):
+    # 見比べは合わせる前に 1 度だけ（537 節の cmp をそのまま使う。求め = 宛先の行の値、在る値 = 返事の値）
+    seen = {f: AC.cmp(reads[n - 1].get(f), reply.get(f)) for f in FIT_FIELDS}
+    off = [f for f in FIT_FIELDS if seen[f] == "違う"]
+    apart = bool(off) and fit != "旧"
+    out.update(見比べ=seen, 合わない欄=off, 合わせずに別の行=apart)
+    if apart:
+        lines, reads = lines + [text], reads + [dict(reply)]      # 返事の値のまま別の行に足す。補わない
+    elif way != "元の行" and reply.get("否定"):
         new = dict(reply)
         if way == "別の行・補う":
             got = {f: reads[n - 1].get(f) for f in K.FILL if new.get(f) in (None, "") and reads[n - 1].get(f) not in (None, "")}
@@ -153,12 +164,14 @@ def take(parse, lines, reads, text, way, last, history, scene):
         reads = list(reads)
         reads[n - 1] = K.merge(reads[n - 1], reply, lack)
     entry = dict(場面=scene, 行=n, 点=p, 相手="1 人と仮定", 返事の結果=res, 促した者="道具の取り出し" if [n, p] in last["こちらから聞く行"] else "促し無し（相手から）")
+    if off and fit == "す＋せ":
+        entry["宛先が合わない"] = off      # 返事が来た事は残す。この行への返答には数えない
     history.append(entry)
     out.update(宛先=[n, p], 返事の結果=res, 履歴に書いた=entry, 合わせた後の読み={k: reads[n - 1].get(k) for k in K.SHOW})
     return lines, reads, out
 
 
-def play(parse, name, scene, memory, use_history):
+def play(parse, name, scene, memory, use_history, fit="旧"):
     """use_history = 真偽（v0 と同じ）か、MODES の 1 つ。"""
     lines = list(scene["記録"])
     reads = [T.N.read_rec(parse(x), True) for x in lines]
@@ -168,7 +181,7 @@ def play(parse, name, scene, memory, use_history):
             last = see(parse, lines, reads, text, extra, memory, history, name, use_history)
             steps.append(dict(種類="問い", **last))
         else:
-            lines, reads, got = take(parse, lines, reads, text, extra, last, history, name)
+            lines, reads, got = take(parse, lines, reads, text, extra, last, history, name, fit)
             steps.append(dict(種類="返事", **got))
     asks = [s for s in steps if s["種類"] == "問い"]
     first = {}
@@ -176,7 +189,7 @@ def play(parse, name, scene, memory, use_history):
     for i, s in enumerate(asks):
         for x in s["こちらから聞く行"]:
             key = (s["問いの文"], tuple(x))
-            if key in first and any(h["行"] == x[0] and h["点"] == x[1] and h["返事の結果"] in STOP for h in history):
+            if key in first and any(h["行"] == x[0] and h["点"] == x[1] and h["返事の結果"] in STOP and not h.get("宛先が合わない") for h in history):
                 again.append([i + 1, s["問いの文"], x])
             first.setdefault(key, i)
     return dict(記録=scene["記録"], 記録の解析=[[list(t) for t in parse(x)] for x in scene["記録"]], 手順=steps, 履歴=history,

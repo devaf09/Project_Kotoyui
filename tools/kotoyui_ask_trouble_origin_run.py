@@ -28,9 +28,12 @@ import kotoyui_ask_trouble_asked_run as H  # noqa: E402
 import kotoyui_ask_trouble_keep_run as K  # noqa: E402
 import kotoyui_ask_trouble_swap_run as S  # noqa: E402
 
-VERSION = "行の値の由来の観測 v0"
+VERSION = "行の値の由来の観測 v1"  # v1（570 節、研究担当 #1404）: 合わせる前の見比べ 3 通り × 履歴の有無、20 日の問いを足す。v0 と同じ値は 旧・履歴なし の所
 FIELDS = ("物", "先", "日")
-MODE = "履歴なし"     # 選び方は見ない。合わせ方は列で変わらない
+MODE = "履歴なし"     # v0 の見方
+HIST = ("履歴なし", "履歴あり")
+# 人が置く、返事が述べた欄（読めたかを確かめる為だけに使う）
+STATED = {"補う": ("物",), "明示": ("物", "先", "日"), "別の日": ("物", "先", "日")}
 # 名 = (肯定か否定か, 由来の条件, 返事の文, 合わせ方)
 SCENES = {
     "肯定・会話から補う": ("肯定", "補う", "消しゴムを入れたよ", "元の行"),
@@ -74,21 +77,28 @@ def origin(kind, before, reply, after):
     return out
 
 
-def one(parse, name, memory):
+def ask_view(s):
+    return dict(問い=s["問いの文"], 答え=s["口の答え"], 値=s["口の値"], 印=s["印"], 選んだ解き方=s["選んだ解き方"], 近い順=(s["取り出し"] or {}).get("近い順"), 形=s["形"],
+                受けられる行=s["受けられる行"], こちらから聞く行=s["こちらから聞く行"], 履歴で除いた=s["履歴で除いた"], 欠けの点=s["欠けの点"], 表の行=s["表の行"])
+
+
+def one(parse, name, memory, fit="旧", hist=MODE):
     kind, cond, text, way = SCENES[name]
-    scene = dict(記録=[H.REC18], 手順=[("問い", H.Q18, H.V18), ("返事", text, way), ("問い", H.Q18, H.V18)])
-    r = H.play(parse, name, scene, memory, H.MODES[MODE])
-    first, rep, last = r["手順"]
+    scene = dict(記録=[H.REC18], 手順=[("問い", H.Q18, H.V18), ("返事", text, way), ("問い", H.Q18, H.V18), ("問い", H.Q20, H.V20)])
+    r = H.play(parse, name, scene, memory, H.MODES[hist], fit)
+    first, rep, last, other = r["手順"]
     out = dict(種類=kind, 条件=cond, 返事の文=text, 合わせ方=way, 返事の読み=rep["返事の読み"], 返事の解析=rep["解析"], 宛先=rep["宛先"], 返事の結果=rep.get("返事の結果"),
                補った値=rep["補った値"], 履歴=r["履歴"], 前の行=first["表の行"], 後の行=last["表の行"],
                前の口=dict(答え=first["口の答え"], 値=first["口の値"], 印=first["印"]), 後の口=dict(答え=last["口の答え"], 値=last["口の値"], 印=last["印"]),
-               後の問い=dict(選んだ解き方=last["選んだ解き方"], 形=last["形"], 受けられる行=last["受けられる行"], 欠けの点=last["欠けの点"]), 由来=None, 追えたか=False)
+               後の問い=dict(選んだ解き方=last["選んだ解き方"], 形=last["形"], 受けられる行=last["受けられる行"], 欠けの点=last["欠けの点"]), 見比べ=rep.get("見比べ"), 合わない欄=rep.get("合わない欄"), 合わせずに別の行=rep.get("合わせずに別の行"),
+               問い18=ask_view(last), 問い20=ask_view(other), 由来=None, 追えたか=False)
+    out["述べた欄で読めなかった物"] = [f for f in STATED[cond] if not _has(rep["返事の読み"].get(f))]
     if rep["宛先"] is None:
         out["追えない訳"] = "宛先が決まらなかった"
         return out
     n = rep["宛先"][0]
     before = next(x["読み"] for x in first["表の行"] if x["行"] == n)
-    neg = way != "元の行" and bool(rep["返事の読み"].get("否定"))
+    neg = len(last["表の行"]) > len(first["表の行"])      # 別の行に足したか（否定、または見比べで合わなかった肯定）
     if neg:
         added = [x for x in last["表の行"] if x["行"] > len(first["表の行"])]
         after = added[0]["読み"] if len(added) == 1 else None
@@ -97,10 +107,11 @@ def one(parse, name, memory):
         after = next(x["読み"] for x in last["表の行"] if x["行"] == n)
     out["合わせ方の実際"] = "別の行" if neg else "元の行"
     out["由来"] = origin("否定" if neg else "肯定", before, rep["返事の読み"], after)
-    out["追えたか"] = after is not None
+    out["追えたか"] = after is not None and not out["述べた欄で読めなかった物"]      # 述べた欄が読めていない時は、追えたと数えない
     out["元の行は保たれたか"] = {f: next(x["読み"] for x in last["表の行"] if x["行"] == n).get(f) == before.get(f) for f in FIELDS}
     out["別の日をかぶせた"] = (not neg) and out["由来"]["日"]["由来"].startswith("食い違い（返事の値は捨てられた）")
-    out["履歴は日を見ずに書いた"] = bool(r["履歴"]) and _has(rep["返事の読み"].get("日")) and rep["返事の読み"].get("日") != before.get("日")
+    differs = _has(rep["返事の読み"].get("日")) and rep["返事の読み"].get("日") != before.get("日")
+    out["履歴は日を見ずに書いた"] = bool(r["履歴"]) and differs and not r["履歴"][-1].get("宛先が合わない")
     return out
 
 
@@ -130,6 +141,25 @@ def run(parse):
                      元の行が変わった欄={n: [f for f, v in r["元の行は保たれたか"].items() if not v] for n, r in ok.items()},
                      後の口={n: dict(答え=r["後の口"]["答え"], 値=r["後の口"]["値"], 印=r["後の口"]["印"]) for n, r in ok.items()},
                      由来={n: {f: r["由来"][f]["由来"] for f in FIELDS} for n, r in ok.items()})
+    # 570 節: 合わせる前の見比べ 3 通り × 履歴の有無
+    out["見比べ"] = {}
+    for name in SCENES:
+        cell = {}
+        for fit in H.FITS:
+            for hist in HIST:
+                r = R.safe(lambda name=name, fit=fit, hist=hist: one(parse, name, memory, fit, hist))
+                if "問い18" not in r:
+                    out["止まった"]["%s・%s・%s" % (name, fit, hist)] = r.get("止まった") or r.get("追えない訳")
+                cell["%s・%s" % (fit, hist)] = r
+        out["見比べ"][name] = cell
+    key = lambda r: json.dumps([r.get("後の行"), r.get("履歴"), r.get("問い18"), r.get("問い20")], ensure_ascii=False, default=str, sort_keys=True)  # noqa: E731
+    out["数え"]["見比べ"] = dict(
+        三通りで違いが出た場面=[n for n, c in out["見比べ"].items() if len({key(r) for r in c.values()}) > 1],
+        合わない欄={n: c["旧・履歴なし"].get("合わない欄") for n, c in out["見比べ"].items()},
+        見比べの結果={n: c["旧・履歴なし"].get("見比べ") for n, c in out["見比べ"].items()},
+        かぶせた={k: [n for n, c in out["見比べ"].items() if c[k].get("別の日をかぶせた")] for k in ["%s・%s" % (f, h) for f in H.FITS for h in HIST]},
+        履歴が宛先を誤った={k: [n for n, c in out["見比べ"].items() if c[k].get("履歴は日を見ずに書いた")] for k in ["%s・%s" % (f, h) for f in H.FITS for h in HIST]},
+        問い18で聞く行={k: {n: (c[k].get("問い18") or {}).get("こちらから聞く行") for n, c in out["見比べ"].items()} for k in ["%s・%s" % (f, h) for f in H.FITS for h in HIST]})
     return out
 
 
@@ -140,6 +170,9 @@ def lines_of(out):
     rows.append(dict(数え=out["数え"], 対=out["対"]))
     for n, r in out["場面"].items():
         rows.append(dict(場面=n, **{k: v for k, v in r.items() if k != "返事の解析"}))
+    for n, c in out.get("見比べ", {}).items():
+        for k, r in c.items():
+            rows.append(dict(場面=n, 列=k, **{f: r.get(f) for f in ("見比べ", "合わない欄", "合わせずに別の行", "履歴", "由来", "別の日をかぶせた", "履歴は日を見ずに書いた", "元の行は保たれたか", "述べた欄で読めなかった物", "問い18", "問い20")}))
     return rows
 
 
