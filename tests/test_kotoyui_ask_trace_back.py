@@ -75,6 +75,7 @@ def test_lure_rows_are_appended_and_watched(monkeypatch):
     assert B.LURE_ROWS == (6, 7) and len(B.LURES) == 2
     assert g(B.LURES[0]) & g(B.QUESTION) == set() and g(B.LURES[1]) & g(B.QUESTION) == {"丸い"}
     assert g(B.LURES[0]) & g(B.HABIT) and all(g(x) & g(k) for x in B.LURES[:1] for k in (B.KEYS["2 類推"][0],))
+    assert "いる" not in B.LURES[0] and g(B.LURES[0]) & g(B.KEYS["2b 類推・字の重ならない言い換え"][0]) == set()
     monkeypatch.setattr(B, "LURE_ON", True)
     r = B.rows_of("1 直接")
     assert len(r) == 7 and r[:5] == [B.HABIT, B.OTHERS[0], B.OTHERS[1], B.KEYS["1 直接"][0], B.OTHERS[2]] and tuple(r[5:]) == B.LURES
