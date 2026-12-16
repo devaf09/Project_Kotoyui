@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 877 個。
+全部で 878 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -502,6 +502,7 @@
 | `kotoyui_ask_trouble_asked_run.py` | 聞いた履歴が無い時と在る時で、同じ問いの繰り返しと、新しい返事の受け入れがどう変わるかの診断（研究担当 #1393 の（き）、測る側の claude、1 回）。 |
 | `kotoyui_ask_trouble_keep_run.py` | 解けた時の形と解き方を、道具が自分で経験の組に足すと、次の別件の動作が変わるかの診断（研究担当 #1387 の（カ）、測る側の claude、1 回）。 |
 | `kotoyui_ask_trouble_origin_run.py` | 行の値が、会話のどちらから来たか（元の記録か、返事か）を、保存する値だけで追えるかの観測（研究担当 #1401、測る側の claude、1 回）。 |
+| `kotoyui_ask_trouble_outcome_run.py` | 確認の結末を、埋まった時も埋まらなかった時も診断用の写しに残せるかの観測（研究担当 #1416 の（に）、測る側の claude、1 回）。 |
 | `kotoyui_ask_trouble_recall_run.py` | 困り方の形を手掛かりに、教えた少数の経験から解き方を取り出せるかの診断（持ち主 12-17 の考え、測る側の claude、1 回）。 |
 | `kotoyui_ask_trouble_swap_run.py` | 教える経験だけを差し替えると、同じ問いで動作が変わるかの診断（556 節の次の案、測る側の claude、1 回）。 |
 | `kotoyui_ask_unaddressed2_run.py` | 開いていない問いの名指しと、誤った相手が有効な記録の時を足して、宛先の無い返事の結び先を数える（研究担当 #1250、490 節の次の候補（1）、測る側の claude、1 回）。 |
