@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 851 個。
+全部で 852 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -474,6 +474,7 @@
 | `kotoyui_ask_loss_stage_run.py` | 要る情報が初めて抜けた段を数える物差しを、既出の U・V・W の 24 問で確かめる（研究担当 #1235、481 節の次の（1）、測る側の claude、1 回）。 |
 | `kotoyui_ask_neg_source_run.py` | 506 節の、否定の付く先を出所付きで残す状態と印を、未見の文の組で 1 度だけ確かめる（研究担当 #1281、測る側の claude、1 回）。 |
 | `kotoyui_ask_np_dst_run.py` | 名詞句の先を「の」で繋がる名詞ごと持つ読みを、記録・問いの片側と両方で比べる（研究担当 #1227、476 節の次の候補（1）、測る側の claude、1 回）。 |
+| `kotoyui_ask_question_entry_run.py` | 問いの入口の診断: 既存の問いの読みが、どの段で 対象・時点・求める情報 を失うか（研究担当 #1302、測る側の claude、1 回）。 |
 | `kotoyui_ask_question_read_run.py` | 問いの文から 日・先・尋ねる欄 を取る読み（研究担当 #1197、464 節の次の候補（1）、測る側の claude、開発用、1 回）。 |
 | `kotoyui_ask_question_unseen_run.py` | 問いの読み v0 を、係り受けを見る前に固定した未見の言い回しで数え直す（研究担当 #1202、466 節の次の候補（1）、測る側の claude、開発用、1 回）。 |
 | `kotoyui_ask_record_rules_run.py` | 記録の文の読みに 2 つの規則を足した時の切り分け（研究担当 #1207、468 節の次の候補（1）、測る側の claude、開発用、1 回）。 |
