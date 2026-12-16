@@ -145,6 +145,20 @@ def run(parse):
     return res
 
 
+def lines_of(res):
+    """印字する行。問いの名は「問いの名」に入れる（読みの欄「問い」と重ねない）。"""
+    out = []
+    for gname, g in res["組"].items():
+        out.append(dict(組=gname, 場面=g["場面"]))
+        for qn, v in g["問い"].items():
+            out.append(dict(組=gname, 問いの名=qn, **{k: v.get(k) for k in ("問い", "答え", "開いた", "止まった")}))
+        for k, v in g["別枠"].items():
+            out.append(dict(組=gname, 別枠=k, **{s: v.get(s) for s in ("経過", "後", "残る", "止まった")}))
+    for k, v in res["返事の読み"].items():
+        out.append(dict(返事=k, **v))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
@@ -154,16 +168,9 @@ def main():
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
     o = sys.stdout.buffer
-    w = lambda x: o.write((json.dumps(x, ensure_ascii=False) + "\n").encode("utf-8"))  # noqa: E731
     o.write(("%s / 出力 sha256 %s\n" % (VERSION, hashlib.sha256(open(a.out, "rb").read()).hexdigest()[:12])).encode("utf-8"))
-    for gname, g in res["組"].items():
-        w(dict(組=gname, 場面=g["場面"]))
-        for qn, v in g["問い"].items():
-            w(dict(組=gname, 問い=qn, **{k: v.get(k) for k in ("問い", "答え", "開いた", "止まった")}))
-        for k, v in g["別枠"].items():
-            w(dict(組=gname, 別枠=k, **{s: v.get(s) for s in ("経過", "後", "残る", "止まった")}))
-    for k, v in res["返事の読み"].items():
-        w(dict(返事=k, **v))
+    for x in lines_of(res):
+        o.write((json.dumps(x, ensure_ascii=False) + "\n").encode("utf-8"))
 
 
 if __name__ == "__main__":
