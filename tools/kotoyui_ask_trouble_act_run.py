@@ -32,7 +32,7 @@ import kotoyui_ask_question_read_run as QR  # noqa: E402
 import kotoyui_ask_recall_cross_run as R  # noqa: E402
 import kotoyui_ask_trouble_recall_run as TR  # noqa: E402
 
-VERSION = "取り出した解き方を口に渡す診断 v1"  # v1: 経験の組を引数で受ける。経験の読みの細目を出力に足す（判断は v0 と同じ）
+VERSION = "取り出した解き方を口に渡す診断 v2"  # v2: 残した形を直に受ける入口 kept を足す（559 節）。v1: 経験の組を引数で受ける。経験の読みの細目を出力に足す（判断は v0 と同じ）
 ASKING = "その点を聞く"
 PASSABLE = ("物", "先", "日")
 MAIN = ("分離", "直接")
@@ -89,15 +89,16 @@ def grade(kind, how, a):
 def detail(b):
     """経験の読みの細目（どこで見込みと違ったかを後から辿る為）。"""
     if "v" not in b:
-        return dict(止まった=b.get("止まった"))
+        return dict(形=b["形"], 解き方=b["how"], 中身=b["中身"], 残した物=True) if "形" in b else dict(止まった=b.get("止まった"))
     v, x = b["v"], b["v"]["口"][TR.MOUTH]
     return dict(形=b["形"], 解き方=b["how"], 場面の文=b["it"]["場面の文"], 問いの文=b["it"]["問いの文"], 要求=v["要求"], 行=v["行"], 口の答え=x["答え"], 口の側=x["側"],
                 印=x[TR.MODE]["決めごと"][TR.RULE]["印"], 欠けの点=gaps(v), 照らした行の点=[[c["行"], c["結果"], c["点"]] for c in x[TR.MODE]["照らした行"]], 中身=b["中身"])
 
 
-def run(parse, taught=None):
+def run(parse, taught=None, kept=None):
     """taught = {経験の名: (中身, 作り) か (中身, 作り, 教える解き方)}。無ければ 552 節の 4 つ（557 節の差し替えで使う）。"""
     taught = dict(TR.TAUGHT) if taught is None else taught
+    kept = kept or {}   # {経験の名: dict(形={書き方: 項目}, 中身=[...], how=解き方)}。文からではなく、残した形をそのまま使う
     res = dict(版=VERSION, 主の見方="%s・%s・%s" % (MAIN[0], CUE, MAIN[1]), 並べる見方=["%s・%s・%s" % (f, CUE, o) for f, o in SIDE_VIEWS], 比べる物=list(ARMS), 経験={}, 問い={}, 数え={})
     base = {}
     for name, spec in list(taught.items()) + list(ASKS.items()):
@@ -109,7 +110,10 @@ def run(parse, taught=None):
             base[name] = dict(止まった=v.get("止まった"))
             continue
         base[name] = dict(v=v, it=it, how=how, kind=kind, 形={f: TR.shape_of(v, f) for f in ("結合", "分離")}, 中身=TR.content_of(v))
-    stopped = [n for n, b in base.items() if "v" not in b]
+    for name, k in kept.items():
+        base[name] = dict(形=k["形"], 中身=list(k.get("中身") or []), how=k["how"], 残した物=True)
+    taught = dict(taught, **{n: None for n in kept})
+    stopped = [n for n, b in base.items() if "形" not in b]
     res["経験"] = {n: detail(base[n]) for n in taught}
     if stopped:
         res["数え"] = dict(止まった=stopped)
