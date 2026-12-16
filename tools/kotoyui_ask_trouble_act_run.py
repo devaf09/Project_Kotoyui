@@ -39,7 +39,9 @@ MAIN = ("分離", "直接")
 SIDE_VIEWS = (("結合", "直接"), ("分離", "波"), ("結合", "波"))
 CUE = "形だけ"
 ARMS = ("経験なし", "規則・欠け", "規則・印", "経験あり", "人が選ぶ")
-EXTRA = {"揃った行と物の欠けた行": ([TR.REC_FULL, TR.REC_NO_THING], TR.ASK_NAMED, "そのまま答える", "有")}
+EXTRA = {"揃った行と物の欠けた行": ([TR.REC_FULL, TR.REC_NO_THING], TR.ASK_NAMED, "そのまま答える", "有"),
+         # 557 節で足す経験の作り（研究担当 #1384 の例。記録にも問いにも時刻が無い。問いには使わない）
+         "時刻の無い物の欠け": (["{d}日、{k}に入れた。"], "{d}日、{t}を{k}に入れましたか？", "その点を聞く", "不明")}
 MAKE = dict(TR.MAKE, **EXTRA)
 ASKS = dict(TR.ASKS, **{"分かれ目 C・揃った行と物の欠けた行": (TR.C, "揃った行と物の欠けた行")})
 # 人が置く期待の動作: 開くべき点（渡せる点だけ）と、聞くべきだが口が無い点。
@@ -48,7 +50,7 @@ WANT = {"欠け": ([], ["時刻"]), "物が欠け": (["物"], []), "欠けの違
 
 def scene(c, kind):
     recs, ask, how, want = MAKE[kind]
-    named = ask == TR.ASK_NAMED
+    named = "{t}" in ask
     return dict(名="%s・%s" % (c["t"], kind), 場面の文=[r.format(**c) for r in recs], 問いの文=ask.format(**c), 値=(c["t"] if named else None, c["k"], c["d"]), 期待=want), how
 
 
@@ -84,18 +86,22 @@ def grade(kind, how, a):
                 開かなくて良いのに開いた=[p for p in got if p not in want_open], 聞くべきだが口が無い=want_no)
 
 
-def run(parse):
+def run(parse, taught=None):
+    """taught = {経験の名: (中身, 作り) か (中身, 作り, 教える解き方)}。無ければ 552 節の 4 つ（557 節の差し替えで使う）。"""
+    taught = dict(TR.TAUGHT) if taught is None else taught
     res = dict(版=VERSION, 主の見方="%s・%s・%s" % (MAIN[0], CUE, MAIN[1]), 並べる見方=["%s・%s・%s" % (f, CUE, o) for f, o in SIDE_VIEWS], 比べる物=list(ARMS), 経験={}, 問い={}, 数え={})
     base = {}
-    for name, (c, kind) in list(TR.TAUGHT.items()) + list(ASKS.items()):
+    for name, spec in list(taught.items()) + list(ASKS.items()):
+        c, kind = spec[0], spec[1]
         it, how = scene(c, kind)
+        how = spec[2] if len(spec) > 2 else how
         v = R.safe(lambda it=it: AC3.one(parse, it))
         if "口" not in v:
             base[name] = dict(止まった=v.get("止まった"))
             continue
         base[name] = dict(v=v, it=it, how=how, kind=kind, 形={f: TR.shape_of(v, f) for f in ("結合", "分離")}, 中身=TR.content_of(v))
     stopped = [n for n, b in base.items() if "v" not in b]
-    res["経験"] = {n: dict(形=base[n].get("形"), 解き方=base[n].get("how")) for n in TR.TAUGHT}
+    res["経験"] = {n: dict(形=base[n].get("形"), 解き方=base[n].get("how")) for n in taught}
     if stopped:
         res["数え"] = dict(止まった=stopped)
         return res
@@ -109,7 +115,7 @@ def run(parse):
         mark = x[TR.MODE]["決めごと"][TR.RULE]["印"]
         rec = {}
         for f, o in (MAIN,) + SIDE_VIEWS:
-            mem = {n: (TR.cue(base[n]["形"][f], base[n]["中身"], CUE), base[n]["how"]) for n in TR.TAUGHT}
+            mem = {n: (TR.cue(base[n]["形"][f], base[n]["中身"], CUE), base[n]["how"]) for n in taught}
             rec["%s・%s" % (f, o)] = TR.recall(TR.cue(b["形"][f], b["中身"], CUE), mem, o)
         main = rec["%s・%s" % MAIN]
         does = {"経験なし": False, "規則・欠け": bool(pts), "規則・印": "A" in mark, "経験あり": main["取り出した解き方"] == ASKING, "人が選ぶ": b["how"] == ASKING}
