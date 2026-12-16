@@ -74,10 +74,21 @@ def scene(c, kind):
     return dict(名="%s・%s" % (c["t"], kind), 場面の文=[r.format(**c) for r in recs], 問いの文=ask.format(**c), 値=(c["t"] if named else None, c["k"], c["d"]), 期待=want), how
 
 
-def shape_of(v, form):
-    """照らしの出力 → 困り方の形の項目（人は名を付けない）。"""
+NEAR_FIELDS = ("先", "日")
+
+
+def near_rows(v):
+    """形に残す行（照らした行のうち、記録の行と、先も日も問いと「違う」でない保留の行）。"""
+    chk = v["口"][MOUTH][MODE]["照らした行"]
+    return [c["行"] for c in chk if c["結果"] == "記録" or not any(c["点"].get(p) == "違う" for p in NEAR_FIELDS)]
+
+
+def shape_of(v, form, near=False):
+    """照らしの出力 → 困り方の形の項目（人は名を付けない）。near=True の時は、保留の行のうち、先か日が問いと「違う」物を形に入れない（572 節の対照。省けば前と同じ）。"""
     x = v["口"][MOUTH]
     chk = x[MODE]["照らした行"]
+    if near:
+        chk = [c for c in chk if c["結果"] == "記録" or not any(c["点"].get(p) == "違う" for p in NEAR_FIELDS)]
     sup = x[MODE]["決めごと"][RULE]["裏付けに数えた行"]
     out = ["答え:%s" % x["答え"] if form.endswith("答えの語") else "側:%s" % x["側"], "裏付け:%s" % ("有" if sup else "無"), "行:%s" % ("0" if not chk else "1" if len(chk) == 1 else "複数")]
     if any(c["結果"] != "記録" for c in chk):

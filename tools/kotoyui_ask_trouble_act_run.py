@@ -91,7 +91,7 @@ def detail(b):
     if "v" not in b:
         return dict(形=b["形"], 解き方=b["how"], 中身=b["中身"], 残した物=True) if "形" in b else dict(止まった=b.get("止まった"))
     v, x = b["v"], b["v"]["口"][TR.MOUTH]
-    return dict(形=b["形"], 解き方=b["how"], 場面の文=b["it"]["場面の文"], 問いの文=b["it"]["問いの文"], 要求=v["要求"], 行=v["行"], 口の答え=x["答え"], 口の側=x["側"],
+    return dict(形=b["形"], 絞った形={f: TR.shape_of(v, f, True) for f in ("結合", "分離")}, 解き方=b["how"], 場面の文=b["it"]["場面の文"], 問いの文=b["it"]["問いの文"], 要求=v["要求"], 行=v["行"], 口の答え=x["答え"], 口の側=x["側"],
                 印=x[TR.MODE]["決めごと"][TR.RULE]["印"], 欠けの点=gaps(v), 照らした行の点=[[c["行"], c["結果"], c["点"]] for c in x[TR.MODE]["照らした行"]], 中身=b["中身"])
 
 
