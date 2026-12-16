@@ -13,7 +13,7 @@ def empty(text, sents=False):
 def hand(side, sup, rows):
     """手で組んだ照らしの出力。rows = [(結果, {点: 状態})]。"""
     chk = [dict(行="S-%d" % i, 結果=r, 点=p) for i, (r, p) in enumerate(rows, 1)]
-    return dict(口={T.MOUTH: {"側": side, T.MODE: dict(照らした行=chk, 決めごと={T.RULE: dict(裏付けに数えた行=sup)})}})
+    return dict(口={T.MOUTH: {"側": side, "答え": "語-" + side, T.MODE: dict(照らした行=chk, 決めごと={T.RULE: dict(裏付けに数えた行=sup)})}})
 
 
 def test_material_fixed():
@@ -27,6 +27,8 @@ def test_shape_two_forms_from_hand_made_check():
     v = hand("有りの側", [], [("記録", {"物": "指定なし", "先": "同じ", "日": "同じ", "時刻": "記録に欠け"})])
     assert T.shape_of(v, "結合") == ["側:有りの側", "裏付け:無", "行:1", "時刻:記録に欠け"]
     assert T.shape_of(v, "分離") == ["側:有りの側", "裏付け:無", "行:1", "点:時刻", "記録に欠け"]
+    assert T.shape_of(v, "分離・答えの語") == ["答え:語-有りの側", "裏付け:無", "行:1", "点:時刻", "記録に欠け"]
+    assert T.shape_of(v, "結合・答えの語")[0] == "答え:語-有りの側" and T.shape_of(v, "結合・答えの語")[1:] == T.shape_of(v, "結合")[1:]
     none = hand("どちらでもない", [], [])
     assert T.shape_of(none, "結合") == ["側:どちらでもない", "裏付け:無", "行:0"]
     held = hand("有りの側", [], [("保留", {"物": "記録に欠け", "先": "同じ", "日": "同じ", "時刻": "同じ"})])

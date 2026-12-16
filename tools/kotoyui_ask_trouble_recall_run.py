@@ -35,9 +35,9 @@ import kotoyui_ask_answer_check3_run as AC3  # noqa: E402
 import kotoyui_ask_recall_cross_run as R  # noqa: E402
 import kotoyui_ask_word_wave_run as WW  # noqa: E402
 
-VERSION = "困り方の形で解き方を取り出す診断 v1"
+VERSION = "困り方の形で解き方を取り出す診断 v2"
 MOUTH, MODE, RULE = "参照の口", "後", "新"
-FORMS = ("結合", "分離")
+FORMS = ("結合", "分離", "結合・答えの語", "分離・答えの語")  # 後の 2 つは 553 節の対照: 側に丸めず、口の答えの語をそのまま欄に使う
 OPS = ("直接", "波")
 CUES = ("中身だけ", "形だけ", "形＋中身", "形×2＋中身", "形×4＋中身")
 REPEAT = {"形だけ": 1, "形＋中身": 1, "形×2＋中身": 2, "形×4＋中身": 4}
@@ -79,14 +79,14 @@ def shape_of(v, form):
     x = v["口"][MOUTH]
     chk = x[MODE]["照らした行"]
     sup = x[MODE]["決めごと"][RULE]["裏付けに数えた行"]
-    out = ["側:%s" % x["側"], "裏付け:%s" % ("有" if sup else "無"), "行:%s" % ("0" if not chk else "1" if len(chk) == 1 else "複数")]
+    out = ["答え:%s" % x["答え"] if form.endswith("答えの語") else "側:%s" % x["側"], "裏付け:%s" % ("有" if sup else "無"), "行:%s" % ("0" if not chk else "1" if len(chk) == 1 else "複数")]
     if any(c["結果"] != "記録" for c in chk):
         out.append("保留の行:有")
     seen = set()
     for c in chk:
         for p, s in c["点"].items():
             if s in ("違う", "記録に欠け"):
-                seen |= {"%s:%s" % (p, s)} if form == "結合" else {s, "点:%s" % p}
+                seen |= {"%s:%s" % (p, s)} if form.startswith("結合") else {s, "点:%s" % p}
     return out + sorted(seen)
 
 
