@@ -39,7 +39,7 @@ import kotoyui_ask_trouble_act_run as A  # noqa: E402
 import kotoyui_ask_trouble_recall_run as TR  # noqa: E402
 import kotoyui_ask_trouble_swap_run as S  # noqa: E402
 
-VERSION = "解けた時の形を自分で残す診断 v0"
+VERSION = "解けた時の形を自分で残す診断 v1"  # v1（561 節）: 否定の返事を別の行にする合わせ方、結果の記録、促した問いの照らし、2 件目のやり取りを足す。v0 の 6 つは同じ
 START = "抜く"
 EPISODE = (S.EC, "時刻の無い物の欠け")
 PROMPT_POINT = "物"                      # 人が促す点
@@ -52,7 +52,14 @@ ARMS = {
     "④ 未解決だが保存する": dict(返事="覚えていない", 保存="必ず"),
     "⑤ 短い返事": dict(返事="消しゴムだよ", 保存="条件"),
     "⑥ 否定の返事": dict(返事="消しゴムは入れていないよ", 保存="条件"),
+    # 561 節（研究担当 #1390）: 否定の返事は元の行に合わせず、別の行として足す。補う = 元の行の 先・日 を別の行に写す（出所を残す）
+    "⑥ 別の行・補わない": dict(返事="消しゴムは入れていないよ", 保存="条件", 合わせ方="別の行"),
+    "⑥ 別の行・補う": dict(返事="消しゴムは入れていないよ", 保存="条件", 合わせ方="別の行・補う"),
 }
+# 2 件目のやり取り（561 節の（う）。観測だけで、次の動作には使わない）: 揃った行と物の欠けた行。1 件目で残した経験で、道具が自分で聞くかを見る。
+SECOND = (TR.B, "揃った行と物の欠けた行")
+SECOND_REPLIES = {"同じ物": "帽子を入れたよ", "別の物": "手帳を入れたよ"}
+FILL = ("先", "日")
 SHOW = ("物", "先", "日", "実行", "否定")
 
 
@@ -91,31 +98,69 @@ def look(parse, it, built, memory):
                 取り出し=None if rec is None else dict(解き方=rec["取り出した解き方"], 同点で割れた=rec["同点で割れた"], 近い順=rec["近い順"]))
 
 
-def episode(parse, arm, memory):
-    it, _ = A.scene(*EPISODE)
-    reads = [T.N.read_rec(parse(s), True) for s in it["場面の文"]]
+def episode(parse, arm, memory, scene=EPISODE):
+    it, _ = A.scene(*scene)
+    lines = list(it["場面の文"])
+    reads = [T.N.read_rec(parse(x), True) for x in lines]
     before = look(parse, it, build(reads), memory)
     reply = T.N.read_rec(parse(arm["返事"]), True)
     opened = before["促した点で開く行"]
     target = opened[0] if len(opened) == 1 else None
-    out = dict(場面の文=it["場面の文"], 問いの文=it["問いの文"], 促しの文=PROMPT_TEXT, 返事の文=arm["返事"],
-               解析=dict(記録=[[list(t) for t in parse(s)] for s in it["場面の文"]], 問い=[list(t) for t in parse(it["問いの文"])], 返事=[list(t) for t in parse(arm["返事"])]),
-               前=before, 返事の読み={k: reply.get(k) for k in SHOW}, 宛先の行=target)
-    if target is None:
-        out.update(後=None, 合わせた読み=None, 促した点の欠けが消えた=False)
-    else:
+    way = arm.get("合わせ方", "元の行")
+    out = dict(場面の文=lines, 問いの文=it["問いの文"], 促しの文=arm.get("促しの文", PROMPT_TEXT), 返事の文=arm["返事"], 合わせ方=way,
+               解析=dict(記録=[[list(t) for t in parse(x)] for x in lines], 問い=[list(t) for t in parse(it["問いの文"])], 返事=[list(t) for t in parse(arm["返事"])]),
+               前=before, 返事の読み={k: reply.get(k) for k in SHOW}, 宛先の行=target, 補った値=None, 足した行=None)
+    after = None
+    if target is not None:
         lack = next((r["足りない"] or []) for r in before["表の行"] if r["行"] == target)
-        reads2 = list(reads)
-        reads2[target - 1] = merge(reads[target - 1], reply, lack)
-        after = look(parse, it, build(reads2), memory)
-        had = any(p == PROMPT_POINT for _, p in before["欠けの点"])
-        gone = had and not any(p == PROMPT_POINT for _, p in after["欠けの点"])
-        out.update(後=after, 合わせた読み={k: reads2[target - 1].get(k) for k in SHOW}, 促した点の欠けが消えた=gone,
-                   前後の差={k: [before[k], after[k]] for k in ("口の答え", "口の側", "印", "欠けの点", "促した点で開く行") if before[k] != after[k]},
-                   行の入り方の差=[[b["行"], b["結果"], a["結果"]] for b, a in zip(before["表の行"], after["表の行"]) if b["結果"] != a["結果"]])
-    keep = dict(条件=out["促した点の欠けが消えた"], 無効=False, 必ず=True)[arm["保存"]]
+        if way != "元の行" and reply.get("否定"):
+            # 否定の返事は別の行にする（人の手の決め）。元の行は変えない。
+            new = dict(reply)
+            if way == "別の行・補う":
+                got = {f: reads[target - 1].get(f) for f in FILL if new.get(f) in (None, "") and reads[target - 1].get(f) not in (None, "")}
+                new.update(got)
+                out["補った値"] = dict(値=got, 出所="開いた行 S-%d の読み" % target)
+            reads2, it2 = reads + [new], dict(it, 場面の文=lines + [arm["返事"]])
+            out["足した行"] = len(reads2)
+            out["合わせた読み"] = {k: new.get(k) for k in SHOW}
+        else:
+            reads2, it2 = list(reads), it
+            reads2[target - 1] = merge(reads[target - 1], reply, lack)
+            out["合わせた読み"] = {k: reads2[target - 1].get(k) for k in SHOW}
+        after = look(parse, it2, build(reads2), memory)
+    had = any(p == PROMPT_POINT for _, p in before["欠けの点"])
+    gone = after is not None and had and not any(p == PROMPT_POINT for _, p in after["欠けの点"])
+    out.update(後=after, 促した点の欠けが消えた=gone)
+    if after is None:
+        out.setdefault("合わせた読み", None)
+    else:
+        out["前後の差"] = {k: [before[k], after[k]] for k in ("口の答え", "口の側", "印", "欠けの点", "促した点で開く行") if before[k] != after[k]}
+        out["行の入り方の差"] = [[x["行"], x["結果"], y["結果"]] for x, y in zip(before["表の行"], after["表の行"]) if x["結果"] != y["結果"]]
+        out["増えた行"] = [dict(行=r["行"], 結果=r["結果"], 足りない=r["足りない"], 読み=r["読み"]) for r in after["表の行"][len(before["表の行"]):]]
+    # 結果の記録（561 節の（い）。残すかどうかにも、次の動作にも使わない）
+    out["結果の記録"] = dict(確認の前の裏付け=next((x for x in before["形"]["分離"] if x.startswith("裏付け:")), None),
+                         口の答えが変わった=after is not None and before["口の答え"] != after["口の答え"],
+                         印の前後=[before["印"], None if after is None else after["印"]],
+                         元の行の入り方=None if after is None or target is None else [before["表の行"][target - 1]["結果"], after["表の行"][target - 1]["結果"]],
+                         行が増えた=bool(out.get("増えた行")))
+    # 2 つの問いを別々に照らす: 元の問い（名指し）は 口の答え、促した問い（何を）は 促した点で開く行 が残るか
+    out["促した問いは未解決のまま"] = None if after is None else bool(after["促した点で開く行"])
+    keep = dict(条件=gone, 無効=False, 必ず=True)[arm["保存"]]
     out["残したか"] = keep
-    out["残した物"] = dict(形=before["形"], 中身=[], how=A.ASKING) if keep else None
+    out["残した物"] = dict(形=before["形"], 中身=[], how=A.ASKING, 結果=out["結果の記録"]) if keep else None
+    return out
+
+
+def second(parse, memory1):
+    """2 件目: 1 件目で残した経験を入れた組で、揃った行と物の欠けた行の場面を見る。自分で聞くに成れば、返事 2 通りで前後を見る。"""
+    it, _ = A.scene(*SECOND)
+    reads = [T.N.read_rec(parse(x), True) for x in it["場面の文"]]
+    before = look(parse, it, build(reads), memory1)
+    asks = before["取り出し"] is not None and before["取り出し"]["解き方"] == A.ASKING
+    out = dict(場面の文=it["場面の文"], 問いの文=it["問いの文"], 前=before, 自分で聞くに成った=asks, 人の促し=False, 返事={})
+    if asks:
+        for name, text in SECOND_REPLIES.items():
+            out["返事"][name] = episode(parse, dict(返事=text, 保存="条件", 促しの文=None), memory1, SECOND)
     return out
 
 
@@ -140,6 +185,10 @@ def run(parse):
         v1 = S.view(nxt)
         out["比べる物"][name] = dict(やり取り=ep, 保存の前の組=list(memory), 保存の後の組=list(memory) + list(kept), 次の別件=dict(問い=v1, 数え=nxt["数え"]["比べる物"][S.ARM]))
         out["比べ"][name] = S.compare(v0, v1, S.THREE)
+    first = out["比べる物"].get("① 埋まる", {}).get("やり取り", {})
+    if first.get("残したか"):
+        mem1 = dict(memory, **{KEPT_NAME: dict(形=first["残した物"]["形"], how=A.ASKING)})
+        out["二件目"] = R.safe(lambda: second(parse, mem1))
     return out
 
 
@@ -151,14 +200,20 @@ def lines_of(out):
         return dict(開いた行の数=c["開いた行の数"], 開くべきで開いた=len(c["開くべきで開いた"]), 開かなくて良いのに開いた=len(c["開かなくて良いのに開いた"]))
     rows.append(dict(一覧={k: dict(返事の読み=v["やり取り"].get("返事の読み"), 宛先の行=v["やり取り"].get("宛先の行"), 行の入り方の差=v["やり取り"].get("行の入り方の差"),
                               促した点の欠けが消えた=v["やり取り"].get("促した点の欠けが消えた"), 残したか=v["やり取り"].get("残したか"),
+                              結果の記録=v["やり取り"].get("結果の記録"), 促した問いは未解決のまま=v["やり取り"].get("促した問いは未解決のまま"), 補った値=v["やり取り"].get("補った値"), 増えた行=v["やり取り"].get("増えた行"),
                               次の別件=n(v["次の別件"]["数え"]) if "次の別件" in v else None) for k, v in out["比べる物"].items()}, 始まり=n(out["始まり"]["数え"])))
     rows.append(dict(比べ=out["比べ"]))
     for k, v in out["比べる物"].items():
         ep = v["やり取り"]
-        rows.append(dict(比べる物=k, やり取り={a: ep.get(a) for a in ("場面の文", "問いの文", "促しの文", "返事の文", "返事の読み", "宛先の行", "合わせた読み", "前後の差", "行の入り方の差", "促した点の欠けが消えた", "残したか", "残した物")}))
+        rows.append(dict(比べる物=k, やり取り={a: ep.get(a) for a in ("場面の文", "問いの文", "促しの文", "返事の文", "返事の読み", "宛先の行", "合わせ方", "合わせた読み", "補った値", "増えた行", "前後の差", "行の入り方の差", "促した点の欠けが消えた", "促した問いは未解決のまま", "結果の記録", "残したか", "残した物")}))
         rows.append(dict(比べる物=k, 前=ep.get("前"), 後=ep.get("後"), 解析=ep.get("解析")))
         if "次の別件" in v:
             rows.append(dict(比べる物=k, 次の別件={q: dict(解き方=x["解き方"], 開いた=x["開いた"], 近い順=x["近い順"]) for q, x in v["次の別件"]["問い"].items()}))
+    sec = out.get("二件目")
+    if sec:
+        rows.append(dict(二件目={a: sec.get(a) for a in ("場面の文", "問いの文", "自分で聞くに成った", "人の促し", "止まった")}, 前=sec.get("前")))
+        for name, ep in (sec.get("返事") or {}).items():
+            rows.append(dict(二件目の返事=name, やり取り={a: ep.get(a) for a in ("返事の文", "返事の読み", "宛先の行", "合わせた読み", "前後の差", "行の入り方の差", "促した点の欠けが消えた", "残したか", "結果の記録", "促した問いは未解決のまま")}, 後=ep.get("後"), 解析=ep.get("解析")))
     return rows
 
 

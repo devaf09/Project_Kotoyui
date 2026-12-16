@@ -7,8 +7,9 @@ import kotoyui_ask_trouble_keep_run as K  # noqa: E402
 
 
 def test_arms_fixed():
-    assert len(K.ARMS) == 6 and K.START == "抜く" and K.PROMPT_POINT == "物"
-    assert [a["保存"] for a in K.ARMS.values()] == ["条件", "条件", "無効", "必ず", "条件", "条件"]
+    assert len(K.ARMS) == 8 and K.START == "抜く" and K.PROMPT_POINT == "物"
+    assert [a["保存"] for a in K.ARMS.values()] == ["条件", "条件", "無効", "必ず", "条件", "条件", "条件", "条件"]
+    assert [a.get("合わせ方") for a in K.ARMS.values()][-2:] == ["別の行", "別の行・補う"] and len(K.SECOND_REPLIES) == 2
     assert K.ARMS["① 埋まる"]["返事"] == K.ARMS["③ 埋まるが保存は無効"]["返事"] and K.ARMS["② 未解決"]["返事"] == K.ARMS["④ 未解決だが保存する"]["返事"]
 
 
