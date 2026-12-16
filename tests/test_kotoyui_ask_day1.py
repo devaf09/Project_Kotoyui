@@ -24,3 +24,9 @@ def test_run_shapes_with_empty_parse():
     assert set(r["組"]) == set(T.SCENES) and set(r["返事の読み"]) == set(T.REPLIES)
     for g in r["組"].values():
         assert set(g["別枠"]) == set(T.REPLIES)
+
+
+def test_print_lines_do_not_collide():
+    r = T.run(empty)
+    ls = T.lines_of(r)
+    assert any("問いの名" in x for x in ls) and any("別枠" in x for x in ls) and any("返事" in x for x in ls)
