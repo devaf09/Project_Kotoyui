@@ -32,7 +32,7 @@ import kotoyui_ask_question_read_run as QR  # noqa: E402
 import kotoyui_ask_recall_cross_run as R  # noqa: E402
 import kotoyui_ask_trouble_recall_run as TR  # noqa: E402
 
-VERSION = "取り出した解き方を口に渡す診断 v0"
+VERSION = "取り出した解き方を口に渡す診断 v1"  # v1: 経験の組を引数で受ける。経験の読みの細目を出力に足す（判断は v0 と同じ）
 ASKING = "その点を聞く"
 PASSABLE = ("物", "先", "日")
 MAIN = ("分離", "直接")
@@ -86,6 +86,15 @@ def grade(kind, how, a):
                 開かなくて良いのに開いた=[p for p in got if p not in want_open], 聞くべきだが口が無い=want_no)
 
 
+def detail(b):
+    """経験の読みの細目（どこで見込みと違ったかを後から辿る為）。"""
+    if "v" not in b:
+        return dict(止まった=b.get("止まった"))
+    v, x = b["v"], b["v"]["口"][TR.MOUTH]
+    return dict(形=b["形"], 解き方=b["how"], 場面の文=b["it"]["場面の文"], 問いの文=b["it"]["問いの文"], 要求=v["要求"], 行=v["行"], 口の答え=x["答え"], 口の側=x["側"],
+                印=x[TR.MODE]["決めごと"][TR.RULE]["印"], 欠けの点=gaps(v), 照らした行の点=[[c["行"], c["結果"], c["点"]] for c in x[TR.MODE]["照らした行"]], 中身=b["中身"])
+
+
 def run(parse, taught=None):
     """taught = {経験の名: (中身, 作り) か (中身, 作り, 教える解き方)}。無ければ 552 節の 4 つ（557 節の差し替えで使う）。"""
     taught = dict(TR.TAUGHT) if taught is None else taught
@@ -101,7 +110,7 @@ def run(parse, taught=None):
             continue
         base[name] = dict(v=v, it=it, how=how, kind=kind, 形={f: TR.shape_of(v, f) for f in ("結合", "分離")}, 中身=TR.content_of(v))
     stopped = [n for n, b in base.items() if "v" not in b]
-    res["経験"] = {n: dict(形=base[n].get("形"), 解き方=base[n].get("how")) for n in taught}
+    res["経験"] = {n: detail(base[n]) for n in taught}
     if stopped:
         res["数え"] = dict(止まった=stopped)
         return res
