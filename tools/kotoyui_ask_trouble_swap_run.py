@@ -25,7 +25,7 @@ sys.path.insert(0, HERE)
 import kotoyui_ask_trouble_act_run as A  # noqa: E402
 import kotoyui_ask_trouble_recall_run as TR  # noqa: E402
 
-VERSION = "経験の差し替えで動作が変わるかの診断 v0"
+VERSION = "経験の差し替えで動作が変わるかの診断 v1"
 E3 = "経験3 B・欠け"
 EC = dict(t="消しゴム", k="鞄", d=18, o="瓶")
 ARM = "経験あり"
@@ -65,17 +65,24 @@ def run(parse):
         if stopped:
             continue
         views[name] = view(res)
-        out["組"][name] = dict(経験=res["経験"], 問い=views[name], 開いた行の数=sum(len(v["開いた"]) for v in views[name].values()), 元の出力の数え=res["数え"]["比べる物"][ARM])
+        side = {}
+        for f, o in A.SIDE_VIEWS:
+            k, arm = "%s・%s" % (f, o), "%s（%s・%s）" % (ARM, f, o)
+            side[k] = dict(問い={n: dict(解き方=q["取り出し"][k]["解き方"], 同点で割れた=q["取り出し"][k]["同点で割れた"], 近い順=q["取り出し"][k]["近い順"], 開いた=q["比べる物"][arm]["開いた"]) for n, q in res["問い"].items()},
+                           数え=res["数え"]["比べる物"][arm])
+        out["組"][name] = dict(経験=res["経験"], 問い=views[name], 開いた行の数=sum(len(v["開いた"]) for v in views[name].values()), 元の出力の数え=res["数え"]["比べる物"][ARM], 並べる見方=side)
     if "元" in views:
         out["比べ"] = {k: compare(views[a], views[b], want) for k, (a, b, want) in PAIRS.items() if a in views and b in views}
     return out
 
 
 def lines_of(out):
-    rows = [dict(止まった=out["止まった"], 主の見方=out["主の見方"]), dict(開いた行の数={n: s["開いた行の数"] for n, s in out["組"].items()}), dict(比べ=out["比べ"])]
+    rows = [dict(止まった=out["止まった"], 主の見方=out["主の見方"]), dict(開いた行の数={n: s["開いた行の数"] for n, s in out["組"].items()}), dict(比べ=out["比べ"]),
+            dict(並べる見方の数={n: {k: dict(開いた行の数=v["数え"]["開いた行の数"], 開くべきで開いた=len(v["数え"]["開くべきで開いた"]), 開かなくて良いのに開いた=len(v["数え"]["開かなくて良いのに開いた"])) for k, v in s["並べる見方"].items()} for n, s in out["組"].items()})]
     for n, s in out["組"].items():
         rows.append(dict(組=n, 経験=s["経験"]))
         rows.append(dict(組=n, 問い={q: dict(解き方=v["解き方"], 同点で割れた=v["同点で割れた"], 開いた=v["開いた"], 近い順=v["近い順"]) for q, v in s["問い"].items()}))
+        rows.append(dict(組=n, 並べる見方={k: {q: dict(解き方=x["解き方"], 開いた=x["開いた"], 近い順=x["近い順"]) for q, x in v["問い"].items()} for k, v in s["並べる見方"].items()}))
     return rows
 
 
