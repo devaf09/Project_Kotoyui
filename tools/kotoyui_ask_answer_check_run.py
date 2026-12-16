@@ -89,9 +89,10 @@ def marks(req, side, checked):
     return dict(印=[n for n, v in (("A", a), ("B", b), ("C", c_)) if v], 別記=notes)
 
 
-def one(parse, it):
+def one(parse, it, built=None):
+    """built = (表, 行) を渡すと、文から表を作り直さずにその表で照らす（559 節。渡さなければ今までと同じ）。"""
     lines = it["場面の文"]
-    L, rows = T.build(parse, lines, True)
+    L, rows = built if built is not None else T.build(parse, lines, True)
     thing, dst, day = it["値"]
     q = dict(欄="有無", 値=dict(物=thing, 先=dst, 日=day))
     req = dict(物=thing, 先=dst, 日=day, 時刻=R.safe(lambda: D.time_points(parse(it["問いの文"]))).get("時刻の語") or [])

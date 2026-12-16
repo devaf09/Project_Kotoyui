@@ -78,8 +78,8 @@ def marks(req, side, checked, rule):
     return dict(印=out, 裏付けに数えた行=sup)
 
 
-def one(parse, it):
-    v = AC.one(parse, it)
+def one(parse, it, built=None):
+    v = AC.one(parse, it, built)
     for m, x in v["口"].items():
         for mode in AC.MODES:
             x[mode]["決めごと"] = {r: marks(v["要求"], x["側"], x[mode]["照らした行"], r) for r in RULES}
