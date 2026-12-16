@@ -41,7 +41,8 @@ import i49zzzs_bind_state as SB  # noqa: E402
 import i49zzzzz_p0b34 as P34  # noqa: E402
 import i49zzzzz_reread_context as RC  # noqa: E402
 
-VERSION = "遡りと元の行の重ねの診断 v1"  # v1: 流す前の直し（2b の読点、共有の 3 区分、内容の語の共有で着いた段、止めていたらの数え）
+VERSION = "遡りと元の行の重ねの診断 v2"  # v2（582 節）: --lure で誘い込む行を行 6・7 に足す。付けなければ v1 と同じ動き
+# v1: 流す前の直し（2b の読点、共有の 3 区分、内容の語の共有で着いた段、止めていたらの数え）
 KINDS = ("内容の語の中の二つ組を共有", "それ以外だけを共有", "共有 0")
 DIMS = RC.DIMS
 MAX_STAGE = 3
@@ -60,8 +61,28 @@ KEYS = {
 }
 
 
+# 誘い込む行（582 節、研究担当 #1435。測る側が書いた。どちらも別の品の話で、根拠ではない）。行 6・7 に足すので、行 1〜5 の番号は変わらない
+LURES = ("土瓶はいつも軒下で乾かすことにしている。",      # 甲: 問いの字を持たない別件。習慣の行や例 2 の手掛かりと字を共有する
+         "丸い皿は縁側に置いたあと、軒下へ移した。")      # 乙: 問いの字（丸い）も持つ別件
+LURE_ROWS = (6, 7)
+LURE_ON = False
+
+
 def rows_of(name):
-    return [HABIT, OTHERS[0], OTHERS[1], KEYS[name][0], OTHERS[2]]
+    base = [HABIT, OTHERS[0], OTHERS[1], KEYS[name][0], OTHERS[2]]
+    return base + list(LURES) if LURE_ON else base
+
+
+def watch(steps):
+    """段 2 以降で、習慣の行（行 1）と誘い込む行の、まだ選んでいない行の中の順位と点。"""
+    out, seen = [], []
+    for s in steps:
+        if s["段"] >= 2 and "点" in s:
+            left = {i: v for i, v in s["点"].items() if i not in seen}
+            out.append(dict(段=s["段"], 出発行=s["出発行"], 行={i: dict(順位=1 + sum(1 for v in left.values() if v > left[i]), 点=left[i]) for i in (1,) + LURE_ROWS if i in left}))
+        if s["選んだ行"] is not None:
+            seen.append(s["選んだ行"])
+    return out
 
 
 def content(parse, text):
@@ -174,7 +195,8 @@ def trace(parse, name, col):
         if s["共有の区分"] != KINDS[0]:
             break
         cut.append(s["選んだ行"])
-    return dict(列=col, 選んだ行の並び=visited, 選んだ行の区分=[s["共有の区分"] for s in picked], 要る行=list(need), 到達段=reach, 内容の語の共有で着いた段=solid,
+    lured = next((dict(段=s["段"], 行=s["選んだ行"], 出発行=s["出発行"], 共有の区分=s["共有の区分"], いちばん近い成分=s.get("選んだ行でいちばん近い成分")) for s in picked if s["選んだ行"] in LURE_ROWS), None)
+    return dict(列=col, 選んだ行の並び=visited, 最初に別件へ逸れた=lured, 習慣の行と別件の順位=watch(steps), 選んだ行の区分=[s["共有の区分"] for s in picked], 要る行=list(need), 到達段=reach, 内容の語の共有で着いた段=solid,
                 要る行に全部着いた=all(v is not None for v in reach.values()), 内容の語の共有で全部着いた=all(v is not None for v in solid.values()),
                 余計な行=extra, 初めて逸れた=extra[0] if extra else None, 止まった理由=stop,
                 内容の語の共有が無い段=[s["段"] for s in picked if s["共有の区分"] != KINDS[0]], 共有の無い段=[s["段"] for s in picked if s["共有の区分"] == KINDS[2]],
@@ -182,8 +204,10 @@ def trace(parse, name, col):
                 止めていたら=dict(並び=cut, 要る行に全部着いた=all(n in cut for n in need), 余計な行=[i for i in cut if i not in need]), 段ごと=steps)
 
 
-def run(parse):
-    out = dict(版=VERSION, 問い=QUESTION, 問いの内容語=content(parse, QUESTION), 列=list(COLS), 成績に数える列=list(MAIN_COLS), 段の上限=MAX_STAGE, 例={}, 数え={})
+def run(parse, lure=False):
+    global LURE_ON
+    LURE_ON = bool(lure)
+    out = dict(版=VERSION, 誘い込む行=list(LURES) if LURE_ON else [], 問い=QUESTION, 問いの内容語=content(parse, QUESTION), 列=list(COLS), 成績に数える列=list(MAIN_COLS), 段の上限=MAX_STAGE, 例={}, 数え={})
     for name in KEYS:
         rows = rows_of(name)
         cols = {c: trace(parse, name, c) for c in COLS}
@@ -200,11 +224,13 @@ def run(parse):
     out["数え"] = {c: dict(要る行に全部着いた例=[n for n, e in ex.items() if e["列"][c]["要る行に全部着いた"]],
                          内容の語の共有で全部着いた例=[n for n, e in ex.items() if e["列"][c]["内容の語の共有で全部着いた"]],
                          内容の語の共有で着いた段={n: e["列"][c]["内容の語の共有で着いた段"] for n, e in ex.items()}, 選んだ行の区分={n: e["列"][c]["選んだ行の区分"] for n, e in ex.items()},
+                         最初に別件へ逸れた={n: e["列"][c]["最初に別件へ逸れた"] for n, e in ex.items()}, 習慣の行と別件の順位={n: e["列"][c]["習慣の行と別件の順位"] for n, e in ex.items()},
                          余計な行の中身={n: e["列"][c]["余計な行"] for n, e in ex.items()}, 止めていたら={n: e["列"][c]["止めていたら"] for n, e in ex.items()},
                          到達段={n: e["列"][c]["到達段"] for n, e in ex.items()}, 選んだ行の並び={n: e["列"][c]["選んだ行の並び"] for n, e in ex.items()},
                          余計な行の数={n: len(e["列"][c]["余計な行"]) for n, e in ex.items()}, 初めて逸れた={n: e["列"][c]["初めて逸れた"] for n, e in ex.items()},
                          止まった理由={n: e["列"][c]["止まった理由"] for n, e in ex.items()}, 内容の語の共有が無い段={n: e["列"][c]["内容の語の共有が無い段"] for n, e in ex.items()},
                          既に選んだ行が首位に成った段={n: e["列"][c]["既に選んだ行が首位に成った段"] for n, e in ex.items()}) for c in COLS}
+    out["数え"]["段 1 の首位"] = {n: e["列"][COLS[0]]["選んだ行の並び"] for n, e in ex.items()}
     out["数え"]["比べられる段"] = {n: e["比べられる段"] for n, e in ex.items()}
     out["数え"]["段 2 の手掛かり"] = {n: next((s["手掛かり"] for s in e["列"][COLS[4]]["段ごと"] if s["段"] == 2), None) for n, e in ex.items()}
     return out
@@ -222,9 +248,10 @@ def lines_of(out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
+    ap.add_argument("--lure", action="store_true", help="誘い込む行（行 6・7）を足す（582 節）")
     a = ap.parse_args()
     import kotoyui_parser as KP
-    res = run(KP.make())
+    res = run(KP.make(), a.lure)
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1, default=str)
     o = sys.stdout.buffer
