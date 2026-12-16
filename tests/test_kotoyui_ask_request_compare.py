@@ -29,3 +29,11 @@ def test_run_and_print_shapes_with_empty_parse():
     r = T.run(empty)
     assert set(r["b"]["文"]) == set(T.ASKS) and set(r["c"]) == set(T.RECORDS)
     assert T.lines_of(r)
+
+
+def test_hand_read_arm_reaches_the_table():
+    r = T.part_c_hand()
+    for v in r.values():
+        assert v["表の行"] and v["表の行"][0]["入れ物"] == T.A and v["要求"]["有無"]["そのまま渡す"]["答え"]["有無"] == "有り"
+        assert "止まった" in v["要求"]["品名"]["そのまま渡す"] or v["要求"]["品名"]["そのまま渡す"].get("答え") is not None
+    assert set(T.run(empty)["c2"]) == {"語順を替えた文", "読みを人が渡す"}
