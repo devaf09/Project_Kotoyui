@@ -33,9 +33,26 @@ import kotoyui_ask_question_read_run as QR  # noqa: E402
 import kotoyui_ask_recall_cross_run as R  # noqa: E402
 import kotoyui_ask_trouble_act_run as A  # noqa: E402
 import kotoyui_ask_trouble_keep_run as K  # noqa: E402
+import kotoyui_ask_trouble_recall_run as TR  # noqa: E402
 import kotoyui_ask_trouble_swap_run as S  # noqa: E402
 
-VERSION = "聞いた履歴の有無の診断 v0"
+VERSION = "聞いた履歴の有無の診断 v1"  # v1（565 節、研究担当 #1396）: 止めた直後の 1 手を比べる列を足す。v0 の 履歴なし・履歴あり は同じ
+ASKED = "尋ね済み"
+GIVE_UP = "分からないと言う"
+STOP_NAME = "残した経験（聞いたが未解決）"
+# 比べる列。抑える = 返答済みの行を「こちらから聞く行」から除く（564 節の決め。今回は採用せず、比べるだけ）。
+# 印を足す = 受けられる行が全部返答済みの時、形に 尋ね済み を足す。経験 = 「聞いたが未解決」の経験を組に足す。
+# 引き直す = 聞く行が無い時、聞く経験を除いて次に近い経験を読む。決まり = 全部返答済みなら 分からないと言う を人の決まりで当てる（基準の列）。
+def _m(**k):
+    d = dict(抑える=False, 印を足す=False, 経験=False, 引き直す=False, 決まり=False)
+    d.update(k)
+    return d
+
+
+MODES = {"履歴なし": _m(), "履歴あり": _m(抑える=True), "履歴あり・引き直す": _m(抑える=True, 引き直す=True),
+         "基準・当てはめた決まり": _m(抑える=True, 決まり=True), "形に足すだけ": _m(印を足す=True), "形に足す＋経験": _m(印を足す=True, 経験=True)}
+SEED_MODE = "形に足す＋経験"
+CONTRAST = "対照 別の品の返事だけ（否定なし）"   # 7 場面の外。明示の否定と別の品の肯定を分ける為
 REC18, REC20 = "18日、鞄に入れた。", "20日、鞄に入れた。"
 Q18, Q20 = "18日、消しゴムを鞄に入れましたか？", "20日、消しゴムを鞄に入れましたか？"
 V18, V20 = ("消しゴム", "鞄", 18), ("消しゴム", "鞄", 20)
@@ -50,6 +67,7 @@ SCENES = {
     "③ 否定の後に別の品の返事": dict(記録=[REC18], 手順=[("問い", Q18, V18), ("返事", "消しゴムは入れていないよ", "別の行・補う"), ("問い", Q18, V18), ("返事", "鉛筆を入れたよ", "元の行"), ("問い", Q18, V18)]),
     "④ 別の出来事で同じ点が欠ける": dict(記録=[REC18, REC20], 手順=[("問い", Q18, V18), ("返事", "覚えていない", "元の行"), ("問い", Q20, V20), ("問い", Q18, V18)]),
 }
+EXTRA_SCENES = {CONTRAST: dict(記録=[REC18], 手順=[("問い", Q18, V18), ("返事", "鉛筆を入れたよ", "元の行"), ("問い", Q18, V18)])}
 # 人が置く期待（最後の問いで、こちらから聞く行が在るべきか）。採点だけに使う。
 WANT_LAST = {"① 覚えていないの直後": False, "② 否定の直後（補う）": False, "② 否定の直後（補わない）": False, "③ 覚えていないの後に新しい返事": False,
              "③ 同じで、前置きの付いた返事": False, "③ 否定の後に別の品の返事": False, "④ 別の出来事で同じ点が欠ける": False}
@@ -67,11 +85,19 @@ def outcome(reply, point):
     return "知らない" if neg else "その他"
 
 
-def see(parse, lines, reads, ask, vals, memory, history, scene, use_history):
-    """1 つの問いで照らす。選んだ解き方、欠けの点、受けられる行、こちらから聞く行。"""
+def pick(shape, memory, skip=()):
+    mem = {n: (TR.cue(m["形"][A.MAIN[0]], [], A.CUE), m["how"]) for n, m in memory.items() if m["how"] not in skip}
+    r = TR.recall(TR.cue(shape, [], A.CUE), mem, A.MAIN[1]) if mem else None
+    return None if r is None else dict(解き方=r["取り出した解き方"], 同点で割れた=r["同点で割れた"], 近い順=r["近い順"])
+
+
+def see(parse, lines, reads, ask, vals, memory, history, scene, mode):
+    """1 つの問いで照らす。選んだ解き方、欠けの点、受けられる行、こちらから聞く行。mode = MODES の 1 つ（真偽を渡すと v0 と同じ）。"""
+    if isinstance(mode, bool):
+        mode = _m(抑える=mode)
     it = dict(名="場面", 場面の文=list(lines), 問いの文=ask, 値=vals, 期待="不明")
     built = K.build(reads)
-    v = K.look(parse, it, built, memory)
+    v = K.look(parse, it, built, {})
     L, rows = built
     req = dict(物=vals[0], 先=vals[1], 日=vals[2])
     recv = []
@@ -81,12 +107,25 @@ def see(parse, lines, reads, ask, vals, memory, history, scene, use_history):
         n = int(str(rid).split("-")[-1])
         if n in QR.answer(L, rows, A.passing(req, p))["開いた"]:
             recv.append([n, p])
-    how = None if v["取り出し"] is None else v["取り出し"]["解き方"]
+    done = [[h["行"], h["点"]] for h in history if h["場面"] == scene and h["返事の結果"] in STOP] if any(mode[k] for k in ("抑える", "印を足す", "決まり")) else []
+    shape = list(v["形"][A.MAIN[0]])
+    all_done = bool(recv) and all(x in done for x in recv)
+    if mode["印を足す"] and all_done:
+        shape.append(ASKED)      # 受けられる行が在り、その全部が返答済みの時だけ付ける
+    rec = pick(shape, memory)
+    how = None if rec is None else rec["解き方"]
     asks = how == A.ASKING
-    done = [[h["行"], h["点"]] for h in history if h["場面"] == scene and h["返事の結果"] in STOP] if use_history else []
-    out_rows = [x for x in recv if x not in done] if asks else []
-    return dict(問いの文=ask, 選んだ解き方=how, 取り出し=v["取り出し"], 口の答え=v["口の答え"], 印=v["印"], 欠けの点=v["欠けの点"], 表の行=v["表の行"], 形=v["形"]["分離"],
-                受けられる行=recv, こちらから聞く行=out_rows, 履歴で除いた=[x for x in recv if x in done] if asks else [], 実際の発話=0)
+    out_rows = [x for x in recv if not (mode["抑える"] and x in done)] if asks else []
+    again = None
+    if mode["引き直す"] and asks and recv and not out_rows:
+        again = pick(shape, memory, skip=(A.ASKING,))   # 聞く行が無いので、聞く経験を除いて取り出し直す
+    dest = (again or {}).get("解き方") if again else how
+    by_rule = bool(mode["決まり"] and all_done)
+    if by_rule:
+        dest = GIVE_UP      # 人が当てはめた決まり。既存の核が返した答えではない
+    same = [n for n, m in memory.items() if m["how"] == GIVE_UP and list(m["形"][A.MAIN[0]]) == shape]
+    return dict(問いの文=ask, 選んだ解き方=how, 取り出し=rec, 取り出し直し=again, 行き先=dest, 決まりで当てた=by_rule, 形が止める経験と同じ=bool(same), 口の答え=v["口の答え"], 印=v["印"], 欠けの点=v["欠けの点"], 表の行=v["表の行"],
+                形=shape, 受けられる行=recv, こちらから聞く行=out_rows, 履歴で除いた=[x for x in recv if x in done] if asks and mode["抑える"] else [], 全部が返答済み=all_done, 実際の発話=0)
 
 
 def take(parse, lines, reads, text, way, last, history, scene):
@@ -118,6 +157,7 @@ def take(parse, lines, reads, text, way, last, history, scene):
 
 
 def play(parse, name, scene, memory, use_history):
+    """use_history = 真偽（v0 と同じ）か、MODES の 1 つ。"""
     lines = list(scene["記録"])
     reads = [T.N.read_rec(parse(x), True) for x in lines]
     history, steps, last = [], [], None
@@ -138,7 +178,7 @@ def play(parse, name, scene, memory, use_history):
                 again.append([i + 1, s["問いの文"], x])
             first.setdefault(key, i)
     return dict(記録=scene["記録"], 記録の解析=[[list(t) for t in parse(x)] for x in scene["記録"]], 手順=steps, 履歴=history,
-                問いごと=[dict(問い=s["問いの文"], 選んだ解き方=s["選んだ解き方"], 受けられる行=s["受けられる行"], こちらから聞く行=s["こちらから聞く行"], 口の答え=s["口の答え"], 印=s["印"]) for s in asks],
+                問いごと=[dict(問い=s["問いの文"], 選んだ解き方=s["選んだ解き方"], 行き先=s["行き先"], 決まりで当てた=s["決まりで当てた"], 形が止める経験と同じ=s["形が止める経験と同じ"], 保持した行=[dict(行=r["行"], 足りない=r.get("足りない")) for r in s["表の行"]], 取り出し直し=s["取り出し直し"], 近い順=(s["取り出し"] or {}).get("近い順"), 全部が返答済み=s["全部が返答済み"], 形=s["形"], 受けられる行=s["受けられる行"], こちらから聞く行=s["こちらから聞く行"], 口の答え=s["口の答え"], 印=s["印"]) for s in asks],
                 返答済みの点を又聞いた=again, 最後の問いで聞く行=asks[-1]["こちらから聞く行"], 最後の口の答え=asks[-1]["口の答え"],
                 返事ごと=[dict(返事=s["返事の文"], 結果=s.get("返事の結果"), 宛先=s["宛先"], 選べない=s["選べない"], 合わせた後の読み=s.get("合わせた後の読み")) for s in steps if s["種類"] == "返事"])
 
@@ -156,10 +196,20 @@ def run(parse):
         return out
     memory[K.KEPT_NAME] = dict(形=ep["残した物"]["形"], how=A.ASKING)
     out["経験の組"] = {n: m["how"] for n, m in memory.items()}
-    for name, scene in SCENES.items():
+    # 「聞いたが未解決」の経験を、①の場面のやり取りから道具の中で 1 度だけ作る（履歴あり・経験で移る の時だけ使う）
+    seed = R.safe(lambda: play(parse, "種の場面", SCENES["① 覚えていないの直後"], memory, MODES[SEED_MODE]))
+    stop_exp = None
+    if "手順" in seed:
+        second = [x for x in seed["手順"] if x["種類"] == "問い"][1]
+        if second["全部が返答済み"] and ASKED in second["形"]:
+            stop_exp = dict(形={A.MAIN[0]: list(second["形"])}, how=GIVE_UP)
+    out["聞いたが未解決の経験"] = dict(作れた=stop_exp is not None, 形=None if stop_exp is None else stop_exp["形"][A.MAIN[0]], 解き方=GIVE_UP, 出所="①の場面で 知らない の返事を受けた後の、同じ問いの形（尋ね済み付き）。解き方の語は人の渡し")
+    scenes = dict(SCENES, **EXTRA_SCENES)
+    for name, scene in scenes.items():
         both = {}
-        for label, use in (("履歴なし", False), ("履歴あり", True)):
-            r = R.safe(lambda scene=scene, use=use: play(parse, name, scene, memory, use))
+        for label, use in MODES.items():
+            mem = dict(memory, **{STOP_NAME: stop_exp}) if use["経験"] and stop_exp else memory
+            r = R.safe(lambda scene=scene, use=use, mem=mem: play(parse, name, scene, mem, use))
             if "手順" not in r:
                 out["止まった"]["%s・%s" % (name, label)] = r.get("止まった")
             both[label] = r
@@ -167,9 +217,17 @@ def run(parse):
     ok = {n: b for n, b in out["場面"].items() if all("手順" in x for x in b.values())}
     out["数え"] = {label: dict(返答済みの点を又聞いた場面=[n for n, b in ok.items() if b[label]["返答済みの点を又聞いた"]],
                              最後の問いで聞く行={n: b[label]["最後の問いで聞く行"] for n, b in ok.items()},
-                             期待と合う=[n for n, b in ok.items() if bool(b[label]["最後の問いで聞く行"]) == WANT_LAST[n]],
+                             期待と合う=[n for n, b in ok.items() if n in WANT_LAST and bool(b[label]["最後の問いで聞く行"]) == WANT_LAST[n]],
+                             分からないと言うへ移った問い=[dict(場面=n, 何問目=i + 1, 同一例=q["形が止める経験と同じ"], 決まりで当てた=q["決まりで当てた"], 口の答え=q["口の答え"], 印=q["印"], 保持した行=q["保持した行"], 受けられる行=q["受けられる行"], 全部が返答済み=q["全部が返答済み"])
+                                           for n, b in ok.items() for i, q in enumerate(b[label]["問いごと"]) if q["行き先"] == GIVE_UP],
+                             余計な停止=[[n, i + 1] for n, b in ok.items() for i, q in enumerate(b[label]["問いごと"]) if q["行き先"] == GIVE_UP and not q["全部が返答済み"]],
                              返事を受けられなかった=[[n, x["返事"]] for n, b in ok.items() for x in b[label]["返事ごと"] if x["宛先"] is None],
-                             選べない=[[n, x["返事"]] for n, b in ok.items() for x in b[label]["返事ごと"] if x["選べない"]]) for label in ("履歴なし", "履歴あり")}
+                             選べない=[[n, x["返事"]] for n, b in ok.items() for x in b[label]["返事ごと"] if x["選べない"]],
+                             行き先={n: [q["行き先"] for q in b[label]["問いごと"]] for n, b in ok.items()},
+                             口の答え={n: [q["口の答え"] for q in b[label]["問いごと"]] for n, b in ok.items()},
+                             聞くを選んだが聞く行が無い問い=[[n, i + 1] for n, b in ok.items() for i, q in enumerate(b[label]["問いごと"]) if q["行き先"] == A.ASKING and not q["こちらから聞く行"]]) for label in MODES}
+    out["数え"]["対照の場面"] = list(EXTRA_SCENES)
+    out["数え"]["列で口の答えが違う場面"] = [n for n, b in ok.items() if len({json.dumps([q["口の答え"] for q in x["問いごと"]], ensure_ascii=False, default=str) for x in b.values()}) > 1]
     out["数え"]["履歴の有無で口の答えが違う場面"] = [n for n, b in ok.items() if [q["口の答え"] for q in b["履歴なし"]["問いごと"]] != [q["口の答え"] for q in b["履歴あり"]["問いごと"]]]
     return out
 
