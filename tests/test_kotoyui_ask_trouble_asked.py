@@ -35,6 +35,8 @@ def test_history_stops_asking_but_not_receiving(monkeypatch):
     on = H.play(parse, "③", H.SCENES["③ 覚えていないの後に新しい返事"], memory, True)
     assert off["問いごと"][1]["こちらから聞く行"] == [[1, "物"]] and off["返答済みの点を又聞いた"]
     assert on["問いごと"][1]["こちらから聞く行"] == [] and on["問いごと"][1]["受けられる行"] == [[1, "物"]] and not on["返答済みの点を又聞いた"]
+    assert [h["促した者"] for h in off["履歴"]] == ["道具の取り出し", "道具の取り出し"]
+    assert [h["促した者"] for h in on["履歴"]] == ["道具の取り出し", "促し無し（相手から）"]
     assert on["返事ごと"][1]["宛先"] == [1, "物"] and on["返事ごと"][1]["結果"] == "埋まった" and on["最後の問いで聞く行"] == []
     four = H.play(parse, "④", H.SCENES["④ 別の出来事で同じ点が欠ける"], memory, True)
     assert four["問いごと"][1]["受けられる行"] == [[2, "物"]] and four["問いごと"][2]["こちらから聞く行"] == []
