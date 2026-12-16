@@ -66,6 +66,20 @@ def test_fit_before_merging(monkeypatch):
     assert not O.one(lambda s, sents=False: miss.get(s, []), "肯定・返事が全部明示", {})["追えたか"]
 
 
+def test_near_shape_drops_only_differing_pending_rows(monkeypatch):
+    fake = _fake()
+    monkeypatch.setattr(H.T.N, "read_rec", lambda toks, r3: dict(toks) if isinstance(toks, dict) else {})
+    parse = lambda s, sents=False: fake.get(s, [])  # noqa: E731
+    a = O.one(parse, "肯定・別の日を明示", {}, "す＋せ", "履歴なし", False)["問い20"]
+    b = O.one(parse, "肯定・別の日を明示", {}, "す＋せ", "履歴なし", True)["問い20"]
+    assert a["答え"] == b["答え"] and a["印"] == b["印"] and a["表の行"] == b["表の行"]
+    assert "記録に欠け" in a["形"] and "記録に欠け" not in b["形"] and b["絞る前の形"] == a["形"] and b["形に残す行"] != b["照らした行"]
+    c = O.one(parse, "対照 否定・補わない", {}, "す＋せ", "履歴なし", True)["問い18"]
+    assert c["形"] == c["絞る前の形"] and len(O.EXTRA) == 1
+    d = O.one(parse, "肯定・会話から補う", {}, "す＋せ", "履歴なし", True)["問い18"]
+    assert d["形"] == d["絞る前の形"]
+
+
 def test_run_with_empty_parse_keeps_shape():
     out = O.run(lambda s, sents=False: [])
     assert "止まった" in out and O.lines_of(out)

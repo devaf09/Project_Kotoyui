@@ -90,11 +90,12 @@ def look(parse, it, built, memory):
     x = v["口"][TR.MOUTH]
     req = v["要求"]
     shape = {f: TR.shape_of(v, f) for f in ("結合", "分離")}
+    shape_near = {f: TR.shape_of(v, f, True) for f in ("結合", "分離")}
     rec = TR.recall(TR.cue(shape[A.MAIN[0]], [], A.CUE), {n: (TR.cue(m["形"][A.MAIN[0]], [], A.CUE), m["how"]) for n, m in memory.items()}, A.MAIN[1]) if memory else None
     opened = QR.answer(L, rows, A.passing(req, PROMPT_POINT))["開いた"]
     return dict(表の行=[dict(行=r["行"], 結果=r["表"]["結果"], 足りない=r["表"].get("足りない"), 読み={k: r["読み"].get(k) for k in SHOW}) for r in rows],
                 口の答え=x["答え"], 口の側=x["側"], 印=x[TR.MODE]["決めごと"][TR.RULE]["印"], 欠けの点=A.gaps(v),
-                照らした行の点=[[c["行"], c["結果"], c["点"]] for c in x[TR.MODE]["照らした行"]], 形=shape, 促した点で開く行=opened,
+                照らした行の点=[[c["行"], c["結果"], c["点"]] for c in x[TR.MODE]["照らした行"]], 形=shape, 絞った形=shape_near, 形に残す行=TR.near_rows(v), 照らした行=[c["行"] for c in x[TR.MODE]["照らした行"]], 促した点で開く行=opened,
                 取り出し=None if rec is None else dict(解き方=rec["取り出した解き方"], 同点で割れた=rec["同点で割れた"], 近い順=rec["近い順"]))
 
 
@@ -147,7 +148,7 @@ def episode(parse, arm, memory, scene=EPISODE):
     out["促した問いは未解決のまま"] = None if after is None else bool(after["促した点で開く行"])
     keep = dict(条件=gone, 無効=False, 必ず=True)[arm["保存"]]
     out["残したか"] = keep
-    out["残した物"] = dict(形=before["形"], 中身=[], how=A.ASKING, 結果=out["結果の記録"]) if keep else None
+    out["残した物"] = dict(形=before["形"], 絞った形=before["絞った形"], 中身=[], how=A.ASKING, 結果=out["結果の記録"]) if keep else None
     return out
 
 
