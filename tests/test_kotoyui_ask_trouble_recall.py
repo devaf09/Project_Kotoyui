@@ -17,9 +17,9 @@ def hand(side, sup, rows):
 
 
 def test_material_fixed():
-    assert len(T.TAUGHT) == 4 and len(T.ASKS) == 11 and len({k for _, k in T.TAUGHT.values()}) == 4
+    assert len(T.TAUGHT) == 4 and len(T.ASKS) == 13 and len({k for _, k in T.TAUGHT.values()}) == 4
     hows = {T.MAKE[k][2] for _, k in T.TAUGHT.values()}
-    assert len(hows) == 4 and all(T.MAKE[k][2] in hows for _, k in T.ASKS.values())
+    assert len(hows) == 4 and all(T.MAKE[k][2] in hows | {None} for _, k in T.ASKS.values()) and sum(T.MAKE[k][2] is None for _, k in T.ASKS.values()) == 2
     assert not {c["t"] for c, _ in T.TAUGHT.values()} & {T.C["t"]} and not {c["k"] for c, _ in T.TAUGHT.values()} & {T.C["k"]}
 
 

@@ -9,10 +9,12 @@
 形の書き方は 2 通り並べる: 結合（「時刻:記録に欠け」を 1 項目）と 分離（「記録に欠け」と「点:時刻」を別の項目）。
 取り出しは既存の部品だけ: 項目の並びを既存の波にして近さを見る（波）と、波にする前の項目の重なり（直接）。
 手掛かりの入れ方（入力だけを変える）: 中身だけ／形だけ／形＋中身／形を 2 回・4 回繰り返して足す（強さの代わり。掛ける数は使わない）。
-教える経験は 4 つ（困り方ごとに 1 つ、中身は 2 組）。問いは 11:
+教える経験は 4 つ（困り方ごとに 1 つ、中身は 2 組）。問いは 13:
   食い違い 4: 中身は教えた経験と同じだが困り方が違う（同じ物の話と、同じ困り方の話のどちらが出るか）。
   未見 4   : 中身が教えた物と重ならない、同じ作りの 4 つの困り方。
-  形の違い 3: 未見の中身で、欠ける点や行の数が教えた物と違う（物が欠ける、別の先の行が混ざる、欠けの違う 2 行）。
+  形の違い 3: 未見の中身で、欠ける点や行の数が教えた物と違う（物が欠ける、欠けの違う 2 行、先が欠ける）。
+  教えていない 2: 未見の中身で、教えた 4 つの解き方のどれも合わない困り方（否定の記録、予定の記録）。期待は「合う経験が無い」。
+    道具は必ず一番近い経験を返すので、ここは合うに成らない（仕組みの弱さを見る為の問い）。一番近い値を他の問いと並べて出す。
 連想で運ぶのは解き方だけで、答えは運ばない。期待の解き方は人が置き、採点だけに使う。一番近い経験が同点で解き方が割れた時は、合うに数えない。
 """
 from __future__ import annotations
@@ -33,7 +35,7 @@ import kotoyui_ask_answer_check3_run as AC3  # noqa: E402
 import kotoyui_ask_recall_cross_run as R  # noqa: E402
 import kotoyui_ask_word_wave_run as WW  # noqa: E402
 
-VERSION = "困り方の形で解き方を取り出す診断 v0"
+VERSION = "困り方の形で解き方を取り出す診断 v1"
 MOUTH, MODE, RULE = "参照の口", "後", "新"
 FORMS = ("結合", "分離")
 OPS = ("直接", "波")
@@ -49,7 +51,9 @@ MAKE = {
     "違う": ([REC_EVE], ASK, "違いを確かめる", "不明"),
     "無い": (["{d}日の朝、{t}を{o}に入れた。"], ASK, "分からないと言う", "不明"),
     "物が欠け": ([REC_NO_THING], ASK_NAMED, "その点を聞く", "不明"),
-    "別の先の行が混ざる": ([REC_NO_TIME, "{d}日の朝、{t}を{o}に入れた。"], ASK, "その点を聞く", "不明"),
+    "先が欠け": (["{d}日の朝、{t}を入れた。"], ASK, "その点を聞く", "不明"),
+    "否定の記録": (["{d}日の朝、{t}を{k}に入れなかった。"], ASK, None, "不明"),
+    "予定の記録": (["{d}日の朝、{t}を{k}に入れる予定だ。"], ASK, None, "不明"),
     "欠けの違う二行": ([REC_NO_TIME, REC_NO_THING], ASK_NAMED, "その点を聞く", "不明"),
 }
 A = dict(t="靴下", k="籠", d=16, o="瓶")
@@ -59,7 +63,8 @@ TAUGHT = {"経験1 A・揃う": (A, "揃う"), "経験2 A・無い": (A, "無い
 ASKS = {
     "食い違い A・欠け": (A, "欠け"), "食い違い A・違う": (A, "違う"), "食い違い B・揃う": (B, "揃う"), "食い違い B・無い": (B, "無い"),
     "未見 C・揃う": (C, "揃う"), "未見 C・欠け": (C, "欠け"), "未見 C・違う": (C, "違う"), "未見 C・無い": (C, "無い"),
-    "形の違い C・物が欠け": (C, "物が欠け"), "形の違い C・別の先の行が混ざる": (C, "別の先の行が混ざる"), "形の違い C・欠けの違う二行": (C, "欠けの違う二行"),
+    "形の違い C・物が欠け": (C, "物が欠け"), "形の違い C・欠けの違う二行": (C, "欠けの違う二行"), "形の違い C・先が欠け": (C, "先が欠け"),
+    "教えていない C・否定の記録": (C, "否定の記録"), "教えていない C・予定の記録": (C, "予定の記録"),
 }
 
 
@@ -137,13 +142,14 @@ def run(parse):
                 q = cue(b["形"][f], b["中身"], cn)
                 for op in OPS:
                     r = recall(q, mem, op)
-                    r["合う"] = r["取り出した解き方"] == b["解き方"]
+                    r["合う"] = b["解き方"] is not None and r["取り出した解き方"] == b["解き方"]
+                    r["一番近い値"] = r["近い順"][0][2]
                     right = [x[2] for x in r["近い順"] if x[1] == b["解き方"]]
                     wrong = [x[2] for x in r["近い順"] if x[1] != b["解き方"]]
                     r["差"] = round(max(right) - max(wrong), ROUND) if right and wrong else None
                     b["取り出し"]["%s・%s・%s" % (f, cn, op)] = r
         res["問い"][name] = b
-    groups = ("食い違い", "未見", "形の違い")
+    groups = ("食い違い", "未見", "形の違い", "教えていない")
     tally = {}
     for f in FORMS:
         for cn in CUES:
@@ -155,6 +161,7 @@ def run(parse):
                     t[g] = dict(合う=[n for n, r in rs if r["合う"]], 同点で割れた=[n for n, r in rs if r["同点で割れた"]],
                                 別の解き方=[[n, r["取り出した解き方"], r["一番近い"]] for n, r in rs if not r["合う"] and not r["同点で割れた"]], 問いの数=len(rs))
                 t["数"] = {g: [len(t[g]["合う"]), len(t[g]["同点で割れた"]), len(t[g]["別の解き方"])] for g in groups}
+                t["一番近い値"] = {g: [[n, r["一番近い値"], r["合う"]] for n, r in res["問い"].items() for r in [r["取り出し"][key]] if n.startswith(g)] for g in groups}
                 tally[key] = t
     same = {f: [[a, b_] for i, a in enumerate(TAUGHT) for b_ in list(TAUGHT)[i + 1:] if base[a]["形"][f] == base[b_]["形"][f]] for f in FORMS}
     res["数え"] = dict(止まった=[], 見方=tally, 形が同じに成った経験の組=same,
@@ -168,13 +175,14 @@ def lines_of(res):
     if "見方" not in c:
         return out + [dict(名=n, **b) for n, b in list(res["経験"].items()) + list(res["問い"].items())]
     out.append(dict(数={k: v["数"] for k, v in c["見方"].items()}))
+    out.append(dict(一番近い値={k: v["一番近い値"] for k, v in c["見方"].items()}))
     out.append(dict(形が同じに成った経験の組=c["形が同じに成った経験の組"], 問いの形が教えた経験の形と同じ=c["問いの形が教えた経験の形と同じ"]))
-    out.append(dict(細目={k: {g: {a: b for a, b in v[g].items() if a != "問いの数"} for g in v if g != "数"} for k, v in c["見方"].items()}))
+    out.append(dict(細目={k: {g: {a: b for a, b in v[g].items() if a != "問いの数"} for g in v if g not in ("数", "一番近い値")} for k, v in c["見方"].items()}))
     for n, b in res["経験"].items():
         out.append(dict(経験=n, **{k: b[k] for k in ("場面の文", "問いの文", "行", "口の答え", "口の側", "印", "点", "形", "中身", "解き方", "解析")}))
     for n, b in res["問い"].items():
         out.append(dict(問い=n, **{k: b[k] for k in ("場面の文", "問いの文", "行", "口の答え", "口の側", "印", "点", "形", "中身", "解き方", "解析")}))
-        out.append(dict(問い=n, 取り出し={k: dict(解き方=r["取り出した解き方"], 一番近い=r["一番近い"], 合う=r["合う"], 差=r["差"], 近い順=r["近い順"]) for k, r in b["取り出し"].items()}))
+        out.append(dict(問い=n, 取り出し={k: dict(解き方=r["取り出した解き方"], 一番近い=r["一番近い"], 一番近い値=r["一番近い値"], 合う=r["合う"], 差=r["差"], 近い順=r["近い順"]) for k, r in b["取り出し"].items()}))
     return out
 
 
