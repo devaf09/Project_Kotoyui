@@ -47,6 +47,25 @@ def test_one_with_hand_reads(monkeypatch):
     assert c["由来"]["日"]["由来"] == "元の行から補った" and "答え" in c["後の口"]["値"]
 
 
+def test_fit_before_merging(monkeypatch):
+    fake = _fake()
+    fake[H.REC20] = dict(物=None, 先="鞄", 日=20, 実行=True, 否定=[], 主な述語="入れる")
+    monkeypatch.setattr(H.T.N, "read_rec", lambda toks, r3: dict(toks) if isinstance(toks, dict) else {})
+    parse = lambda s, sents=False: fake.get(s, [])  # noqa: E731
+    old = O.one(parse, "肯定・別の日を明示", {}, "旧")
+    su = O.one(parse, "肯定・別の日を明示", {}, "すだけ")
+    both = O.one(parse, "肯定・別の日を明示", {}, "す＋せ")
+    assert old["合わない欄"] == ["日"] and old["別の日をかぶせた"] and not old["合わせずに別の行"]
+    assert su["合わせずに別の行"] and not su["別の日をかぶせた"] and all(su["元の行は保たれたか"].values()) and su["履歴は日を見ずに書いた"]
+    assert su["由来"]["日"]["由来"] == "返事が述べた（元の行と違う）" and len(su["後の行"]) == 2
+    assert both["履歴"][-1]["宛先が合わない"] == ["日"] and not both["履歴は日を見ずに書いた"]
+    same = O.one(parse, "肯定・会話から補う", {}, "す＋せ")
+    assert same["見比べ"] == dict(先="記録に欠け", 日="記録に欠け") and not same["合わせずに別の行"] and "宛先が合わない" not in same["履歴"][-1]
+    assert O.one(parse, "肯定・返事が全部明示", {}, "す＋せ")["見比べ"] == dict(先="同じ", 日="同じ")
+    miss = dict(fake, **{"18日、消しゴムを鞄に入れたよ": dict(物="消しゴム", 実行=True, 否定=[], 主な述語="入れる")})
+    assert not O.one(lambda s, sents=False: miss.get(s, []), "肯定・返事が全部明示", {})["追えたか"]
+
+
 def test_run_with_empty_parse_keeps_shape():
     out = O.run(lambda s, sents=False: [])
     assert "止まった" in out and O.lines_of(out)
