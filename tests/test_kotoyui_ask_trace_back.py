@@ -68,3 +68,19 @@ def test_trace_columns(monkeypatch):
     out = B.run(parse)
     assert out["数え"]["比べられる段"]["例"][0] == 2 and out["数え"]["段 2 の手掛かり"]["例"] == ["たな"]
     assert out["数え"][B.COLS[0]]["要る行に全部着いた例"] == [] and out["数え"][B.COLS[4]]["要る行に全部着いた例"] == ["例"]
+
+
+def test_lure_rows_are_appended_and_watched(monkeypatch):
+    g = B.RC.grams
+    assert B.LURE_ROWS == (6, 7) and len(B.LURES) == 2
+    assert g(B.LURES[0]) & g(B.QUESTION) == set() and g(B.LURES[1]) & g(B.QUESTION) == {"丸い"}
+    assert g(B.LURES[0]) & g(B.HABIT) and all(g(x) & g(k) for x in B.LURES[:1] for k in (B.KEYS["2 類推"][0],))
+    monkeypatch.setattr(B, "LURE_ON", True)
+    r = B.rows_of("1 直接")
+    assert len(r) == 7 and r[:5] == [B.HABIT, B.OTHERS[0], B.OTHERS[1], B.KEYS["1 直接"][0], B.OTHERS[2]] and tuple(r[5:]) == B.LURES
+    monkeypatch.setattr(B, "LURE_ON", False)
+    assert len(B.rows_of("1 直接")) == 5
+    steps = [dict(段=1, 出発行=None, 点={1: .1, 4: .9, 6: .2, 7: .3}, 選んだ行=4), dict(段=2, 出発行=4, 点={1: .5, 4: .9, 6: .6, 7: .1}, 選んだ行=6),
+             dict(段=3, 出発行=6, 点={1: .5, 4: .9, 6: .9, 7: .1}, 選んだ行=1)]
+    w = B.watch(steps)
+    assert w[0]["行"][1]["順位"] == 2 and w[0]["行"][6]["順位"] == 1 and w[0]["行"][7]["順位"] == 3 and 6 not in w[1]["行"] and w[1]["行"][1]["順位"] == 1
