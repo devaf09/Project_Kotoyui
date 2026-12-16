@@ -42,6 +42,26 @@ def test_history_stops_asking_but_not_receiving(monkeypatch):
     assert four["問いごと"][1]["受けられる行"] == [[2, "物"]] and four["問いごと"][2]["こちらから聞く行"] == []
 
 
+def test_modes_redraw_and_move_by_experience(monkeypatch):
+    monkeypatch.setattr(H.T.N, "read_rec", lambda toks, r3: dict(toks) if isinstance(toks, dict) else {})
+    parse = lambda s, sents=False: FAKE.get(s, [])  # noqa: E731
+    shape = H.K.look(parse, dict(名="x", 場面の文=[H.REC18], 問いの文=H.Q18, 値=H.V18, 期待="不明"), H.K.build([FAKE[H.REC18]]), {})["形"]
+    memory = {"残した経験": dict(形=shape, how=H.A.ASKING), "別": dict(形={"分離": ["x"], "結合": ["x"]}, how="違いを確かめる")}
+    again = H.play(parse, "①", H.SCENES["① 覚えていないの直後"], memory, H.MODES["履歴あり・引き直す"])
+    assert again["問いごと"][1]["選んだ解き方"] == H.A.ASKING and again["問いごと"][1]["行き先"] == "違いを確かめる"
+    mem2 = dict(memory, **{H.STOP_NAME: dict(形={"分離": shape["分離"] + [H.ASKED]}, how=H.GIVE_UP)})
+    moved = H.play(parse, "①", H.SCENES["① 覚えていないの直後"], mem2, H.MODES["形に足す＋経験"])
+    assert moved["問いごと"][0]["行き先"] == H.A.ASKING and moved["問いごと"][1]["行き先"] == H.GIVE_UP and H.ASKED in moved["問いごと"][1]["形"]
+    assert moved["問いごと"][1]["形が止める経験と同じ"] and moved["問いごと"][1]["こちらから聞く行"] == []
+    only = H.play(parse, "①", H.SCENES["① 覚えていないの直後"], memory, H.MODES["形に足すだけ"])
+    assert H.ASKED in only["問いごと"][1]["形"] and only["問いごと"][1]["行き先"] == H.A.ASKING and only["問いごと"][1]["こちらから聞く行"] == [[1, "物"]]
+    rule = H.play(parse, "①", H.SCENES["① 覚えていないの直後"], memory, H.MODES["基準・当てはめた決まり"])
+    assert rule["問いごと"][1]["行き先"] == H.GIVE_UP and rule["問いごと"][1]["決まりで当てた"] and not rule["問いごと"][0]["決まりで当てた"]
+    assert len(H.MODES) == 6 and list(H.EXTRA_SCENES) == [H.CONTRAST]
+    four = H.play(parse, "④", H.SCENES["④ 別の出来事で同じ点が欠ける"], mem2, H.MODES["形に足す＋経験"])
+    assert H.ASKED not in four["問いごと"][1]["形"] and H.ASKED in four["問いごと"][2]["形"]
+
+
 def test_run_with_empty_parse_keeps_shape():
     out = H.run(lambda s, sents=False: [])
     assert "止まった" in out and H.lines_of(out)
