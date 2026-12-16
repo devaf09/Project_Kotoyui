@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 866 個。
+全部で 867 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -489,6 +489,7 @@
 | `kotoyui_ask_question_unseen_run.py` | 問いの読み v0 を、係り受けを見る前に固定した未見の言い回しで数え直す（研究担当 #1202、466 節の次の候補（1）、測る側の claude、開発用、1 回）。 |
 | `kotoyui_ask_recall_cross_run.py` | 物の名の省略と、同じ日の別の時刻を交差させて、思い出す広さと混ぜない条件を見る（研究担当 #1323、測る側の claude、1 回）。 |
 | `kotoyui_ask_record_rules_run.py` | 記録の文の読みに 2 つの規則を足した時の切り分け（研究担当 #1207、468 節の次の候補（1）、測る側の claude、開発用、1 回）。 |
+| `kotoyui_ask_reply_recheck_run.py` | 答えに必要な点だけ聞き、返事でどう変わるかを、既存の部品で診断する（研究担当 #1350、測る側の claude、1 回）。 |
 | `kotoyui_ask_request_compare_run.py` | 求める情報の読み（b）と、品名の不足（c）を、同じ問いで分けて比べる（研究担当 #1308、測る側の claude、1 回）。 |
 | `kotoyui_ask_search_to_diff_run.py` | 初報を照会元にして、相手の行の番号を渡さずに、拾う所から点ごとの差までを通す（研究担当 #1329、測る側の claude、1 回）。 |
 | `kotoyui_ask_shrink_collision_run.py` | 先の縮みの衝突を確かめる（研究担当 #1220、474 節の次の候補（1）、測る側の claude、1 回）。 |
