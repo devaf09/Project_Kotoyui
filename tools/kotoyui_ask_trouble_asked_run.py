@@ -131,7 +131,7 @@ def see(parse, lines, reads, ask, vals, memory, history, scene, mode):
         dest = GIVE_UP      # 人が当てはめた決まり。既存の核が返した答えではない
     same = [n for n, m in memory.items() if m["how"] == GIVE_UP and list(m["形"][A.MAIN[0]]) == shape]
     mouth = R.safe(lambda: ER.refer(L, rows, dict(値=req)))   # 473 節の口の値（物・根拠・判断）。書き出すだけで、判断には使わない
-    return dict(問いの文=ask, 口の値=mouth, 絞る前の形=plain, 形に残す行=v["形に残す行"], 照らした行=v["照らした行"], 選んだ解き方=how, 取り出し=rec, 取り出し直し=again, 行き先=dest, 決まりで当てた=by_rule, 形が止める経験と同じ=bool(same), 口の答え=v["口の答え"], 印=v["印"], 欠けの点=v["欠けの点"], 表の行=v["表の行"],
+    return dict(問いの文=ask, 口の値=mouth, 絞る前の形=plain, 形に残す行=v["形に残す行"], 照らした行=v["照らした行"], 照らした行の細目=v["照らした行の細目"], 選んだ解き方=how, 取り出し=rec, 取り出し直し=again, 行き先=dest, 決まりで当てた=by_rule, 形が止める経験と同じ=bool(same), 口の答え=v["口の答え"], 印=v["印"], 欠けの点=v["欠けの点"], 表の行=v["表の行"],
                 形=shape, 受けられる行=recv, こちらから聞く行=out_rows, 履歴で除いた=[x for x in recv if x in done] if asks and mode["抑える"] else [], 全部が返答済み=all_done, 実際の発話=0)
 
 
