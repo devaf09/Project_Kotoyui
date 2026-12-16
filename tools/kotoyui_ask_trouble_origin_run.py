@@ -85,6 +85,16 @@ def ask_view(s):
                 受けられる行=s["受けられる行"], こちらから聞く行=s["こちらから聞く行"], 履歴で除いた=s["履歴で除いた"], 欠けの点=s["欠けの点"], 表の行=s["表の行"])
 
 
+def row_no(x):
+    return int(str(x).split("-")[-1])
+
+
+def pending_kept(q):
+    """形に残す行のうち、保留の行の番号（受けられる行と比べる為。記録の行は受けられる行に入らないので除く）。"""
+    pend = {r["行"] for r in q["表の行"] if r["結果"] != "記録"}
+    return sorted(n for n in (row_no(x) for x in q["形に残す行"]) if n in pend)
+
+
 def one(parse, name, memory, fit="旧", hist=MODE, near=False):
     kind, cond, text, way = dict(SCENES, **EXTRA)[name]
     scene = dict(記録=[H.REC18], 手順=[("問い", H.Q18, H.V18), ("返事", text, way), ("問い", H.Q18, H.V18), ("問い", H.Q20, H.V20)])
@@ -196,15 +206,19 @@ def run(parse):
                 rows["%s・%s・%s" % (name, hist, ask)] = dict(
                     前=kind_of(qa), 後=kind_of(qb), 前の値=(qa["近い順"] or [None])[:2], 後の値=(qb["近い順"] or [None])[:2], 形が変わった=qa["形"] != qb["形"], 前の形=qa["形"], 後の形=qb["形"],
                     口が変わった=[qa["答え"], qa["値"], qa["印"]] != [qb["答え"], qb["値"], qb["印"]], 答え=qb["答え"], 印=qb["印"], 行が変わった=qa["表の行"] != qb["表の行"],
-                    照らした行=qb["照らした行"], 形に残す行=qb["形に残す行"], 受けられる行=qb["受けられる行"], 聞く行の前後=[qa["こちらから聞く行"], qb["こちらから聞く行"]])
-    out["数え"]["絞る"] = dict(
-        問いごと=rows,
-        空振り={h: dict(前=[k for k, v in rows.items() if "・%s・" % h in k and v["前"] == "聞く（空振り）"], 後=[k for k, v in rows.items() if "・%s・" % h in k and v["後"] == "聞く（空振り）"]) for h in HIST},
-        聞く行が減った問い=[k for k, v in rows.items() if len(v["聞く行の前後"][1]) < len(v["聞く行の前後"][0])],
-        口が変わった問い=[k for k, v in rows.items() if v["口が変わった"]], 行が変わった問い=[k for k, v in rows.items() if v["行が変わった"]],
-        形が変わった問い=[k for k, v in rows.items() if v["形が変わった"]],
-        残す行と受けられる行が違う問い=[k for k, v in rows.items() if sorted(v["形に残す行"]) != sorted(x[0] for x in v["受けられる行"])],
-        経験の形が変わった物=[n for n, e in out["経験の形"].items() if not e["同じ"]])
+                    照らした行=qb["照らした行"], 形に残す行=qb["形に残す行"], 残す保留の行=pending_kept(qb), 受けられる行=qb["受けられる行"], 聞く行の前後=[qa["こちらから聞く行"], qb["こちらから聞く行"]],
+                    対照=name in EXTRA)
+
+    def tally(rs):
+        return dict(
+            空振り={h: dict(前=[k for k, v in rs.items() if "・%s・" % h in k and v["前"] == "聞く（空振り）"], 後=[k for k, v in rs.items() if "・%s・" % h in k and v["後"] == "聞く（空振り）"]) for h in HIST},
+            聞く行が減った問い=[k for k, v in rs.items() if len(v["聞く行の前後"][1]) < len(v["聞く行の前後"][0])],
+            口が変わった問い=[k for k, v in rs.items() if v["口が変わった"]], 行が変わった問い=[k for k, v in rs.items() if v["行が変わった"]],
+            形が変わった問い=[k for k, v in rs.items() if v["形が変わった"]],
+            残す保留の行と受けられる行が違う問い=[k for k, v in rs.items() if sorted(v["残す保留の行"]) != sorted(x[0] for x in v["受けられる行"])])
+
+    out["数え"]["絞る"] = dict(問いごと=rows, 六場面=tally({k: v for k, v in rows.items() if not v["対照"]}), 対照=tally({k: v for k, v in rows.items() if v["対照"]}),
+                           経験の形が変わった物=[n for n, e in out["経験の形"].items() if not e["同じ"]])
     return out
 
 
