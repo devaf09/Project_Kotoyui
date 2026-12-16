@@ -78,6 +78,12 @@ def test_near_shape_drops_only_differing_pending_rows(monkeypatch):
     assert c["形"] == c["絞る前の形"] and len(O.EXTRA) == 1
     d = O.one(parse, "肯定・会話から補う", {}, "す＋せ", "履歴なし", True)["問い18"]
     assert d["形"] == d["絞る前の形"]
+    e = O.one(parse, "対照 否定・補わない", {}, "す＋せ", "履歴なし", True)["問い20"]
+    assert [O.row_no(x) for x in e["形に残す行"]] == [2] and O.pending_kept(e) == [2] and e["受けられる行"] == []
+    f = O.one(parse, "否定・会話から補う", {}, "す＋せ", "履歴なし", True)["問い18"]
+    assert O.pending_kept(f) == [1, 2] and [x[0] for x in f["受けられる行"]] == [1]
+    g = O.one(parse, "肯定・別の日を明示", {}, "す＋せ", "履歴なし", True)["問い18"]
+    assert O.pending_kept(g) == [1] and [x[0] for x in g["受けられる行"]] == [1]
 
 
 def test_run_with_empty_parse_keeps_shape():
