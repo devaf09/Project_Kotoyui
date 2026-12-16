@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 856 個。
+全部で 857 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -483,6 +483,7 @@
 | `kotoyui_ask_record_rules_run.py` | 記録の文の読みに 2 つの規則を足した時の切り分け（研究担当 #1207、468 節の次の候補（1）、測る側の claude、開発用、1 回）。 |
 | `kotoyui_ask_request_compare_run.py` | 求める情報の読み（b）と、品名の不足（c）を、同じ問いで分けて比べる（研究担当 #1308、測る側の claude、1 回）。 |
 | `kotoyui_ask_shrink_collision_run.py` | 先の縮みの衝突を確かめる（研究担当 #1220、474 節の次の候補（1）、測る側の claude、1 回）。 |
+| `kotoyui_ask_source_back_run.py` | 未確定に成った時、表の根拠の行と、出典から戻った原文で、関係がどこまで分かれるか（研究担当 #1318、測る側の claude、1 回）。 |
 | `kotoyui_ask_unaddressed2_run.py` | 開いていない問いの名指しと、誤った相手が有効な記録の時を足して、宛先の無い返事の結び先を数える（研究担当 #1250、490 節の次の候補（1）、測る側の claude、1 回）。 |
 | `kotoyui_ask_unaddressed3_run.py` | 否定や複数の名を含む返事で、宛先の無い返事の結び先がどう崩れるかを数える（研究担当 #1253、492 節の次の候補（1）、測る側の claude、1 回）。 |
 | `kotoyui_ask_unaddressed_run.py` | 宛先の無い返事を、開いた問いのどれに結ぶかを、既存の部品でどこまで決められるか（研究担当 #1246、487 節の次の候補（2）、測る側の claude、1 回）。 |
