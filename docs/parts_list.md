@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 887 個。
+全部で 888 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -463,6 +463,7 @@
 |---|---|
 | `kotoyui_after_line_run.py` | 行を渡した直後に、不足が内部で観測できるかを見る（研究担当 #916、観測だけ、道具の中だけ）。 |
 | `kotoyui_alone_pron_run.py` | 単独の代名詞を指す側に数える切り替え（ALONE）の観測（327 節、掲示板 #784〜#786）。既定は変えない。 |
+| `kotoyui_ask_absent_role_run.py` | 語の数を渡さず、表に無い役も聞いた時に、点が在る役の点と重なるかを見る診断（研究担当 #1523、測る側の claude、612 節、1 回）。 |
 | `kotoyui_ask_answer_check2_run.py` | 537 節の印を変えずに、欠け・予定・別の先・別の日・否定の独立した開発例で反証を試す（研究担当 #1344、測る側の claude、1 回）。 |
 | `kotoyui_ask_answer_check3_run.py` | 裏付けに数える時だけ「問いが指定した点の欠けを通さない」に変えた対照（研究担当 #1347、測る側の claude、1 回）。 |
 | `kotoyui_ask_answer_check_run.py` | 各口の答えに、要求と行の照らしを添えた時に、何に印が立つかを数える（研究担当 #1341、測る側の claude、1 回）。 |
