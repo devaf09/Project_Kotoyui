@@ -33,10 +33,11 @@ def test_bundles_stop_at_another_predicate_and_keep_negation():
 
 def test_noun_ending_sentence_has_a_head_bundle_with_grandchild_and_no_extra_predicate():
     b = R.bundles(NOUN)
-    assert [x["述語の位置"] for x in b] == [5, 6]
-    head = b[1]
+    assert [x["述語の位置"] for x in b] == [6]
+    head = b[0]
     assert ("nsubj", "不足") in R.roled(head) and ("nsubj>nmod", "皿") in R.roled(head)
-    assert dict(位置=5, 向き="下", 掛かり方="amod") in head["接続"]
+    assert ("amod", "大きな") in R.roled(head)
+    assert "ある" not in R.flat(head) and "だ" not in R.flat(head)
 
 
 def test_flat_ties_reversed_events_and_roles_split_them():
@@ -45,7 +46,8 @@ def test_flat_ties_reversed_events_and_roles_split_them():
     assert r["回答"] == R.UNMEASURED and r["出発の行"] == 2 and r["候補の数"] == 2
     assert r["首位が同点"][R.MODES[0]] is True
     assert r["首位"][R.MODES[1]] == [11] and r["首位"][R.MODES[2]] == [11]
-    assert res["数え"]["方式で首位が違う問い"] == ["01"]
+    assert res["数え"]["首位の違い"][R.DIFF[0]] == ["01"] and res["数え"]["首位の違い"][R.DIFF[1]] == []
+    assert "た" not in r["候補"][1]["合った語"]["平ら"] and "職人" in r["候補"][1]["合った語"]["平ら"]
 
 
 def test_wave_score_stays_close_to_role_count():
@@ -55,3 +57,14 @@ def test_wave_score_stays_close_to_role_count():
 
 def test_rank_gives_same_rank_to_ties():
     assert R.rank([2, 3, 3, 1]) == [3, 1, 1, 4]
+
+
+def test_wave_only_splitting_a_role_tie_is_counted_apart():
+    assert R.top_diff({R.MODES[0]: [1, 2], R.MODES[1]: [1, 2], R.MODES[2]: [2]}) == [R.DIFF[1]]
+    assert R.top_diff({R.MODES[0]: [1], R.MODES[1]: [1], R.MODES[2]: [3]}) == [R.DIFF[2]]
+    assert R.top_diff({R.MODES[0]: [1], R.MODES[1]: [1], R.MODES[2]: [1]}) == []
+
+
+def test_negation_is_kept_and_other_form_words_are_dropped():
+    b = R.bundles(ROW)
+    assert "ない" in R.flat(b[1]) and "た" not in R.flat(b[1])
