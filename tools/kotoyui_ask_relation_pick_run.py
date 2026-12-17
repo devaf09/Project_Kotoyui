@@ -6,8 +6,8 @@
 材料は外のファイルから渡す（道具の中に文を持たない）。記事 = {"記事": 番号, "文": [文, ...]}、問い = [{"id":…, "q":…}, …]（593 節までと同じ物）。
 出発 = 章読みの検索（問いの波）の 1 位の行。その行を原文から解析し直し、候補を作る。
 候補 = 述語 1 つと、直属の語と、その子（孫）まで。別の述語の中へは広げない（別の述語は、位置と掛かり方だけを「接続」に残す。候補どうしが同じ文全体を持たない為）。
-述語と見る物（手で置いた決まり。全方式で共通）: 品詞が VERB・ADJ の語、cop の子を持つ語（名詞で終わる文の頭）、文の頭（ROOT）。ただし自分の掛かり方が aux・cop・fixed・compound の語は述語に数えない（「〜である」の「ある」を別の述語にしない為）。
-語（全方式で共通）: 見出し語。記号と、助詞・接続の語（PUNCT・SYM・ADP・SCONJ・CCONJ・PART）は除く。助動詞は残す（否定の語が候補に入る為）。尋ねる語（何・誰など）も除かない（どの方式でも同じく、合わないだけ）。
+述語と見る物（手で置いた決まり。全方式で共通）: 品詞が VERB・ADJ の語、cop の子を持つ語（名詞で終わる文の頭）、文の頭（ROOT）。ただし自分の掛かり方が aux・cop・fixed・compound・amod の語は述語に数えない（「〜である」の「ある」を別の述語にしない為。名詞の前に付く形容詞は、語 1 つだけの候補を増やし、元の束から抜けるので、ただの語として束に残す）。
+語（全方式で共通）: 見出し語。記号と、助詞・接続の語（PUNCT・SYM・ADP・SCONJ・CCONJ・PART）は除く。助動詞と、掛かり方が fixed の語（「〜である」の「ある」など、文の形を作る語）も除く。ただし否定の語（見出し語が ない・ぬ。既存の読みの決まりと同じ）だけは残す。形の語を残すと、過去の「た」や「ある」が中身の違う文どうしで合い、平らな一致だけが作りで不利に成る（流す前の照合で、自作の文で分かった）。尋ねる語（何・誰など）も除かない（どの方式でも同じく、合わないだけ）。
 役（人は渡さない。解析の掛かり方をそのまま使う）: 述語自身 = 「述語」、直属の語 = 掛かり方、孫 = 親の掛かり方 > 自分の掛かり方（直属と孫を区別する）。
 問いの側も同じ作りで束にする（問いの述語が複数なら全部）。候補の点 = 問いの束のどれかとの点の一番大きい値。
 比べる 3 つ:
@@ -15,10 +15,12 @@
   役つき一致     : (役, 見出し語) の組の集まりどうしの、重なりの数。
   記号の波の結合 : 役の波と語の波を掛け合わせて（位相を足して）足した束どうしの内積の実部 ÷ 次元（既存の i49zzzs_bind_state.waves。語と役は記号ごとに別の波）。
                    作りから、役つき一致の数 + 他の組からの雑音に成る。2 つの点を並べて出す（ずれが雑音か中身かを見る為）。
+候補ごとに、合った語の内訳（平ら・役つき）を出す。
+首位の違いは 3 つに分けて数える: (ア) 平らな一致と役つき一致で首位が違う。(イ) 波が、役つき一致の同点の首位を割っただけ（雑音。中身の差に数えない）。(ウ) 波の首位に、役つき一致の首位でない候補が入った。
 順位 = 点の大きい順。同点は同じ順位（順位を割らない）。束の大きさでは割らない（大きさは並べて出すだけ）。重み・閾値は無い。
 偶然の目安 = 出発の行の候補の数 n に対して 1／n。候補が 1 つだけの行、同点の首位は、別に数える。
 既に決まっている分（作りから出る。根拠に数えない）: 役つき一致 ≦ 平らな一致（同じ語が 2 つの役で合う時を除く）。記号の波の点 ≒ 役つき一致。
-手で置いた値: 出発 = 問いの波の 1 位、述語の決まり、除く品詞、孫まで、次元 = 1024、点 = 一番大きい値。
+手で置いた値: 出発 = 問いの波の 1 位、述語の決まり、除く品詞、否定の語 2 つ、孫まで、次元 = 1024、点 = 一番大きい値。
 """
 from __future__ import annotations
 
@@ -32,11 +34,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "intervention"))
 
-VERSION = "同じ文の中の関係の順位づけの診断 v0"
+VERSION = "同じ文の中の関係の順位づけの診断 v1"  # v1: 流す前の直し。形の語を除く（否定は残す）。amod は述語に数えない。首位の違いを 3 つに分ける。合った語の内訳
 MODES = ("平らな一致", "役つき一致", "記号の波の結合")
 START = "問いの波"
 PRED_POS = ("VERB", "ADJ")
-NOT_PRED = ("aux", "cop", "fixed", "compound")
+NOT_PRED = ("aux", "cop", "fixed", "compound", "amod")
+NEG = ("ない", "ぬ")
+DIFF = ("平らと役つきで違う", "波が役つきの同点を割っただけ", "波が役つきの首位でない候補を入れた")
 DROP = ("PUNCT", "SYM", "ADP", "SCONJ", "CCONJ", "PART")
 SELF = "述語"
 DIMS = 1024
@@ -48,6 +52,13 @@ def is_pred(t, toks):
     if t[4] in NOT_PRED or t[2] in ("PUNCT", "SYM"):
         return False
     return t[2] in PRED_POS or t[4] == "ROOT" or any(c[3] == t[0] and c[4] == "cop" for c in toks)
+
+
+def kept(t):
+    """語として束に残すか（全方式で共通）。否定の語は残す。記号・助詞・接続の語・ほかの助動詞・fixed の語は除く。"""
+    if t[1] in NEG and t[2] == "AUX":
+        return True
+    return t[2] not in DROP and t[2] != "AUX" and t[4] != "fixed"
 
 
 def bundles(toks):
@@ -66,14 +77,14 @@ def bundles(toks):
             if c[0] in preds:
                 links.append(dict(位置=c[0], 向き="下", 掛かり方=c[4]))
                 continue
-            if c[2] not in DROP:
+            if kept(c):
                 words.append(dict(位置=c[0], 原形=c[1], 品詞=c[2], 役=c[4], 段=1))
             for g in toks:
                 if g[3] != c[0]:
                     continue
                 if g[0] in preds:
                     links.append(dict(位置=g[0], 向き="下", 掛かり方=c[4] + ">" + g[4]))
-                elif g[2] not in DROP:
+                elif kept(g):
                     words.append(dict(位置=g[0], 原形=g[1], 品詞=g[2], 役=c[4] + ">" + g[4], 段=2))
         out.append(dict(述語の位置=t[0], 述語=t[1], 述語の品詞=t[2], 語=words, 接続=links, 大きさ=len(words)))
     return out
@@ -127,6 +138,26 @@ def scores(q_bundles, cand, W):
             MODES[2]: max(W.score(q, cand) for q in q_bundles)}
 
 
+def matched(q_bundles, cand):
+    """合った語の内訳（問いの束のどれかと合った物の全部）。"""
+    f, r = set(), set()
+    for q in q_bundles:
+        f |= flat(q) & flat(cand)
+        r |= roled(q) & roled(cand)
+    return dict(平ら=sorted(f), 役つき=sorted(list(x) for x in r))
+
+
+def top_diff(top):
+    """方式ごとの首位 → 首位の違いの種類（DIFF のどれか。無ければ空）。"""
+    f, r, w = (set(top[m]) for m in MODES)
+    out = []
+    if f != r:
+        out.append(DIFF[0])
+    if w != r:
+        out.append(DIFF[1] if w < r else DIFF[2])
+    return out
+
+
 def rank(values):
     """点の並び → 順位（大きい順。同点は同じ順位）。"""
     return [1 + sum(1 for v in values if v > x) for x in values]
@@ -135,11 +166,11 @@ def rank(values):
 def one(q, k, cands, q_bundles, W):
     pts = [scores(q_bundles, c, W) for c in cands]
     ranks = {m: rank([p[m] for p in pts]) for m in MODES}
-    rows = [dict(述語の位置=c["述語の位置"], 述語=c["述語"], 大きさ=c["大きさ"], 点=pts[i], 順位={m: ranks[m][i] for m in MODES}) for i, c in enumerate(cands)]
+    rows = [dict(述語の位置=c["述語の位置"], 述語=c["述語"], 大きさ=c["大きさ"], 点=pts[i], 順位={m: ranks[m][i] for m in MODES}, 合った語=matched(q_bundles, c)) for i, c in enumerate(cands)]
     top = {m: [r["述語の位置"] for r in rows if r["順位"][m] == 1] for m in MODES}
     return dict(問い=q["id"], 回答=UNMEASURED, 出発の行=k, 候補の数=len(cands), 偶然の目安=round(1 / len(cands), 4) if cands else None,
                 問いの束=q_bundles, 候補=rows, 首位=top, 首位が同点={m: len(top[m]) > 1 for m in MODES},
-                方式で首位が違う=len({tuple(v) for v in top.values()}) > 1,
+                首位の違い=top_diff(top),
                 波と役つきのずれ=[round(p[MODES[2]] - p[MODES[1]], 4) for p in pts])
 
 
@@ -163,7 +194,7 @@ def run(parse, article, questions):
                         候補が一つだけの問い=[r["問い"] for r in res if r["候補の数"] == 1],
                         問いの束が無い問い=[r["問い"] for r in res if not r["問いの束"]],
                         首位={r["問い"]: r["首位"] for r in res}, 首位が同点の問い={m: [r["問い"] for r in res if r["首位が同点"][m]] for m in MODES},
-                        方式で首位が違う問い=[r["問い"] for r in res if r["方式で首位が違う"]],
+                        首位の違い={d: [r["問い"] for r in res if d in r["首位の違い"]] for d in DIFF},
                         波と役つきのずれの一番大きい値=max(gaps) if gaps else 0, 回答={r["問い"]: r["回答"] for r in res}))
 
 
