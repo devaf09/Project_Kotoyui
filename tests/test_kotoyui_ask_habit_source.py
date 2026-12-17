@@ -44,8 +44,25 @@ def test_unreadable_parts_become_unmeasured_not_fixed():
     assert bad_end["評価"] == S.UNMEASURED and "経験章: 結末: 場所が読めない" in bad_end["取得不能"] and "経験の後" not in bad_end
     other = S.arm("経験なし", None, ENDS, EV, dict(物="別の品", 先="場所三"))
     assert other["評価"]["理由"] == "経験なし" and other["直接確認の後"] == S.UNMEASURED and other["取得不能"] == ["直接確認: 品が章の品と合わない"]
+    there = S.arm("報告通り", EX, ENDS, EV, dict(物="品二", 先="そこ"))
+    assert there["評価"]["経験からの候補"] == "場所四" and there["直接確認の後"] == S.UNMEASURED and there["取得不能"] == ["直接確認: 場所が候補と合わない（読めた先: そこ）"]
+    off = S.arm("報告通り", EX, {"報告通り": dict(物="品一", 先="そこ")}, EV, CONFIRM)
+    assert off["評価"] == S.UNMEASURED and "経験の後" not in off
 
 
 def test_confirm_as_plain_row_lands_in_stated_column_is_unmeasured():
     assert S.landed(dict(明示の場所=[dict(場所="場所三", 行=4)], 習慣の行=[]), 4)["報告と区別"] == S.UNMEASURED
     assert S.landed(dict(明示の場所=[dict(場所="場所四", 行=3)], 習慣の行=[]), 4)["入った欄"] == []
+
+
+def test_item_phrase_comes_from_main_predicate_through_real_note_and_read():
+    """述語が 2 つの語の並び（人が見ると、品は場所にあった の形）を実際の控えと読みに通す。品は主な述語の側から取る。"""
+    import i49_ledger_entry as LE
+    import i49zzzzz_event_note as EN
+    toks = [(1, "職人", "NOUN", 3, "nsubj", "職人"), (2, "が", "ADP", 1, "case", "が"), (3, "見る", "VERB", 9, "advcl", "見る"), (4, "と", "SCONJ", 3, "mark", "と"),
+            (5, "鉢", "NOUN", 9, "nsubj", "鉢"), (6, "は", "ADP", 5, "case", "は"), (7, "縁側", "NOUN", 9, "obl", "縁側"), (8, "に", "ADP", 7, "case", "に"),
+            (9, "ある", "VERB", 0, "ROOT", "あっ"), (10, "た", "AUX", 9, "aux", "た"), (11, "。", "PUNCT", 9, "punct", "。")]
+    parse = lambda s, sents=False: toks  # noqa: E731
+    note, read = EN.note(0, "手で組んだ行", parse), LE.read(toks)
+    assert read["主な述語"] == "ある" and read["物"] == "鉢" and read["先"] == "縁側"
+    assert S.main_phrase(note, read["主な述語"]) == "鉢" and S.main_phrase(note, "無い述語") is None

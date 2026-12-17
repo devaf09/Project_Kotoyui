@@ -22,7 +22,8 @@
   評価章での両候補の出どころと、経験からの候補（直接確認の前）。
   直接確認の文を人が指して決着に使った後の、同じ評価章の読み（直接確認の後）。
   直接確認の文を、人が指さずに章の普通の行として足した時、どの欄に入るか。明示の場所に入るなら報告と区別できていない = 「未測定」。
-取れなかった所は直さず「取得不能」に書き、その腕のその先は「未測定」とする。
+取れなかった所は直さず「取得不能」に書き、その腕のその先は「未測定」とする。決着の場所が保留の候補のどれとも違う時（例えば指す語で書かれた場所）も決着に使わず、取得不能にする。指す語を前の場所へ繋ぐ処理は足さない。
+限界: 読みの 物 は「〜の」で掛かる語を落とし、形容詞は残す。章によって品の名の残り方が違い得る。
 既に決まっている分（部品の作りから出る。根拠に数えない）: 2 つの欄が取れれば、経験 1 件で lean は支持の在る側を出す。数えだけなので、直接確認も 1 件の支持・反証に成るだけ。
 """
 from __future__ import annotations
@@ -39,7 +40,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "intervention"))
 
 import kotoyui_ask_habit_note_run as HN  # noqa: E402
 
-VERSION = "習慣と報告の選び方の上限診断 v0"
+VERSION = "習慣と報告の選び方の上限診断 v1"  # v1: 流す前の直し 2 つ。章の品の控えの句は読みの主な述語と同じ原形の述語から取る。決着の場所が保留の候補のどれとも違えば決着に使わない
 ARMS = ("経験なし", "報告通り", "習慣通り")
 SRC_HABIT, SRC_STATED = "習慣の行", "明示の行"
 UNMEASURED = "未測定"
@@ -81,13 +82,20 @@ def missing(res, hold):
     return out
 
 
-def close(read, item):
-    """結末・直接確認の読み → (場所, 取れない理由)。"""
+def close(read, item, hold):
+    """結末・直接確認の読み → (場所, 取れない理由)。場所が保留の候補のどれとも違う時は決着に使わない（読めなかった事を経験にしない）。"""
     if read.get("先") in (None, ""):
         return None, "場所が読めない"
     if read.get("物") != item:
         return None, "品が章の品と合わない"
+    if read["先"] not in [c["場所"] for c in hold["保留の内訳"]]:
+        return None, "場所が候補と合わない（読めた先: %s）" % read["先"]
     return read["先"], None
+
+
+def main_phrase(note, main):
+    """章の品の控えの句 = 読みの主な述語と同じ原形の述語に、obj（無ければ nsubj）で付いた名詞の句。述語が 1 つの文では 586 節の取り方と同じ。"""
+    return HN.item_phrase(dict(述語=[v for v in note["述語"] if v["原形"] == main]))
 
 
 def counts(exp):
@@ -102,7 +110,7 @@ def arm(name, exp_res, endings, ev_res, confirm):
     if name != ARMS[0]:
         hold = hold_answer(exp_res, 1)
         lack = missing(exp_res, hold)
-        place, why = close(endings[name], exp_res["問いの品の読みの物"])
+        place, why = close(endings[name], exp_res["問いの品の読みの物"], hold)
         if why:
             lack.append("結末: " + why)
         out["経験章の保留"], out["結末の場所"] = hold["保留の内訳"], place
@@ -120,7 +128,7 @@ def arm(name, exp_res, endings, ev_res, confirm):
         out["評価"] = out["直接確認の後"] = UNMEASURED
         return out
     out["評価"] = SE.lean(exp, hold)
-    place, why = close(confirm, ev_res["問いの品の読みの物"])
+    place, why = close(confirm, ev_res["問いの品の読みの物"], hold)
     out["直接確認の場所"] = place
     if why:
         out["取得不能"].append("直接確認: " + why)
@@ -146,7 +154,8 @@ def chapter(parse, rows, item_text):
     import i49zzzzz_event_note as EN
     notes = [EN.note(i + 1, x, parse) for i, x in enumerate(rows)]
     reads = [{k: LE.read(parse(x)).get(k) for k in KEEP} for x in rows]
-    res = HN.one(notes, reads, HN.item_phrase(EN.note(0, item_text, parse)), LE.read(parse(item_text)).get("物"))
+    iread = LE.read(parse(item_text))
+    res = HN.one(notes, reads, main_phrase(EN.note(0, item_text, parse), iread.get("主な述語")), iread.get("物"))
     return dict(res, 控え=notes, 読み=reads)
 
 
