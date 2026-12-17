@@ -18,8 +18,8 @@ SENTS = ["傘を干す。", "職人が見ると、鉢は縁側にあった。", 
 
 
 def test_fixed_names_and_opened_rows_are_nested():
-    assert R.ARMS == ("現行", "元の行へ戻る", "前後も読む") and R.SPAN == 1 and R.UNMEASURED == "未測定"
-    assert R.opened(4, 1) == {"現行": [1], "元の行へ戻る": [1], "前後も読む": [1, 2]} and R.opened(4, 3)["前後も読む"] == [3, 2, 4]
+    assert R.ARMS == ("読みだけ", "控えだけ", "元の行へ戻る", "前後も読む") and R.SPAN == 1 and R.UNMEASURED == "未測定"
+    assert R.opened(4, 1) == {"読みだけ": [1], "控えだけ": [1], "元の行へ戻る": [1], "前後も読む": [1, 2]} and R.opened(4, 3)["前後も読む"] == [3, 2, 4]
     assert R.around(6, 6) == [5] and R.row_of("2858.1.1.4") == 4
     assert R.chapters(SENTS) == [dict(章=1, 段落=[dict(番号=1, 文=SENTS)])]
 
@@ -37,7 +37,7 @@ def test_run_positions_match_and_answers_stay_unmeasured():
     assert res["位置の照合"] == dict(一致=4, 全部=4, 索引の数=4) and res["数え"]["回答"] == {"01": "未測定", "02": "未測定"} and res["数え"]["反復"] == 0
     assert res["数え"]["出発の行"]["01"]["文字の二つ組"] == 2 and res["数え"]["出発の行"]["02"]["文字の二つ組"] == 3
     q1 = res["問いごと"][0]["方式"]["文字の二つ組"]
-    assert q1["開く行"]["前後も読む"] == [2, 1, 3] and q1["現行の読み"]["主な述語"] == "ある"
+    assert q1["開く行"]["前後も読む"] == [2, 1, 3] and q1["読みだけの読み"]["主な述語"] == "ある" and q1["控えだけの数え"]["控えの述語"] == 2 and q1["出発が中身でない行"] is False
     assert q1["読み直しの数え"]["元の行へ戻る"]["控えの述語"] == 2 and q1["読み直しの数え"]["前後も読む"]["控えの述語"] == 4 and q1["読み直しの数え"]["前後も読む"]["数の語"] == 1
     assert res["出発ごとの開く行"][4]["前後も読む"] == [4, 3] and "key" not in " ".join(res.keys())
 
@@ -50,5 +50,14 @@ def test_filled_counts_not_done_as_a_clue_only_with_a_main_predicate():
 
 def test_number_words_keep_the_position_of_their_head():
     toks = [(1, "三", "NUM", 2, "nummod", "三"), (2, "日", "NOUN", 6, "obl", "日"), (3, "五", "NUM", 4, "nummod", "五"), (4, "日", "NOUN", 6, "obl", "日"), (5, "皿", "NOUN", 6, "obj", "皿"), (6, "干す", "VERB", 0, "ROOT", "干す")]
-    _, nums = R.arcs(toks)
+    _, nums, deps = R.arcs(toks)
+    assert [(d["表の形"], d["掛かり方"]) for d in deps] == [("日", "obl"), ("日", "obl"), ("皿", "obj")]
     assert [(n["表の形"], n["掛かり先の位置"], n["掛かり先"]) for n in nums] == [("三", 2, "日"), ("五", 4, "日")]
+
+
+def test_adverb_on_predicate_is_kept_by_reparse_and_outside_rows_are_flagged_not_removed():
+    toks = [(1, "明日", "ADV", 3, "advmod", "明日"), (2, "皿", "NOUN", 3, "obj", "皿"), (3, "干す", "VERB", 0, "ROOT", "干す"), (4, "。", "PUNCT", 3, "punct", "。")]
+    _, _, deps = R.arcs(toks)
+    assert dict(位置=1, 表の形="明日", 品詞="ADV", 掛かり先の位置=3, 掛かり先="干す", 掛かり方="advmod") in deps and all(d["品詞"] != "PUNCT" for d in deps)
+    res = R.run(parse, {"記事": 7, "文": SENTS, "中身でない行": [3]}, [dict(id="02", q="皿を何枚乾かす？")])
+    assert res["文の数"] == 4 and res["中身でない行"] == [3] and ["02", "文字の二つ組"] in res["数え"]["中身でない行が出発に成った問い"]
