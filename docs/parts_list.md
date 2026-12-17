@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 885 個。
+全部で 886 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -468,6 +468,7 @@
 | `kotoyui_ask_answer_check_run.py` | 各口の答えに、要求と行の照らしを添えた時に、何に印が立つかを数える（研究担当 #1341、測る側の claude、1 回）。 |
 | `kotoyui_ask_auto_clause_run.py` | 手の区切りと、既存の係り受けの部品による自動のまとまりを比べる（研究担当 #1272、測る側の claude、1 回）。 |
 | `kotoyui_ask_clause_run.py` | 文全体と節ごとの内容語を、既存の直接・波の近さで比べる（研究担当 #1267、測る側の claude、1 回）。 |
+| `kotoyui_ask_cross_article_run.py` | 先頭の記事の問いに、後ろへ足した別の記事の候補がどう混ざるかを、既存の出力の束と点だけで見る診断（研究担当 #1511、測る側の claude、608 節、1 回）。 |
 | `kotoyui_ask_day1_run.py` | 次期の会話例の初日 8 例を、現行の部品のまま開発用に流す（研究担当 #1297、測る側の claude、1 回）。 |
 | `kotoyui_ask_diff_points_run.py` | 広く拾った後、どの点だけ確かめればよいかを、点ごとの差として残す（研究担当 #1326、測る側の claude、1 回）。 |
 | `kotoyui_ask_dst_gap_run.py` | 入れ先の不足: 保留が立った時、本当に人に尋ねる必要が在るかを見る（研究担当 #1312、測る側の claude、1 回）。 |
