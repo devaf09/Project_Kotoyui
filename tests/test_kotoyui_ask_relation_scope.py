@@ -42,3 +42,23 @@ def test_all_zero_is_reported_apart():
     r = res["問いごと"][0]
     assert r["範囲"][S.SCOPES[2]]["全部が零点"][S.P.MODES[0]] is True
     assert r["範囲"][S.SCOPES[2]]["首位の同点の数"][S.P.MODES[0]] == 3
+
+
+# 「職人が鉢を運ぶと、子どもは皿を洗わなかった。」（2 つの述語。否定と別の主体は後ろの述語に在る）
+TWO = [(1, "職人", "NOUN", 5, "nsubj", "職人"), (2, "が", "ADP", 1, "case", "が"), (3, "鉢", "NOUN", 5, "obj", "鉢"), (4, "を", "ADP", 3, "case", "を"),
+       (5, "運ぶ", "VERB", 11, "advcl", "運ぶ"), (6, "と", "SCONJ", 5, "mark", "と"), (7, "子ども", "NOUN", 11, "nsubj", "子ども"), (8, "は", "ADP", 7, "case", "は"),
+       (9, "皿", "NOUN", 11, "obj", "皿"), (10, "を", "ADP", 9, "case", "を"), (11, "洗う", "VERB", 0, "ROOT", "洗わ"), (12, "ない", "AUX", 11, "aux", "なかっ"), (13, "た", "AUX", 11, "aux", "た"), (14, "。", "PUNCT", 11, "punct", "。")]
+
+
+def test_pairs_are_one_step_both_ways_and_do_not_change_points_or_top():
+    sents = ["傘を干す。", "職人が鉢を運ぶと、子どもは皿を洗わなかった。"]
+    toks = dict(TOKS)
+    toks[sents[1]] = TWO
+    res = S.run(lambda s, sents=False: toks[s], dict(記事=1, 文=sents), Q)
+    r = res["問いごと"][0]
+    whole = r["範囲"][S.SCOPES[2]]
+    assert whole["首位"][S.P.MODES[0]] == [[2, 5]]
+    assert whole["対"][S.P.MODES[0]] == [dict(首位=[2, 5], 対=[dict(相手=[2, 11], 向き="上", 掛かり方="advcl")])]
+    assert whole["対の数"][S.P.MODES[0]] == 1 and res["数え"]["対の在る候補の数"] == 2
+    by = {(c["行"], c["述語の位置"]): c["点"] for c in r["候補"]}
+    assert by[(2, 5)][S.P.MODES[0]] == 3 and by[(2, 11)][S.P.MODES[0]] == 0
