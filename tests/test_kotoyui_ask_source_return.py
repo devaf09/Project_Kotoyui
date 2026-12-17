@@ -29,7 +29,7 @@ def test_reread_recovers_second_predicate_and_link_that_reading_drops():
     assert r["読み"]["主な述語"] == "ある" and r["読み"]["先"] == "縁側" and r["数え"]["控えの述語"] == 2
     assert r["述語の間の掛かり"] == [dict(位置=3, 原形="見る", 掛かり先の位置=9, 掛かり先="ある", 掛かり先の品詞="VERB", 掛かり方="advcl", 繋ぎの語=["と"])]
     n = R.reread(3, SENTS[2], parse)
-    assert n["数の語"] == [dict(位置=3, 表の形="三枚", 掛かり先="乾かす", 掛かり方="advmod")] and n["数え"]["述語の間の掛かり"] == 0
+    assert n["数の語"] == [dict(位置=3, 表の形="三枚", 掛かり先の位置=4, 掛かり先="乾かす", 掛かり方="advmod")] and n["数え"]["述語の間の掛かり"] == 0
 
 
 def test_run_positions_match_and_answers_stay_unmeasured():
@@ -40,3 +40,15 @@ def test_run_positions_match_and_answers_stay_unmeasured():
     assert q1["開く行"]["前後も読む"] == [2, 1, 3] and q1["現行の読み"]["主な述語"] == "ある"
     assert q1["読み直しの数え"]["元の行へ戻る"]["控えの述語"] == 2 and q1["読み直しの数え"]["前後も読む"]["控えの述語"] == 4 and q1["読み直しの数え"]["前後も読む"]["数の語"] == 1
     assert res["出発ごとの開く行"][4]["前後も読む"] == [4, 3] and "key" not in " ".join(res.keys())
+
+
+def test_filled_counts_not_done_as_a_clue_only_with_a_main_predicate():
+    assert R.filled(dict(物="皿", 先=None, 元=None, 実行=False, 主な述語="乾かす")) == 3
+    assert R.filled(dict(物=None, 先=None, 元=None, 実行=False, 主な述語=None)) == 0
+    assert R.filled(dict(物="皿", 先="縁側", 元=None, 実行=True, 主な述語="置く")) == 4
+
+
+def test_number_words_keep_the_position_of_their_head():
+    toks = [(1, "三", "NUM", 2, "nummod", "三"), (2, "日", "NOUN", 6, "obl", "日"), (3, "五", "NUM", 4, "nummod", "五"), (4, "日", "NOUN", 6, "obl", "日"), (5, "皿", "NOUN", 6, "obj", "皿"), (6, "干す", "VERB", 0, "ROOT", "干す")]
+    _, nums = R.arcs(toks)
+    assert [(n["表の形"], n["掛かり先の位置"], n["掛かり先"]) for n in nums] == [("三", 2, "日"), ("五", 4, "日")]

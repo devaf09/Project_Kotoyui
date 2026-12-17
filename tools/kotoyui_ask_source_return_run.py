@@ -16,7 +16,7 @@
 位置の照合 = 索引の位置 記事.1.1.k の文と、材料の k 番目の文が、文字列として同じか。
 読み直しで出す物（意味は決めない。解析の出力を並べるだけ）:
   述語の間の掛かり : 述語（動詞・形容詞）が別の語に掛かる時の、掛かり先・掛かり方・繋ぎの語（その述語に mark／case で付く語）。
-  数の語           : 品詞が NUM の語と、その掛かり先の見出し語。
+  数の語           : 品詞が NUM の語と、その掛かり先（位置と見出し語）。
 どの関係が問いに「必要」かは道具は決めない。全部の行について出し、照らしは出力を固めた後に採点の表で別に行う。
 偶然の当たりの目安: どの行から出発しても、各比べが開く行の集まりを「出発ごとの開く行」に出す（6 文の記事なら前後つきは 2〜3 文を開く）。
 既に決まっている分（作りから出る。根拠に数えない）: 開く行の数は 現行 = 元の行 ≦ 前後つき。控えの述語の数は読みの主な述語（1 つ）以上。同じ行を 2 度開く事は無い（反復 0）。
@@ -34,7 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "intervention"))
 
-VERSION = "元の文へ戻る読み直しの診断 v0"
+VERSION = "元の文へ戻る読み直しの診断 v1"  # v1: 流す前の直し 2 つ。数の語に掛かり先の位置を出す。実行の欄は主な述語が在る時だけ埋まったと数える（「していない」も手掛かり）
 ARMS = ("現行", "元の行へ戻る", "前後も読む")
 UNMEASURED = "未測定"
 KEEP = ("物", "先", "元", "実行", "主な述語")
@@ -74,8 +74,14 @@ def arcs(toks):
             words = [c[5] for c in toks if c[3] == t[0] and c[4] in LINK]
             links.append(dict(位置=t[0], 原形=t[1], 掛かり先の位置=t[3], 掛かり先=by[t[3]][1], 掛かり先の品詞=by[t[3]][2], 掛かり方=t[4], 繋ぎの語=words))
         if t[2] == "NUM":
-            nums.append(dict(位置=t[0], 表の形=t[5], 掛かり先=by[t[3]][1] if t[3] in by else None, 掛かり方=t[4]))
+            nums.append(dict(位置=t[0], 表の形=t[5], 掛かり先の位置=t[3], 掛かり先=by[t[3]][1] if t[3] in by else None, 掛かり方=t[4]))
     return links, nums
+
+
+def filled(read):
+    """読みの欄で埋まった数。実行は「していない」も手掛かりなので、主な述語が在る時だけ埋まったと数える（主な述語が無い時の初めの値と区別する）。"""
+    n = sum(read[f] not in (None, "") for f in KEEP if f != "実行")
+    return n + (1 if read["主な述語"] not in (None, "") else 0)
 
 
 def reread(k, text, parse):
@@ -87,7 +93,7 @@ def reread(k, text, parse):
     note = EN.note(k, text, parse)
     links, nums = arcs(toks)
     return dict(行=k, 字の数=len(text), 読み=read, 控え=note, 述語の間の掛かり=links, 数の語=nums,
-                数え=dict(読みの欄で埋まった数=sum(read[f] not in (None, "", False) for f in KEEP), 控えの述語=len(note["述語"]),
+                数え=dict(読みの欄で埋まった数=filled(read), 控えの述語=len(note["述語"]),
                         控えの名詞=sum(len(v["名詞"]) for v in note["述語"]), 控えの言及=len(note["言及"]), 述語の間の掛かり=len(links), 数の語=len(nums)))
 
 
