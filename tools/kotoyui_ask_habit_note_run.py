@@ -10,13 +10,15 @@
   読み i49_ledger_entry.read(解析の並び)            : 行の 物 と 先（に・へ・から の場所）。問いの品もこれで読む。
 人が置いた決め（測る前に固定）:
   習慣の行        = 動詞の修飾が付いた名詞（言及）を持ち、先が読めた行。語（いつも 等）では決めない。
-  品に付いた動作  = 問いの品の句と同じ句（文字列の一致）の名詞が、係り方 obj で付いた述語の原形。
+  問いの品の句    = 問いの控えの述語に、係り方 obj（無ければ nsubj）で付いた名詞の句。控えの作り方なので、色などの形容詞は落ちる。
+  品に付いた動作  = 問いの品の句と同じ句（文字列の一致。控えの句どうし）の名詞が、係り方 obj で付いた述語の原形。
   当てはめの候補  = 習慣の行の修飾の動詞の原形が、品に付いた動作に在る時、その行の先。確定ではなく候補。
-  明示の場所      = 習慣の行でない行で、読みの 物 が問いの品と同じで、先が読めた時の先。候補とは別の欄に出し、混ぜない・消さない。
+  明示の場所      = 習慣の行でない行で、読みの 物 が問いの読みの 物 と同じ（読みどうし。形容詞つき）で、先が読めた時の先。候補とは別の欄に出し、混ぜない・消さない。
 比べる列:
   控えを使う      : 上の通り（問いの品に付いた動作だけ）
   品を見ない（対照）: 章のどの名詞に付いた動作でも使う（係り方 obj の述語の原形の全部）。違いは「品との対応」だけ
 取れなかった所は直さず、「取得失敗」に書く。
+限界: 控えの句は形容詞を落とすので、同じ名で形容詞だけ違う別の品は、動作の突き合わせでは見分けられない。
 """
 from __future__ import annotations
 
@@ -30,13 +32,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "intervention"))
 
-VERSION = "習慣の当てはめの候補の診断 v0"
+VERSION = "習慣の当てはめの候補の診断 v1"  # v1: 流す前の直し。動作の突き合わせは控えの句どうしで比べる（読みの物は形容詞を残し、控えの句は落とすので、混ぜると一致しない）
 COLS = ("控えを使う", "品を見ない（対照）")
 OBJ = "obj"
 
 
 def split_rows(text):
     return [x.strip() + "。" for x in text.split("。") if x.strip()]
+
+
+def item_phrase(qnote):
+    """問いの控え → 問いの品の句（obj、無ければ nsubj で付いた名詞の句）。"""
+    for how in (OBJ, "nsubj"):
+        for v in qnote["述語"]:
+            for x in v["名詞"]:
+                if x["係り方"] == how:
+                    return x["句"]
+    return None
 
 
 def habits(notes, reads):
@@ -76,24 +88,27 @@ def candidates(hab, acts):
 
 
 def stated(notes, reads, item, hab):
+    """item = 問いの読みの 物（読みどうしで比べる）。"""
     skip = {h["行"] for h in hab}
     return [dict(場所=r["先"], 行=n["行"]) for n, r in zip(notes, reads)
             if n["行"] not in skip and item is not None and r.get("物") == item and r.get("先") not in (None, "")]
 
 
-def one(notes, reads, item):
-    """控えと読みと問いの品 → 1 例の結果。"""
+def one(notes, reads, item, item_read=None):
+    """控えと読みと、問いの品（控えの句・読みの物）→ 1 例の結果。"""
     hab = habits(notes, reads)
     mine, any_, other = actions(notes, item)
     fails = []
     if item is None:
-        fails.append("問いの品が読めない")
+        fails.append("問いの品の控えの句が取れない")
+    if item_read is None:
+        fails.append("問いの品の読みの物が取れない")
     if not hab:
         fails.append("習慣の行が 1 つも取れない")
     if item is not None and not mine:
         fails.append("問いの品に付いた動作が 1 つも取れない")
-    return dict(問いの品=item, 習慣の行=hab, 品に付いた動作=mine, どの品でも付いた動作=any_, 目的語でない付き方=other,
-                候補={COLS[0]: candidates(hab, mine), COLS[1]: candidates(hab, any_)}, 明示の場所=stated(notes, reads, item, hab), 取得失敗=fails)
+    return dict(問いの品の控えの句=item, 問いの品の読みの物=item_read, 習慣の行=hab, 品に付いた動作=mine, どの品でも付いた動作=any_, 目的語でない付き方=other,
+                候補={COLS[0]: candidates(hab, mine), COLS[1]: candidates(hab, any_)}, 明示の場所=stated(notes, reads, item_read, hab), 取得失敗=fails)
 
 
 def places(res, col):
@@ -105,13 +120,14 @@ def run(parse, material):
     import i49zzzzz_event_note as EN
     q = material["問い"]
     qread = LE.read(parse(q))
-    item = qread.get("物")
-    out = dict(版=VERSION, 列=list(COLS), 問いの読み={k: qread.get(k) for k in ("物", "先", "主な述語")}, 問いの控え=EN.note(0, q, parse), 例={}, 数え={})
+    qnote = EN.note(0, q, parse)
+    item, item_read = item_phrase(qnote), qread.get("物")
+    out = dict(版=VERSION, 列=list(COLS), 問いの読み={k: qread.get(k) for k in ("物", "先", "主な述語")}, 問いの控え=qnote, 問いの品の控えの句=item, 問いの品の読みの物=item_read, 例={}, 数え={})
     for name, more in material["例"].items():
         rows = list(material["冒頭"]) + split_rows(more)
         notes = [EN.note(i + 1, x, parse) for i, x in enumerate(rows)]
         reads = [LE.read(parse(x)) for x in rows]
-        res = one(notes, [{k: r.get(k) for k in ("物", "先", "元", "実行", "主な述語")} for r in reads], item)
+        res = one(notes, [{k: r.get(k) for k in ("物", "先", "元", "実行", "主な述語")} for r in reads], item, item_read)
         want = (material.get("期待") or {}).get(name)
         if want is not None:
             res["期待"] = want
@@ -141,7 +157,7 @@ def main():
         json.dump(res, f, ensure_ascii=False, indent=1, default=str)
     o = sys.stdout.buffer
     o.write(("%s / 出力 sha256 %s\n" % (VERSION, hashlib.sha256(open(a.out, "rb").read()).hexdigest()[:12])).encode("utf-8"))
-    o.write((json.dumps(dict(問いの読み=res["問いの読み"], 数え=res["数え"]), ensure_ascii=False, default=str) + "\n").encode("utf-8"))
+    o.write((json.dumps(dict(問いの読み=res["問いの読み"], 問いの品の控えの句=res["問いの品の控えの句"], 数え=res["数え"]), ensure_ascii=False, default=str) + "\n").encode("utf-8"))
     for n, e in res["例"].items():
         o.write((json.dumps(dict(例=n, 習慣の行=e["習慣の行"], 候補=e["候補"], 明示の場所=e["明示の場所"], 目的語でない付き方=e["目的語でない付き方"], 読み=e["読み"]), ensure_ascii=False, default=str) + "\n").encode("utf-8"))
 
