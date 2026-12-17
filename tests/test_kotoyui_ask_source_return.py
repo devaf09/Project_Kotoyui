@@ -61,3 +61,14 @@ def test_adverb_on_predicate_is_kept_by_reparse_and_outside_rows_are_flagged_not
     assert dict(位置=1, 表の形="明日", 品詞="ADV", 掛かり先の位置=3, 掛かり先="干す", 掛かり方="advmod") in deps and all(d["品詞"] != "PUNCT" for d in deps)
     res = R.run(parse, {"記事": 7, "文": SENTS, "中身でない行": [3]}, [dict(id="02", q="皿を何枚乾かす？")])
     assert res["文の数"] == 4 and res["中身でない行"] == [3] and ["02", "文字の二つ組"] in res["数え"]["中身でない行が出発に成った問い"]
+
+
+def test_all_arcs_keep_the_subject_of_a_sentence_that_ends_in_a_noun():
+    toks = [(1, "皿", "NOUN", 3, "nmod", "皿"), (2, "の", "ADP", 1, "case", "の"), (3, "不足", "NOUN", 6, "nsubj", "不足"), (4, "は", "ADP", 3, "case", "は"),
+            (5, "大きな", "ADJ", 6, "amod", "大きな"), (6, "問題", "NOUN", 0, "ROOT", "問題"), (7, "だ", "AUX", 6, "cop", "だ"), (8, "。", "PUNCT", 6, "punct", "。")]
+    _, _, deps = R.arcs(toks)
+    assert deps == []
+    every = R.all_arcs(toks)
+    assert len(every) == 7
+    assert dict(位置=3, 表の形="不足", 品詞="NOUN", 掛かり先の位置=6, 掛かり方="nsubj") in every
+    assert "語の掛かりの全部" in R.BACK_KEYS
