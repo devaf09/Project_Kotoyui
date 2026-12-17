@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 884 個。
+全部で 885 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -493,6 +493,7 @@
 | `kotoyui_ask_record_rules_run.py` | 記録の文の読みに 2 つの規則を足した時の切り分け（研究担当 #1207、468 節の次の候補（1）、測る側の claude、開発用、1 回）。 |
 | `kotoyui_ask_relation_pick_run.py` | 同じ文の中の「どの関係を使うか」を、3 つの方式で順位づけて比べる診断（研究担当 #1475・#1477、測る側の claude、1 回）。 |
 | `kotoyui_ask_relation_scope_run.py` | 候補の範囲を「出発の行だけ／前後 1 行ずつ／既に読んだ全体」に広げた時、正解の関係が候補に入るかと、競合に負けるかを分けて見る診断（研究担当 #1485・#1487、測る側の claude、1 回）。 |
+| `kotoyui_ask_reply_lean_run.py` | 返答が、2 組の問いのどちらに寄るかを、既存の点の差だけで見る診断（研究担当 #1508、測る側の claude、606 節、1 回）。 |
 | `kotoyui_ask_reply_recheck_run.py` | 答えに必要な点だけ聞き、返事でどう変わるかを、既存の部品で診断する（研究担当 #1350、測る側の claude、1 回）。 |
 | `kotoyui_ask_reply_scope_run.py` | 返事のどこまでを一緒に残せば判断の材料が消えないかの診断（研究担当 #1358、測る側の claude、1 回）。 |
 | `kotoyui_ask_reply_stop_run.py` | 別の時の語で辿るのを止めるかどうかの対照（研究担当 #1361、診断だけ、測る側の claude、1 回）。 |
