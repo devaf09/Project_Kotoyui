@@ -449,3 +449,28 @@ def test_learn_story_lines_and_boards(tmp_path):
     assert (row["覚えた行"], row["物語の数"], row["問いの数"], row["合わなかった印"]) == (6, 1, 8, 0) and os.path.exists(tmp_path / "out" / "甲_boards.json")
     plain = LB.one(LB.memo_parse(_toy_parse), None, TOY_TEACH, base, folders, folders[0], learn=False)
     assert plain["覚えた行"] == 0 and plain["問いの数"] == 8
+
+
+def test_bot_cli_knows_core2_and_tells_experience():
+    """話しかける道具（tools/kotoyui_bot_cli.py）が、核「循環2」を名で足せる。経験は、人ごとの数で見せる。"""
+    import kotoyui_bot as B
+    import kotoyui_bot_cli as CLI
+
+    class Reader(FakeReader):
+        def read_question(self, text):
+            return FakeReader.read_question(self, text.rstrip("？"))
+
+    B.CORES.pop("循環2", None)
+    assert CLI.ensure_core("循環2") and B.CORES["循環2"] is C2.Core
+    assert not CLI.ensure_core("循環2") and not CLI.ensure_core("循環") and not CLI.ensure_core("知らない名")
+    bot = B.Bot(core="循環2", parse=_fake_parse)
+    bot.core.reader = Reader()
+    for line in ("母|鍵|玄関の棚", "兄|鍵|机の引き出し"):
+        assert CLI.step(bot, line, []) is None
+    log = []
+    out = CLI.step(bot, "鍵はどこ？", log)
+    assert "話が分かれています" in out and "保留" in out and "候補 1" in out and log[0]["種類"] == "保留"
+    bot.say("母|||　|有")
+    assert CLI.step(bot, "鍵はどこ？", log).startswith("BOT> 玄関の棚") and log[1]["種類"] == "回答"
+    assert CLI.step(bot, "/状態", log) == "（今日の行 3、経験 母（支持 1）、兄（反証 1））"
+    assert CLI.tell_experience([]) == "無し"
