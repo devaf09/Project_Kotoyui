@@ -1,15 +1,17 @@
-"""報告の読み v0.2 の板（句の板・行いの板）を、教えた例から作る（完成の道。docs/completion_track.md の 4 節）。
+"""報告の読み v0.3 の板（句の板・行いの板）を、教えた例と覚えた例から作る（完成の道。docs/completion_track.md の 4 節と 道 8）。
 
-  python tools/kotoyui_loop2_teach.py build [--teach examples/loop2/teach] [--out assets/loop2/boards.json]
+  python tools/kotoyui_loop2_teach.py build [--teach examples/loop2/teach] [--learned examples/loop2/learned] [--out assets/loop2/boards.json]
   python tools/kotoyui_loop2_teach.py check [--teach examples/loop2/teach] [--folds 10] [--show]
   python tools/kotoyui_loop2_teach.py test [--audit examples/loop2/audit] [--boards assets/loop2/boards.json] [--show]
 教えた例（<teach>/*.txt、名前の順）: 1 行 = 「行い<TAB>話者「…{物}…[場所]…(無い場所)…〈自分で見た・した述語〉…《無いと言う述語》…【引っ込める語】…」」。
   # の行と空の行は読まない。行いの欄（有った / 無かった / 取り下げ / 他）は、印から決まる行いと合っているかの確かめに使う。
+  行いの欄が「句」の行は、句の札だけを教える行（述語の札は教えない。物語から覚えた行 = tools/kotoyui_loop2_learn.py が書き出す）。
+覚えた例（<learned>/*.txt。在れば、教えた例に足して板を作る。無ければ、教えた例だけ）。check は、--learned を渡した時だけ足す。
 build: 全部の例で板を作って書く。印と句が合わない行（印の中に句の頭が無い、2 つ以上在る）は数えて並べる（その印は使わない）。
 check: 例を folds 個の組に分け（並びの順に 1 つずつ配る）、1 組を外して残りで板を作り、外した組を読ませる。全部の組でこれをして、外れを数える。
   板を作るのに使っていない例での当たり外れなので、教えていない言い方でどの位読めるかの目安に成る（教えた人が同じなので、独立した試験ではない）。
 test: 作り終えた板で、確かめ用の例（<audit>/*.txt。教えた例と同じ形で、板を作るのには使わない）を読んで、外れを数える。
-出力（build）: {版, 句: 票の板, 述語: 票の板, 元: {行の数, 句の例の数, 述語の例の数, 合わなかった印の数, 役の板}}。
+出力（build）: {版, 句: 票の板, 句2: 票の板, 述語: 票の板, 元: {行の数, 覚えた行の数, 句の例の数, 述語の例の数, 合わなかった印の数, 役の板}}。
 乱数なし。
 """
 from __future__ import annotations
@@ -27,10 +29,16 @@ import kotoyui_report_reader as R  # noqa: E402
 import kotoyui_role_board as RB  # noqa: E402
 import kotoyui_tally as TL  # noqa: E402
 
+LEARNED = os.path.join(ROOT, "examples", "loop2", "learned")
+
+PHRASE_ONLY = "句"                                                  # 行いの欄がこれなら、句の札だけを教える行
+
 
 def load_teach(folder):
-    """→ [(ファイル, 行の番号, 行い, 印つきの行)]。"""
+    """→ [(ファイル, 行の番号, 行い, 印つきの行)]。フォルダが無ければ空。"""
     rows = []
+    if not folder or not os.path.isdir(folder):
+        return rows
     for fn in sorted(os.listdir(folder)):
         if not fn.endswith(".txt"):
             continue
@@ -41,7 +49,7 @@ def load_teach(folder):
                     continue
                 assert "\t" in s, f"{fn} {no} 行目: タブが無い"
                 act, line = s.split("\t", 1)
-                assert act in R.ACT_LABELS, f"{fn} {no} 行目: 知らない行い {act}"
+                assert act in R.ACT_LABELS or act == PHRASE_ONLY, f"{fn} {no} 行目: 知らない行い {act}"
                 rows.append((fn, no, act, line.strip()))
     return rows
 
@@ -112,6 +120,9 @@ def examples(reader, rows):
         shapes.append(sh)
         bad += [f"{fn} {no}: {b}" for b in sh["問題"]]
         np_rows += [(f, lab) for ph, f, lab in sh["句"] if ph["品詞"] != "PRON"]
+        sh["句だけ"] = act == PHRASE_ONLY
+        if sh["句だけ"]:                                             # 句の札だけを教える行: 述語の札は、教えない
+            continue
         pred_rows += pred_rows_of(reader, sh)
         got = R.act_of([lab for _, _, lab in sh["述語"]], [lab for _, _, lab in sh["句"]])
         if got != act:
@@ -124,20 +135,28 @@ def make_reader(a):
     return R.Reader(R.make_parse(), None, rb)
 
 
-def cmd_build(a):
-    reader = make_reader(a)
-    rows = load_teach(a.teach)
-    np_rows, pred_rows, shapes, bad = examples(reader, rows)
+def build_boards(reader, rows, learned=()):
+    """教えた例（rows）と覚えた例（learned）→ (板, 合わなかった印の並び)。"""
+    rows, learned = list(rows), list(learned)
+    np_rows, pred_rows, shapes, bad = examples(reader, rows + learned)
     np2 = [(f, lab) for sh in shapes for f, lab, ph in around_rows(sh) if ph["品詞"] != "PRON"]
     boards = dict(版=R.VERSION, 句=TL.teach(np_rows, R.NP_LABELS), 句2=TL.teach(np2, R.NP_LABELS), 述語=TL.teach(pred_rows, R.PRED_LABELS),
-                  元=dict(行の数=len(rows), 句の例の数=len(np_rows), 述語の例の数=len(pred_rows), 合わなかった印の数=len(bad),
+                  元=dict(行の数=len(rows), 覚えた行の数=len(learned), 句の例の数=len(np_rows), 述語の例の数=len(pred_rows), 合わなかった印の数=len(bad),
                          役の板=bool(reader.role_board)))
+    return boards, bad
+
+
+def cmd_build(a):
+    reader = make_reader(a)
+    rows, learned = load_teach(a.teach), load_teach(a.learned)
+    boards, bad = build_boards(reader, rows, learned)
+    np_n, pred_n = boards["元"]["句の例の数"], boards["元"]["述語の例の数"]
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(boards, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     for b in bad:
         print("合わない:", b)
-    print(json.dumps(dict(行=len(rows), 句の例=len(np_rows), 述語の例=len(pred_rows), 合わなかった数=len(bad),
+    print(json.dumps(dict(行=len(rows), 覚えた行=len(learned), 句の例=np_n, 述語の例=pred_n, 合わなかった数=len(bad),
                           句の板=dict(手がかり=len(boards["句"]["票"]), 回った数=boards["句"]["回った数"], 最後の周の外れ=boards["句"]["最後の周の外れ"]),
                           述語の板=dict(手がかり=len(boards["述語"]["票"]), 回った数=boards["述語"]["回った数"], 最後の周の外れ=boards["述語"]["最後の周の外れ"])),
                      ensure_ascii=False))
@@ -172,6 +191,8 @@ class Tally:
             self.count("句", lab, got)
             if got != lab:
                 self.misses.append(f"句 {row[0]} {row[1]}: 「{ph['句']}」 教えた {lab} / 読んだ {got} ｜ {sh['発話']}")
+        if row[2] == PHRASE_ONLY:                                    # 句の札だけを教える行: 述語と行いは、数えない
+            return
         at = {(p["文"], p["頭"]): p["札"] for p in preds}
         got_preds = []
         for sk, ti, lab in sh["述語"]:
@@ -202,14 +223,14 @@ class Tally:
 
 def cmd_check(a):
     reader = make_reader(a)
-    rows = load_teach(a.teach)
+    rows = load_teach(a.teach) + load_teach(a.learned)
     _, _, shapes, bad = examples(reader, rows)
     k, tl = a.folds, Tally()
     for fold in range(k):
         train = [i for i in range(len(rows)) if i % k != fold]
         nb = TL.teach([(f, lab) for i in train for ph, f, lab in shapes[i]["句"] if ph["品詞"] != "PRON"], R.NP_LABELS)
         nb2 = TL.teach([(f, lab) for i in train for f, lab, ph in around_rows(shapes[i]) if ph["品詞"] != "PRON"], R.NP_LABELS)
-        pb = TL.teach([r for i in train for r in pred_rows_of(reader, shapes[i])], R.PRED_LABELS)
+        pb = TL.teach([r for i in train if not shapes[i]["句だけ"] for r in pred_rows_of(reader, shapes[i])], R.PRED_LABELS)
         for i in range(len(rows)):
             if i % k == fold:
                 tl.judge(reader, nb, pb, rows[i], shapes[i], nb2)
@@ -238,10 +259,12 @@ def main():
         p.set_defaults(fn=fn)
         if name == "build":
             p.add_argument("--out", default=R.BOARDS)
+            p.add_argument("--learned", default=LEARNED, help="覚えた例のフォルダ（無ければ、教えた例だけで作る）")
         else:
             p.add_argument("--show", action="store_true")
         if name == "check":
             p.add_argument("--folds", type=int, default=10)
+            p.add_argument("--learned", default=None, help="覚えた例のフォルダ（渡した時だけ足す）")
         if name == "test":
             p.add_argument("--audit", default=os.path.join(ROOT, "examples", "loop2", "audit"))
             p.add_argument("--boards", default=R.BOARDS)

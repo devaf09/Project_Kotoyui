@@ -1,4 +1,5 @@
 """小さな認知循環 v0.2 の部品の確かめ（票の板、報告の読みの形、核の判断、物語の採点）。GiNZA は読み込まない（代わりの読み手と、手で書いた語の並び）。"""
+import json
 import os
 import sys
 
@@ -7,7 +8,10 @@ sys.path.insert(0, os.path.join(ROOT, "intervention"))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import kotoyui_loop_core2 as C2  # noqa: E402
+import kotoyui_loop2_learn as LN  # noqa: E402
+import kotoyui_loop2_lobo as LB  # noqa: E402
 import kotoyui_loop2_score as SC  # noqa: E402
+import kotoyui_loop2_teach as TE  # noqa: E402
 import kotoyui_report_reader as R  # noqa: E402
 import kotoyui_story as S  # noqa: E402
 import kotoyui_tally as TL  # noqa: E402
@@ -70,6 +74,26 @@ def test_reader_repairs_short_names_and_negation():
     # 物の名の、縮めた言い方
     assert R.akin(["札"], ["下足札", "束"]) and R.akin(["ふぉーく", "鍵"], ["ふぉーくりふと", "鍵"]) and not R.akin(["鍵"], ["傘"])
     assert R.akin_text("ゴムべら", "ゴムべらなら") and not R.akin_text("傘", "傘立て") and not R.akin_text("鍵束", "鍵束")
+
+
+def test_reader_stem_compound_and_second_reading_once():
+    # 動詞の連用形が、すぐ後ろの名詞に掛かっていれば、複合の前の語（「奥の研ぎ｜場」）。前の語に「の」の句が付いていても、1 つの句に成る
+    toks = [(1, "奥", "NOUN", 3, "nmod", "奥"), (2, "の", "ADP", 1, "case", "の"), (3, "研ぎ", "VERB", 4, "acl", "研ぎ"), (4, "場", "NOUN", 6, "obl", "場"),
+            (5, "に", "ADP", 4, "case", "に"), (6, "置く", "VERB", 0, "ROOT", "置い"), (7, "た", "AUX", 6, "aux", "た")]
+    out = R.repair(toks)
+    assert [(p["句"], p["鍵"]) for p in R.phrases(out)] == [("奥の研ぎ場", ["場", "奥", "研ぎ"])] and R.predicates(out) == [6]
+    out = R.repair([(1, "干す", "VERB", 2, "acl", "干し"), (2, "場", "NOUN", 0, "ROOT", "場")])
+    assert [(p["句"], p["鍵"]) for p in R.phrases(out)] == [("干し場", ["場", "干し"])]
+    # 後ろの名詞に掛かっていない連用形（「鍵を取り、棚に置いた」の 取り）は、述語のまま
+    toks = [(1, "鍵", "NOUN", 3, "obj", "鍵"), (2, "を", "ADP", 1, "case", "を"), (3, "取る", "VERB", 6, "advcl", "取り"), (4, "棚", "NOUN", 6, "obl", "棚"),
+            (5, "に", "ADP", 4, "case", "に"), (6, "置く", "VERB", 0, "ROOT", "置い"), (7, "た", "AUX", 6, "aux", "た")]
+    out = R.repair(toks)
+    assert [p["句"] for p in R.phrases(out)] == ["鍵", "棚"] and R.predicates(out) == [3, 6]
+    # 2 回目の読みは 1 回だけ: 周りの札は、1 回目の読みのまま使う（繰り返すと、(物, 他) と (他, 場所) の間を行ったり来たりする板）
+    boards = dict(句=TL.teach([(["p=は"], "物"), (["p=に"], "他")], R.NP_LABELS), 述語=TL.teach([(["pos=VERB"], "他")], R.PRED_LABELS),
+                  句2=TL.teach([(["c:any=0|1"], "場所"), (["c:any=0|0"], "他"), (["c:any=1|0"], "物")], R.NP_LABELS))
+    rd = R.Reader(_toy_parse, boards).read_line("母「鍵は棚にある」")
+    assert [(r["句"], r["一回目"], r["札"]) for r in rd["句"]] == [("鍵", "物", "他"), ("棚", "他", "場所")]
 
 
 def test_reader_noplace_needs_negation():
@@ -272,3 +296,114 @@ def test_score_alternative_reading_and_cautious_miss(tmp_path):
     good = _result(("回答", "棚"), ("仮の答え", "車の中"), [dict(日=1, 物="鍵", 当たり=["母"], 外れ=["兄"])])
     sc = SC.score(str(tmp_path), {"物語": {"s01": good}}, _fake_parse)
     assert sc["まとめ"]["別の読みで採った物語"] == [] and sc["物語"]["s01"]["読み"] == "人の読み" and sc["まとめ"]["決着する物語の一周"] == 1
+
+
+# ---- 物語と人の読みから覚える（道 8） ----
+
+TOY = {"鍵": "NOUN", "傘": "NOUN", "棚": "NOUN", "机": "NOUN", "箱": "NOUN", "玄関": "NOUN", "勘違い": "NOUN", "どこ": "PRON", "は": "ADP", "に": "ADP", "を": "ADP",
+       "の": "ADP", "ある": "VERB", "あっ": "VERB", "見": "VERB", "無かっ": "ADJ", "た": "AUX", "だ": "AUX", "。": "PUNCT", "、": "PUNCT"}
+TOY_LEMMA = {"あっ": "ある", "見": "見る", "無かっ": "無い"}
+
+
+def _toy_parse(text, sents=False):
+    """小さな解析の口: 語の表で切る。名詞は、「の」が付けば次の名詞に、ほかは文の終わりの述語（無ければ終わりの名詞）に掛ける。"""
+    words, i = [], 0
+    while i < len(text):
+        w = next(w for w in sorted(TOY, key=len, reverse=True) if text.startswith(w, i))
+        words.append(w)
+        i += len(w)
+    pos = [TOY[w] for w in words]
+    nouns = [k for k, x in enumerate(pos) if x in ("NOUN", "PRON")]
+    root = ([k for k, x in enumerate(pos) if x in ("VERB", "ADJ")] or nouns)[-1]
+    toks = []
+    for k, (w, x) in enumerate(zip(words, pos)):
+        nxt = words[k + 1] if k + 1 < len(words) else ""
+        later = [n for n in nouns if n > k]
+        if k == root:
+            head, dep = 0, "ROOT"
+        elif x in ("NOUN", "PRON"):
+            head, dep = (later[0] + 1, "nmod") if nxt == "の" and later else (root + 1, "nsubj" if nxt == "は" else "obl")
+        elif x == "ADP" or w == "だ":
+            head, dep = k, "case" if x == "ADP" else "cop"           # 前の語に付く
+        else:
+            head, dep = root + 1, {"AUX": "aux", "PUNCT": "punct"}.get(x, "advcl")
+        toks.append((k + 1, TOY_LEMMA.get(w, w), x, head, dep, w))
+    return [toks] if sents else toks
+
+
+TOY_TEACH = [("t", 1, "他", "父「{傘}は[箱]にある」"), ("t", 2, "他", "父「{鍵}は[玄関の机]にある」"), ("t", 3, "有った", "父「[箱]を〈見〉た。あった」"),
+             ("t", 4, "無かった", "父「(机)を〈見〉た。《無かっ》た」"), ("t", 5, "取り下げ", "父「【勘違い】だ」")]
+TOY_STORY = """母「鍵は棚にある」
+兄「鍵は机にある」
+？鍵はどこにある
+＞母「棚を見た。あった」
+？鍵はどこにある
+/翌日
+母「傘は玄関の棚にある」
+兄「傘は箱にある」
+？傘はどこにある
+＞兄「箱を見た。無かった」
+？傘はどこにある
+"""
+T1, T2 = {"棚": ["母"], "机": ["兄"]}, {"玄関の棚": ["母"], "箱": ["兄"]}
+TOY_GOLD = {"問い": [{"日": 1, "番": 1, "種類": "保留", "場所": None, "報告": T1}, {"日": 1, "番": 2, "種類": "回答", "場所": "棚", "報告": T1},
+                   {"日": 2, "番": 1, "種類": "仮の答え", "場所": "玄関の棚", "報告": T2}, {"日": 2, "番": 2, "種類": "回答", "場所": "玄関の棚", "報告": {"玄関の棚": ["母"]}}],
+            "経験": [{"日": 1, "物": "鍵", "当たり": ["母"], "外れ": ["兄"]}, {"日": 2, "物": "傘", "当たり": ["母"], "外れ": ["兄"]}],
+            "対照の問い": [{"日": 1, "番": 1, "種類": "保留", "場所": None, "報告": T1}, {"日": 1, "番": 2, "種類": "保留", "場所": None, "報告": T1},
+                      {"日": 2, "番": 1, "種類": "保留", "場所": None, "報告": T2}, {"日": 2, "番": 2, "種類": "保留", "場所": None, "報告": T2}],
+            "対照の経験": []}
+
+
+def _toy_reader():
+    boards, bad = TE.build_boards(R.Reader(_toy_parse, None), TOY_TEACH)
+    assert bad == []
+    return R.Reader(_toy_parse, boards)
+
+
+def test_learn_small_parts():
+    assert (LN.near(["棚"], ["棚"]), LN.near(["棚"], ["玄関", "棚"]), LN.near(["棚"], ["机"]), LN.near([], ["棚"])) == (3, 2, 0, 0)
+    q1, q2 = dict(種類="保留", 場所=None, 報告={"棚": ["母"], "机": ["兄"]}), dict(種類="回答", 場所="棚", 報告={"棚": ["母"], "机": ["兄"]})
+    # 区切りが 1 行で、答えが出ていなかった問いの答えが S の場所に成り、消えた場所が無い → 有った。2 行の区切りでは決まらない
+    assert LN.reply_acts(True, q1, q2, "棚", "棚", [], False, True) == ("有った",) and LN.reply_acts(False, q1, q2, "棚", "棚", [], False, True) is None
+    assert LN.reply_acts(True, q1, q1, "棚", "棚", [], False, False) == ("他",) and LN.reply_acts(False, q1, q1, "棚", "棚", [], False, False) is None
+    # S の報告が消えた → 無かった か 取り下げ。前にも次にも居ない S が、消えた場所の名を言った → 無かった
+    q3 = dict(種類="回答", 場所="棚", 報告={"棚": ["母"]})
+    assert LN.reply_acts(False, q1, q3, "机", None, [["机"]], True, False) == ("無かった", "取り下げ")
+    assert LN.reply_acts(True, q1, q3, None, None, [["机"]], True, False) == ("無かった",) and LN.reply_acts(True, q1, q3, None, None, [["机"]], False, False) is None
+    assert LN.reply_acts(True, None, q2, None, "棚", [], False, True) is None
+    # 打ち消しは、句から掛かる先をたどった語か、次の文の根に在る時だけ
+    rd = _toy_reader()
+    shapes = rd.shapes("箱を見た。無かった")
+    assert LN.denied(shapes, 0, shapes[0][1][0]) and not LN.denied(rd.shapes("箱を見た。あった"), 0, shapes[0][1][0])
+    assert LN.mentions(rd, "玄関の棚を見た", ["棚"]) and not LN.mentions(rd, "机を見た", ["棚"])
+
+
+def test_learn_story_lines_and_boards(tmp_path):
+    rd = _toy_reader()
+    story = S.parse_story(TOY_STORY)
+    assert S.check_gold(story, TOY_GOLD) == []
+    lines = LN.learn_story(rd, story, TOY_GOLD)
+    assert lines == [("報告", "句", "母「{鍵}は[棚]にある」"), ("報告", "句", "兄「{鍵}は[机]にある」"), ("返事", "有った", "母「[棚]を〈見〉た。あった」"),
+                     ("報告", "句", "母「{傘}は[玄関の棚]にある」"), ("報告", "句", "兄「{傘}は[箱]にある」"), ("返事", "無かった", "兄「(箱)を〈見〉た。《無かっ》た」")]
+    assert [x[1] for x in LN.learn_story(rd, story, TOY_GOLD, with_acts=False)] == ["句"] * 6          # 述語の札を教えない形
+    assert [x[0] for x in LN.learn_story(rd, story, TOY_GOLD, kinds=("報告",))] == ["報告"] * 4
+    # 次の問いの報告に S が居ない報告の行、印の字を含む発話は、書き出さない
+    gold = dict(TOY_GOLD, 問い=[dict(q, 報告={p: w for p, w in q["報告"].items() if w != ["兄"]}) for q in TOY_GOLD["問い"]])
+    assert [x[2][0] for x in LN.learn_story(rd, story, gold, kinds=("報告",))] == ["母", "母"]
+    assert LN.mark_line(rd, "母", "鍵は[棚]にある", lambda k, ph, f, shapes: "他") is None
+    # 板を作る: 覚えた行のうち、行いの欄が「句」の行は、句の例にだけ入る（述語の例には入らない）
+    learned = LN.as_rows([("甲/s01 " + kind, col, line) for kind, col, line in lines])
+    base, _ = TE.build_boards(R.Reader(_toy_parse, None), TOY_TEACH)
+    boards, bad = TE.build_boards(R.Reader(_toy_parse, None), TOY_TEACH, learned)
+    assert bad == [] and boards["元"]["覚えた行の数"] == 6 and base["元"]["覚えた行の数"] == 0
+    assert boards["元"]["句の例の数"] == base["元"]["句の例の数"] + 10 and boards["元"]["述語の例の数"] == base["元"]["述語の例の数"] + 4
+    # 束を 1 つずつ外す: 外した束は、板を作るのに使わない
+    for tag in ("甲", "乙"):
+        os.makedirs(tmp_path / tag)
+        (tmp_path / tag / "s01.txt").write_text(TOY_STORY, encoding="utf-8")
+        (tmp_path / tag / "s01.gold.json").write_text(json.dumps(TOY_GOLD, ensure_ascii=False), encoding="utf-8")
+    folders = [str(tmp_path / "甲"), str(tmp_path / "乙")]
+    row = LB.one(LB.memo_parse(_toy_parse), None, TOY_TEACH, base, folders, folders[0], keep=str(tmp_path / "out"))
+    assert (row["覚えた行"], row["物語の数"], row["問いの数"], row["合わなかった印"]) == (6, 1, 8, 0) and os.path.exists(tmp_path / "out" / "甲_boards.json")
+    plain = LB.one(LB.memo_parse(_toy_parse), None, TOY_TEACH, base, folders, folders[0], learn=False)
+    assert plain["覚えた行"] == 0 and plain["問いの数"] == 8

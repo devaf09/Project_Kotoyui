@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 898 個。
+全部で 900 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -171,7 +171,7 @@
 | `kotoyui_bot.py` | ことゆいの小さな BOT の入口 v0.1（責任者 12/12「簡単な BOT 用インターフェースを作って試験してみたい」）。 |
 | `kotoyui_loop_core2.py` | 小さな認知循環 v0.2 の核（道 5 で直した版 v0.2.1。完成の道。docs/completion_track.md の 4 節）。BOT の入口（kotoyui_bot）の核として差し替えて使う。 |
 | `kotoyui_parser.py` | 解析の口 v0.1（責任者 12/13「先に GiNZA の互換、成長して追い越す部品を作ってほしい」「1 と 2 はどんどん進めていい」）。 |
-| `kotoyui_report_reader.py` | 報告の読み v0.2（完成の道。docs/completion_track.md の 4 節）。小さな認知循環 v0.2 の「読む」の部品。 |
+| `kotoyui_report_reader.py` | 報告の読み v0.3（完成の道。docs/completion_track.md の 4 節と 道 8）。小さな認知循環 v0.2 の「読む」の部品。 |
 | `kotoyui_role_board.py` | 語の役の板 v0.1（完成の道。docs/completion_track.md の 3 節）。 |
 | `kotoyui_tally.py` | 票の板 v0.1（完成の道。docs/completion_track.md の 4 節）。 |
 | `kotoyui_time_core.py` | 時刻の核 v0.1（開発用。BOT の核の差し替え。既定の循環は変えない）。掲示板 #774 の案。 |
@@ -545,9 +545,11 @@
 | `kotoyui_ledger_entry_swap_run.py` | 先の場所の語だけを置き換えた写し（研究担当 #1080、測る側の claude、開発用）。部品も入口の規則も変えない。 |
 | `kotoyui_ledger_reload_run.py` | 所在の表の読み直し: 保存の前（A）、保存して同じ工程で読んだ表（B）、別の工程で読んだ表（C）を比べる（研究担当 #1107、429 節、測る側の claude、開発用）。 |
 | `kotoyui_loop2_drill.py` | 教えた例のうち、形の揃った例（drill_*.txt）を書き出す（完成の道。docs/completion_track.md の 4 節）。 |
+| `kotoyui_loop2_learn.py` | 物語と人の読みから、教えた例を作る（完成の道 8。docs/completion_track.md の 道 8）。 |
+| `kotoyui_loop2_lobo.py` | 束を 1 つずつ外して確かめる（完成の道 8。docs/completion_track.md の 道 8）。 |
 | `kotoyui_loop2_run.py` | 物語のフォルダを、小さな認知循環 v0.2 の核に通す（完成の道。docs/completion_track.md の 2 節）。 |
 | `kotoyui_loop2_score.py` | 循環の結果を、人の読みと段ごとに比べる（完成の道。採点の決まりは docs/completion_track.md の 1.1 と 2.3）。 |
-| `kotoyui_loop2_teach.py` | 報告の読み v0.2 の板（句の板・行いの板）を、教えた例から作る（完成の道。docs/completion_track.md の 4 節）。 |
+| `kotoyui_loop2_teach.py` | 報告の読み v0.3 の板（句の板・行いの板）を、教えた例と覚えた例から作る（完成の道。docs/completion_track.md の 4 節と 道 8）。 |
 | `kotoyui_move_order_run.py` | 同じ物の 3 回の移動を、行の順を入れ替えて渡した時の読み出し（研究担当 #972・#976 の G、379 節）。観測の道具。 |
 | `kotoyui_negation_forms_run.py` | 否定の言い方を広げて、入口から表へ v0.2 の否定の決まりの効く範囲を見る（研究担当 #1092、測る側の claude、開発用）。部品は変えない。 |
 | `kotoyui_negation_run.py` | 主な述語に直接付く否定で、完了の誤った記録を防げるか（研究担当 #1089、測る側の claude、開発用）。 |

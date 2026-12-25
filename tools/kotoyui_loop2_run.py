@@ -39,23 +39,15 @@ def run_story(core, story, control):
     return dict(問い=qs, 経験=list(exp.values())), detail
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("folder")
-    ap.add_argument("--out", required=True)
-    ap.add_argument("--detail")
-    ap.add_argument("--boards", help="読みの板（既定は assets/loop2/boards.json）")
-    ap.add_argument("--all", action="store_true", help="人の読み（.gold.json）の無い台本も流す")
-    a = ap.parse_args(argv)
+def run_folder(core, folder, everything=False):
+    """フォルダの物語を、名前の順に流す。→ (結果, 詳しい記録)。"""
     import kotoyui_loop_core2 as C2
-    import kotoyui_report_reader as R
-    core = C2.Core(reader=R.make(boards=R.load_boards(a.boards))) if a.boards else C2.Core()
-    names = sorted(fn[:-4] for fn in os.listdir(a.folder) if fn.endswith(".txt") and not fn.startswith("MANIFEST")
-                   and (a.all or os.path.exists(os.path.join(a.folder, fn[:-4] + ".gold.json"))))
+    names = sorted(fn[:-4] for fn in os.listdir(folder) if fn.endswith(".txt") and not fn.startswith("MANIFEST")
+                   and (everything or os.path.exists(os.path.join(folder, fn[:-4] + ".gold.json"))))
     h = hashlib.sha256()
     out, det, lines, nq, errors = {}, {}, 0, 0, 0
     for name in names:
-        with open(os.path.join(a.folder, name + ".txt"), "rb") as f:
+        with open(os.path.join(folder, name + ".txt"), "rb") as f:
             raw = f.read()
         h.update(raw)
         out[name], det[name] = {}, {}
@@ -70,6 +62,21 @@ def main(argv=None):
             out[name][label], det[name][label] = res, detail
             nq += len(res["問い"])
     result = dict(版=C2.VERSION, 元=dict(物語の数=len(names), 行の数=lines, 問いの数=nq, エラー=errors, 入力の指紋=h.hexdigest()), 物語=out)
+    return result, det
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("folder")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--detail")
+    ap.add_argument("--boards", help="読みの板（既定は assets/loop2/boards.json）")
+    ap.add_argument("--all", action="store_true", help="人の読み（.gold.json）の無い台本も流す")
+    a = ap.parse_args(argv)
+    import kotoyui_loop_core2 as C2
+    import kotoyui_report_reader as R
+    core = C2.Core(reader=R.make(boards=R.load_boards(a.boards))) if a.boards else C2.Core()
+    result, det = run_folder(core, a.folder, a.all)
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(result, f, ensure_ascii=False, indent=1, sort_keys=True)
     if a.detail:
