@@ -8,6 +8,7 @@
 出力（count）: {版, 発話の数, 名詞: {見出し語: {席の鍵: 回数}}}。--min 回に足りない名詞は書かない（種の語は全部書く）。
 出力（board）: intervention/kotoyui_role_board.build の板。
 元の文は出力に入れない（数だけ）。乱数なし。並べ方は入力の順。--step K は K 個に 1 個だけ使う（下見用）。
+途中で止まっても、同じ引数でもう一度回せば続きから数える（<数え>.part に、20 束ごとの途中の数えを置く。終われば消す）。
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import argparse
 import gzip
 import json
 import os
+import pickle
 import sys
 import time
 from collections import Counter
@@ -66,11 +68,18 @@ def cmd_count(a):
         utts = utts[:a.limit]
     utts = [u for u in utts if 1 < len(u) <= 200]
     chunks = [utts[i:i + 2000] for i in range(0, len(utts), 2000)]
-    total, t0 = Counter(), time.time()
+    total, t0, done, part = Counter(), time.time(), 0, a.out + ".part"
+    if os.path.exists(part):                                     # 途中で止まった時の続き（束の番号と、そこまでの数え）
+        with open(part, "rb") as f:
+            done, total = pickle.load(f)
+        print(f"続きから: {done}/{len(chunks)} 束", flush=True)
     with Pool(a.procs, initializer=_init) as pool:
-        for k, c in enumerate(pool.imap(_work, chunks), 1):
+        for k, c in enumerate(pool.imap(_work, chunks[done:]), done + 1):
             total.update(c)
             if k % 20 == 0 or k == len(chunks):
+                with open(part + ".tmp", "wb") as f:
+                    pickle.dump((k, total), f)
+                os.replace(part + ".tmp", part)
                 print(f"{k}/{len(chunks)} 束 {round(time.time() - t0)} 秒 組 {len(total)}", flush=True)
     nouns = {}
     for (lemma, seat), n in total.items():
@@ -79,6 +88,8 @@ def cmd_count(a):
     out = dict(版=RB.VERSION, 発話の数=len(utts), 名詞の数=len(kept), 名詞=kept)
     with gzip.open(a.out, "wb") as f:
         f.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    if os.path.exists(part):
+        os.remove(part)
     print(json.dumps(dict(発話の数=len(utts), 名詞の数=len(kept), 秒=round(time.time() - t0)), ensure_ascii=False))
 
 

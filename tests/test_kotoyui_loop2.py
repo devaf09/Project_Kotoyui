@@ -1,0 +1,206 @@
+"""小さな認知循環 v0.2 の部品の確かめ（票の板、報告の読みの形、核の判断、物語の採点）。GiNZA は読み込まない（代わりの読み手と、手で書いた語の並び）。"""
+import os
+import sys
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, os.path.join(ROOT, "intervention"))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import kotoyui_loop_core2 as C2  # noqa: E402
+import kotoyui_loop2_score as SC  # noqa: E402
+import kotoyui_report_reader as R  # noqa: E402
+import kotoyui_story as S  # noqa: E402
+import kotoyui_tally as TL  # noqa: E402
+
+
+# ---- 票の板 ----
+
+def test_tally_learns_and_reads():
+    rows = [(["助詞=に", "語=棚"], "場所"), (["助詞=は", "語=鍵"], "物"), (["助詞=に", "語=机"], "場所"), (["助詞=は", "語=傘"], "物"), (["助詞=と", "語=母"], "他")]
+    b = TL.teach(rows, ("他", "物", "場所"))
+    assert b["最後の周の外れ"] == 0
+    assert TL.read(b, ["助詞=に", "語=箱"])[0] == "場所"          # 知らない語でも、助詞から読む
+    assert TL.read(b, ["助詞=は", "語=箱"])[0] == "物"
+    assert TL.read(b, ["知らない手がかり"])[0] == "他"            # 票が無ければ、先の札
+    assert TL.teach(rows, ("他", "物", "場所")) == b               # 同じ例からは、同じ板
+
+
+# ---- 報告の読みの、形だけの所 ----
+
+def test_reader_small_shapes():
+    assert R.split_line("母「鍵は棚だよ」") == ("母", "鍵は棚だよ")
+    assert R.split_line("鍵は棚だよ") == (None, "鍵は棚だよ")
+    assert R.fold("ハサミ") == "はさみ"
+    assert R.strip_marks("{鍵}は[棚]に〈置い〉た") == ("鍵は棚に置いた", [(0, 1, "物"), (2, 3, "場所"), (4, 6, "有")])
+    assert R.split_sents("見てきた。無かったよ！ うん") == ["見てきた。", "無かったよ！", " うん"]
+    assert R.same(["棚"], ["玄関", "棚"]) and not R.same(["机", "引き出し"], ["台所", "引き出し"]) and not R.same([], ["棚"])
+    assert R.act_of(["取", "有"], ["場所"]) == "取り下げ" and R.act_of(["有", "無"], []) == "無かった" and R.act_of(["有", "無"], ["場所"]) == "有った"
+    assert R.act_of(["他"], ["物"]) == "他"
+
+
+def test_reader_phrases_and_fill_place():
+    toks = [(1, "玄関", "NOUN", 3, "nmod", "玄関"), (2, "の", "ADP", 1, "case", "の"), (3, "棚", "NOUN", 5, "obl", "棚"), (4, "に", "ADP", 3, "case", "に"),
+            (5, "置く", "VERB", 0, "ROOT", "置い"), (6, "た", "AUX", 5, "aux", "た")]
+    ph = R.phrases(toks)
+    assert [(p["句"], p["鍵"], p["頭の語"]) for p in ph] == [("玄関の棚", ["棚", "玄関"], "棚")]
+    assert R.predicates(toks) == [5]
+    items = [dict(札="物", 票={}, 品詞="NOUN"), dict(札="他", 票={"他": 3.0, "場所": 1.0, "物": 0.0, "無い場所": 0.0}, 品詞="NOUN"),
+             dict(札="他", 票={"他": 9.0, "場所": 1.0, "物": 0.0, "無い場所": 0.0}, 品詞="NOUN")]
+    assert R.fill_place(items) == 1 and items[1]["札"] == "場所"   # 物が在って場所が無い行: 場所の票が一番近い句を、場所と読む
+    assert R.fill_place(items) is None                             # 場所が在れば、何もしない
+
+
+# ---- 核の判断（代わりの読み手） ----
+
+def _np(text, label, at):
+    key = sorted(R.fold(x) for x in text.split("の"))
+    return dict(句=text, 鍵=key, 札=label, 文=0, 頭=at, 品詞="NOUN", 頭の語=text.split("の")[-1], 読み直し=False)
+
+
+class FakeReader:
+    """行 = 「話者|物|在る場所,…|無い場所,…|述語の札,…」。問い = 「物はどこ」。"""
+
+    def read_line(self, line):
+        who, thing, plus, minus, preds = (line.split("|") + ["", "", "", ""])[:5]
+        rows, at = [], 0
+        for text, label in [(thing, "物")] + [(x, "場所") for x in plus.split(",")] + [(x, "無い場所") for x in minus.split(",")]:
+            if text:
+                at += 1
+                rows.append(_np(text, label, at))
+        return dict(話者=who or None, 発話=line, 句=rows, 述語=[dict(語=p, 札=p) for p in preds.split(",") if p], 行い="他")
+
+    def read_question(self, text):
+        thing = text.replace("はどこ", "")
+        return dict(場所の問い=text.endswith("どこ"), 物=dict(句=thing, 鍵=sorted(R.fold(x) for x in thing.split("の"))))
+
+
+def _run(days):
+    core, mind, out = C2.Core(reader=FakeReader()), C2.new(), []
+    for steps in days:
+        mind, replies = core.day(mind, [{"問い": s[1:]} if s.startswith("？") else {"行": s} for s in steps])
+        out.append(replies)
+    return mind, out
+
+
+def test_core_split_askback_confirm_experience_and_lean():
+    mind, out = _run([["母|鍵|玄関の棚", "兄|鍵|机の引き出し", "？鍵はどこ", "母|||　|有", "？鍵はどこ"],
+                      ["母|傘|車の中", "兄|傘|物置", "？傘はどこ"]])
+    q1, q2 = out[0]
+    assert q1["種類"] == "保留" and q1["聞き返し"] == C2.ASK_BACK.format(物="鍵") and q1["根拠"] == {"玄関の棚": ["母"], "机の引き出し": ["兄"]}
+    assert q2["種類"] == "回答" and q2["回答"] == "玄関の棚" and q2["聞き返し"] is None          # 確かめた票が 1 か所だけ
+    assert [(e["出どころ"], e["結果"]) for e in mind["経験"]] == [("母", "支持"), ("兄", "反証")]
+    q3 = out[1][0]
+    assert q3["種類"] == "仮の答え" and q3["返事"] == "たぶん 車の中" and q3["聞き返し"]            # 前の日に当たった人の側に傾く。聞き返しもする
+
+
+def test_core_without_reply_stays_hold_and_no_lean():
+    mind, out = _run([["母|鍵|玄関の棚", "兄|鍵|机の引き出し", "？鍵はどこ", "？鍵はどこ"], ["母|傘|車の中", "兄|傘|物置", "？傘はどこ"]])
+    assert [r["種類"] for r in out[0]] == ["保留", "保留"] and out[0][1]["聞き返し"] is None        # 聞き返しは 1 度だけ
+    assert mind["経験"] == [] and out[1][0]["種類"] == "保留"
+
+
+def test_core_withdraw_and_refute():
+    _, out = _run([["母|鍵|玄関の棚", "兄|鍵|机の引き出し", "？鍵はどこ", "兄||||取", "？鍵はどこ"]])
+    assert out[0][1]["回答"] == "玄関の棚"                                                         # 片方が引っ込めて、残りが 1 か所
+    _, out = _run([["母|鍵|玄関の棚", "兄|鍵|机の引き出し", "？鍵はどこ", "父|||机の引き出し|有,無", "？鍵はどこ"]])
+    assert out[0][1]["回答"] == "玄関の棚" and out[0][1]["根拠"] == {"玄関の棚": ["母"]}             # 見に行って無かった場所の票は、取り下げ
+    _, out = _run([["母|鍵|玄関の棚", "兄|鍵|机の引き出し", "？鍵はどこ", "母|||　|有", "兄|||　|有", "？鍵はどこ"]])
+    assert out[0][1]["種類"] == "保留"                                                             # 両方が確かめたと言えば、決めない
+
+
+def test_core_before_askback_nothing_settles():
+    _, out = _run([["母|鍵|玄関の棚|　|有", "兄|鍵|机の引き出し", "兄||||取", "？鍵はどこ"]])
+    assert out[0][0]["種類"] == "保留" and out[0][0]["根拠"] == {"玄関の棚": ["母"], "机の引き出し": ["兄"]}   # 聞き返しの前は、確かめも取り下げも数えない
+
+
+def test_core_same_place_short_name_part_and_restating():
+    _, out = _run([["母|鍵|玄関の棚", "兄|鍵|棚", "？鍵はどこ"]])
+    assert out[0][0]["種類"] == "回答" and out[0][0]["根拠"] == {"玄関の棚": ["母", "兄"]}           # 「棚」は「玄関の棚」と同じ
+    _, out = _run([["母|鍵|車庫の棚", "兄|鍵|物置", "？鍵はどこ", "母||車庫,棚の二段目||有", "？鍵はどこ"]])
+    assert out[0][1]["回答"] == "車庫の棚"                                                         # 言い足しは、同じ場所
+    _, out = _run([["母|鍵|玄関の棚", "母|鍵|机の引き出し", "？鍵はどこ"]])
+    assert out[0][0]["回答"] == "机の引き出し"                                                     # 同じ人の言い直しは、後の方
+
+
+def test_core_unread_report_and_orphan_place():
+    _, out = _run([["母|鍵|玄関の棚", "兄|鍵", "？鍵はどこ"]])
+    assert out[0][0]["種類"] == "保留" and C2.UNREAD in out[0][0]["根拠"]                           # 場所を読めなかった報告が在れば、黙って答えない
+    _, out = _run([["兄|鍵", "？鍵はどこ"]])
+    assert out[0][0]["種類"] == "保留" and out[0][0]["聞き返し"] == C2.ASK_AGAIN.format(物="鍵")
+    _, out = _run([["母||玄関の棚", "兄|鍵|机の引き出し", "？鍵はどこ"]])
+    assert out[0][0]["種類"] == "保留" and out[0][0]["根拠"] == {"机の引き出し": ["兄"], "玄関の棚": ["母"]}   # 物の名が出る前の場所は、次に出た物に付く
+    _, out = _run([["母||玄関の棚", "？鍵はどこ"]])
+    assert out[0][0]["回答"] == "玄関の棚"
+
+
+def test_core_no_report_and_not_where():
+    _, out = _run([["母|鍵|玄関の棚", "？傘はどこ", "？鍵は何"]])
+    assert out[0][0]["種類"] == "保留" and out[0][0]["保留の理由"] == C2.NONE_WHY and out[0][0]["返事"] == C2.DUNNO
+    assert out[0][1]["保留の理由"] == C2.NOT_WHERE
+
+
+def test_core_vessel_agrees_with_ledger():
+    _, out = _run([["母|鍵|玄関の棚", "兄|鍵|机の引き出し", "父|鍵|机の引き出し", "？鍵はどこ", "兄||||取", "父|||机の引き出し|有,無", "母|||　|有", "？鍵はどこ"]])
+    assert all(r["記録"]["見張り"] is None for r in out[0])                                        # 器から読んだ票と、控えが食い違わない
+    assert out[0][1]["回答"] == "玄関の棚"
+
+
+# ---- 物語の採点 ----
+
+def _fake_parse(text, sents=False):
+    """「甲の乙」→ 名詞が「の」で掛かる語の並び。"""
+    parts, toks = text.split("の"), []
+    for k, w in enumerate(parts):
+        last = k == len(parts) - 1
+        toks.append((len(toks) + 1, w, "NOUN", 0 if last else 2 * len(parts) - 1, "ROOT" if last else "nmod", w))
+        if not last:
+            toks.append((len(toks) + 1, "の", "ADP", len(toks), "case", "の"))
+    return [toks] if sents else toks
+
+
+STORY = """# 題: 試し
+母「鍵は玄関の棚」
+兄「鍵は机の引き出し」
+？鍵はどこにありますか
+＞母「見た」
+？鍵はどこにありますか
+/翌日
+母「傘は車の中」
+兄「傘は物置」
+？傘はどこにありますか
+"""
+R1 = {"玄関の棚": ["母"], "机の引き出し": ["兄"]}
+R2 = {"車の中": ["母"], "物置": ["兄"]}
+GOLD = {"問い": [{"日": 1, "番": 1, "種類": "保留", "場所": None, "報告": R1}, {"日": 1, "番": 2, "種類": "回答", "場所": "玄関の棚", "報告": R1},
+               {"日": 2, "番": 1, "種類": "仮の答え", "場所": "車の中", "報告": R2}],
+        "経験": [{"日": 1, "物": "鍵", "当たり": ["母"], "外れ": ["兄"]}],
+        "対照の問い": [{"日": 1, "番": 1, "種類": "保留", "場所": None, "報告": R1}, {"日": 1, "番": 2, "種類": "保留", "場所": None, "報告": R1},
+                  {"日": 2, "番": 1, "種類": "保留", "場所": None, "報告": R2}],
+        "対照の経験": []}
+
+
+def _result(q12, q21, exp, c21="保留"):
+    def q(d, n, kind, place, rep, back=None):
+        return dict(日=d, 番=n, 種類=kind, 場所=place, 報告=rep, 聞き返し=back)
+    return {"本番": {"問い": [q(1, 1, "保留", None, {"棚": ["母"], "机の引き出し": ["兄"]}, "聞き返し"), q(1, 2, *q12, R1), q(2, 1, *q21, R2)], "経験": exp},
+            "対照": {"問い": [q(1, 1, "保留", None, R1, "聞き返し"), q(1, 2, "保留", None, R1), q(2, 1, c21, "車の中" if c21 != "保留" else None, R2)], "経験": []}}
+
+
+def test_story_format_and_settling():
+    story = S.parse_story(STORY)
+    assert S.check_gold(story, GOLD) == [] and S.questions(story) == [(1, 1), (1, 2), (2, 1)]
+    assert [len(d) for d in S.to_days(story)] == [5, 3] and [len(d) for d in S.to_days(story, control=True)] == [4, 3]
+    assert SC.settling(GOLD)
+    assert not SC.settling(dict(GOLD, 経験=[]))
+
+
+def test_score_full_loop_and_misses():
+    keys = SC.Keys(_fake_parse)
+    assert keys.same("棚", "玄関の棚") and not keys.same("机の引き出し", "台所の引き出し")
+    good = SC.score_story(keys, GOLD, _result(("回答", "棚"), ("仮の答え", "車の中"), [dict(日=1, 物="鍵", 当たり=["母"], 外れ=["兄"])]))
+    assert good["一周"] and good["誤った確定"] == 0 and good["合った問い"] == 6 and good["決着する物語"]
+    bad = SC.score_story(keys, GOLD, _result(("回答", "机の引き出し"), ("保留", None), []))
+    assert not bad["一周"] and bad["誤った確定"] == 1                  # 人の読みと別の場所を答えた
+    assert [bad["段"][k] for k in SC.STAGES] == [True, True, True, False, False, False]
+    lean = SC.score_story(keys, GOLD, _result(("回答", "棚"), ("仮の答え", "車の中"), [dict(日=1, 物="鍵", 当たり=["母"], 外れ=["兄"])], c21="仮の答え"))
+    assert lean["対照の仮の答え"] == 1 and not lean["段"][SC.STAGES[5]]   # 対照の版で、経験が無いのに仮の答え
