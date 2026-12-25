@@ -3,7 +3,7 @@
 `python tools/make_parts_list.py` で作り直す（手で書き換えない）。説明は、各ファイルの頭の説明の 1 行目（別のプロジェクトの名前だけ「前のプロジェクト」に置き換えている）。
 読み方の案内と、今使えそうな部品・外れた試しのまとめは [experiments_index.md](experiments_index.md)。
 置き場の分け方（2026-11-25 の整理）: 今の土台（`intervention/i49_foundation.py`）と、その数えの道具・試験から読まれる物は元の置き場に残し、それ以外の試しは `past/` に移した。`past/` の物も、今まで通りに動く（試験は `tests/past/`）。
-全部で 900 個。
+全部で 901 個。
 
 
 ## 今の土台が使う部品（intervention/）
@@ -547,6 +547,7 @@
 | `kotoyui_loop2_drill.py` | 教えた例のうち、形の揃った例（drill_*.txt）を書き出す（完成の道。docs/completion_track.md の 4 節）。 |
 | `kotoyui_loop2_learn.py` | 物語と人の読みから、教えた例を作る（完成の道 8。docs/completion_track.md の 道 8）。 |
 | `kotoyui_loop2_lobo.py` | 束を 1 つずつ外して確かめる（完成の道 8。docs/completion_track.md の 道 8）。 |
+| `kotoyui_loop2_reword.py` | 物語の台本の行を、別の系統の書き手（手元で動く言語モデル）に言い直させる（完成の道 13。docs/completion_track.md）。 |
 | `kotoyui_loop2_run.py` | 物語のフォルダを、小さな認知循環 v0.2 の核に通す（完成の道。docs/completion_track.md の 2 節）。 |
 | `kotoyui_loop2_score.py` | 循環の結果を、人の読みと段ごとに比べる（完成の道。採点の決まりは docs/completion_track.md の 1.1 と 2.3）。 |
 | `kotoyui_loop2_teach.py` | 報告の読み v0.4 の板（句の板・行いの板）を、教えた例と覚えた例から作る（完成の道。docs/completion_track.md の 4 節と 道 8）。 |
