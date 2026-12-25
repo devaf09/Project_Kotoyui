@@ -106,6 +106,24 @@ def test_reader_noplace_needs_negation():
         assert [(r["句"], r["札"]) for r in rd["句"]] == [("棚", want)] and rd["問い"] == [False]
 
 
+def test_reader_readings_and_expectation():
+    # 読みの欄を持つ語（8 欄）は、板に読みで渡す: 動詞・形容詞・助動詞は見出し語の読み、ほかは表の形の読み。読みの欄が無ければ、見出し語
+    assert R._w((1, "覗く", "VERB", 0, "ROOT", "覗い", "のぞい", "のぞく")) == "のぞく" == R._w((1, "のぞく", "VERB", 0, "ROOT", "のぞい", "のぞい", "のぞく"))
+    assert R._w((1, "鞄", "NOUN", 0, "ROOT", "鞄", "かばん", "かばん")) == "かばん" and R._w((1, "覗く", "VERB", 0, "ROOT", "覗い")) == "覗く"
+    assert R._ws((1, "済む", "VERB", 0, "ROOT", "済み", "すみ", "すむ")) == "すみ" and R._ws((1, "済む", "VERB", 0, "ROOT", "済み")) == "済み"
+    # 場所の名の、表の形の含み合い（語の切り方が行ごとに違った時）。短い方は 2 字以上
+    assert R.inside_text("トイレの掃除用具入れ", "掃除用") and R.inside_text("奥", "奥") is False and not R.inside_text("トイレの掃除用具入れ", "具")
+    assert not R.inside_text("玄関の棚", "机の上")
+    # 期待: 待っている場所の名に当たる句は、物 と読まない（聞き返している物の名に当たる句は、そのまま）
+    boards = dict(句=TL.teach([(["pos=NOUN"], "物")], R.NP_LABELS), 述語=TL.teach([(["pos=VERB"], "他")], R.PRED_LABELS))
+    toks = [(1, "棚", "NOUN", 3, "obl", "棚"), (2, "、", "PUNCT", 1, "punct", "、"), (3, "見る", "VERB", 0, "ROOT", "見"), (4, "た", "AUX", 3, "aux", "た")]
+    reader = R.Reader(lambda text, sents=False: list(toks), boards)
+    assert [r["札"] for r in reader.read_line("母「…」")["句"]] == ["物"]
+    assert [r["札"] for r in reader.read_line("母「…」", [["玄関", "棚"]], ["鍵"])["句"]] != ["物"]
+    assert [r["札"] for r in reader.read_line("母「…」", [["玄関", "机"]], ["鍵"])["句"]] == ["物"]
+    assert [r["札"] for r in reader.read_line("母「…」", [["玄関", "棚"]], ["棚"])["句"]] == ["物"]
+
+
 # ---- 核の判断（代わりの読み手） ----
 
 def _np(text, label, at):
@@ -116,7 +134,7 @@ def _np(text, label, at):
 class FakeReader:
     """行 = 「話者|物|在る場所,…|無い場所,…|述語の札,…|？」。頭に ~ を付けた句は、札が付かなかった句（他）。終わりの欄が ？ なら、問いの形の文。問い = 「物はどこ」。"""
 
-    def read_line(self, line):
+    def read_line(self, line, places=(), thing=None):
         who, thing, plus, minus, preds, ask = (line.split("|") + ["", "", "", "", ""])[:6]
         rows, at = [], 0
         for text, label in [(thing, "物")] + [(x, "場所") for x in plus.split(",")] + [(x, "無い場所") for x in minus.split(",")]:
@@ -176,6 +194,30 @@ def test_core_same_place_short_name_part_and_restating():
     assert out[0][1]["回答"] == "車庫の棚"                                                         # 言い足しは、同じ場所
     _, out = _run([["母|鍵|玄関の棚", "母|鍵|机の引き出し", "？鍵はどこ"]])
     assert out[0][0]["回答"] == "机の引き出し"                                                     # 同じ人の言い直しは、後の方
+
+
+def test_core_after_askback_new_places_and_cut_names():
+    both = {"玄関の棚": ["母"], "机の引き出し": ["兄"]}
+    _, out = _run([["母|鍵|玄関の棚", "兄|鍵|机の引き出し", "？鍵はどこ", "先生||席", "？鍵はどこ"]])
+    assert out[0][1]["根拠"] == both                                                               # 聞き返しの後、物の名を言わない行からは、新しい場所を作らない
+    _, out = _run([["母|鍵|玄関の棚", "兄|鍵|机の引き出し", "先生||席", "？鍵はどこ"]])
+    assert out[0][0]["根拠"] == dict(both, 席=["先生"])                                            # 聞き返しの前は、今まで通り
+    _, out = _run([["母|鍵|玄関の棚", "兄|鍵|机の引き出し", "？鍵はどこ", "先生|鍵|車の中", "？鍵はどこ"]])
+    assert out[0][1]["根拠"] == dict(both, 車の中=["先生"])                                        # 物の名を言えば、聞き返しの後でも、新しい場所として覚える
+    _, out = _run([["母|鍵|玄関の棚", "兄|鍵|机の引き出し", "？鍵はどこ", "兄|鍵|物置||取", "？鍵はどこ"]])
+    assert out[0][1]["回答"] == "玄関の棚" and out[0][1]["根拠"] == {"玄関の棚": ["母"]}             # 取り下げの行では、物の名が在っても、新しい場所を作らない
+    _, out = _run([["母|モップ|裏口の外", "兄|モップ|トイレの掃除用具入れ", "？モップはどこ", "兄||掃除用,具||有", "？モップはどこ"]])
+    assert out[0][1]["回答"] == "トイレの掃除用具入れ"                                             # 語の切り方が変わった場所の名は、表の形の含み合いで当てる
+
+    class Seen(FakeReader):
+        calls = []
+
+        def read_line(self, line, places=(), thing=None):
+            Seen.calls.append((line.split("|")[0], sorted("".join(k) for k in places), thing))
+            return FakeReader.read_line(self, line)
+    core = C2.Core(reader=Seen())
+    core.day(C2.new(), [{"行": "母|鍵|棚"}, {"行": "兄|鍵|机"}, {"問い": "鍵はどこ"}, {"行": "母|||　|有"}])
+    assert Seen.calls == [("母", [], None), ("兄", [], None), ("母", ["机", "棚"], ["鍵"])]          # 聞き返しの後の行だけ、割れている場所の名と物の名を、読みに渡す
 
 
 def test_core_unread_report_and_orphan_place():

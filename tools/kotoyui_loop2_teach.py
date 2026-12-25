@@ -1,4 +1,4 @@
-"""報告の読み v0.3 の板（句の板・行いの板）を、教えた例と覚えた例から作る（完成の道。docs/completion_track.md の 4 節と 道 8）。
+"""報告の読み v0.4 の板（句の板・行いの板）を、教えた例と覚えた例から作る（完成の道。docs/completion_track.md の 4 節と 道 8）。
 
   python tools/kotoyui_loop2_teach.py build [--teach examples/loop2/teach] [--learned examples/loop2/learned] [--out assets/loop2/boards.json]
   python tools/kotoyui_loop2_teach.py check [--teach examples/loop2/teach] [--folds 10] [--show]

@@ -4,6 +4,7 @@ GiNZA をいずれ置き換える為の、互換の口と控え。この版で�
   parse = make()                  # 既定の中身は「GiNZA」。parse(文, sents=False) → [(番号, 見出し語, UPOS, 掛かる先, 掛かり方, 表の形)]
                                   # sents=True なら文ごとの並びの並び。形は tools/i49zzzzz_shiori_run.py の make_parse と同じ。
   parse = make("名")              # register(名, 作り方) で足した中身を選ぶ。作り方() → parse。
+  parse = make(YOMI)              # 「GiNZA＋読み」。上の 6 欄の後ろに、読みの欄を 2 つ足す（表の形の読み, 見出し語の読み。平仮名）。完成の道 10 の読みが使う。
   parse = make(log="控え.jsonl")  # 読んだ文と出力の組を 1 行ずつ足す（同じ文・同じ分け方は 1 回の実行で 1 度だけ）。
 環境の札（引数が無い時だけ見る。どちらも無ければ今まで通り）:
   KOTOYUI_PARSER      中身の名（既定「GiNZA」）
@@ -69,6 +70,40 @@ def _ginza():
 
 
 register(DEFAULT, _ginza)
+
+
+def _ginza_yomi():
+    """GiNZA の出力に、読みの欄を 2 つ足した口（完成の道 10）。parse(文) → [(番号, 見出し語, UPOS, 掛かる先, 掛かり方, 表の形, 表の形の読み, 見出し語の読み)]。
+    読みは平仮名。漢字で書いた語と、かなで書いた語（覗く・のぞく、鞄・かばん）を、同じ語として見る為の欄。初めの 6 欄は、既定の口と同じ。
+    表の形の読み = GiNZA（SudachiPy）がその文の中で付けた読み。見出し語の読み = 見出し語を、同じ辞書で 1 語として引いた読み（同じ見出し語は 1 度だけ引く）。"""
+    import spacy
+    nlp = spacy.load("ja_ginza")
+    sudachi = nlp.tokenizer.tokenizer
+    memo = {}
+
+    def hira(s):
+        return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in s)
+
+    def yomi(word):
+        if word not in memo:
+            memo[word] = hira("".join(m.reading_form() for m in sudachi.tokenize(word))) if word.strip() else word
+        return memo[word]
+
+    def toks(span):
+        out = []
+        for i, t in enumerate(span, 1):
+            head = 0 if t.head.i == t.i else t.head.i - span[0].i + 1
+            out.append((i, t.lemma_, t.pos_, head, t.dep_, t.text, hira("".join(t.morph.get("Reading")) or t.text), yomi(t.lemma_)))
+        return out
+
+    def parse(text, sents=False):
+        doc = nlp(text)
+        return [toks(s) for s in doc.sents] if sents else toks(doc)
+    return parse
+
+
+YOMI = "GiNZA＋読み"
+register(YOMI, _ginza_yomi)
 
 
 def logged(parse, path, name):

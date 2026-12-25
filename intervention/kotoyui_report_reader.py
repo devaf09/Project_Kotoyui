@@ -1,4 +1,4 @@
-"""報告の読み v0.3（完成の道。docs/completion_track.md の 4 節と 道 8）。小さな認知循環 v0.2 の「読む」の部品。
+"""報告の読み v0.4（完成の道。docs/completion_track.md の 4 節と 道 8・道 10）。小さな認知循環 v0.2 の「読む」の部品。
 
 ねらい: 会話の 1 行から、「誰が、何が、どこに在ると言ったか（在ると言ったか、無いと言ったか）」と、
   「その行の述語が、自分で見た・した事か、無いと言う事か、自分の話を引っ込める事か」を読む。決まりを書き並べず、教えた例から学んだ板（票の板）で読む。
@@ -10,6 +10,8 @@
   4. 2 回目の読み: 周りの句の札（掛かる先の句・同じ語に掛かる句・行のほかの句に物や場所が在るか）を手がかりに足して、句 2 の板で読み直す。
      読み直しは 1 回だけ（周りの札は、3 の読みのまま使う）。v0.2 は、札が動かなくなるまで 3 回まで繰り返していたが、2 つの読みの間を行ったり来たりして
      落ち着かない行が在り（開いた 8 束の 687 行のうち 23 行）、最後の札が、止めた回の偶数・奇数で決まっていた（道 8）。
+     期待（v0.4、道 10）: 聞き手が場所の返事を待っている時（核が、聞き返しの後だけ、割れている場所の名と、聞き返している物の名を渡す）は、
+     待っている場所の名に当たる句を、物 とは読まない（物 と読んだ時は、他・場所・無い場所 のうち、票の一番高い札に替える。聞き返している物の名に当たる句は替えない）。
   5. 述語の候補（動詞・形容詞・述語に成っている名詞。「て」の後ろの補いの動詞は前の語にまとめる）ごとに手がかりを作り、述語の板で札を読む:
      有（話し手が自分で見た・した、済んだ事）/ 無（無いと言う）/ 取（自分の話を引っ込める語）/ 他。
   6. 読み直し（3 つ。どれも、教えた例の形と合わない読みを、形から直す）:
@@ -19,6 +21,8 @@
   7. 行い（行ごとのまとめ。確かめに使う）: 取 > 有 > 無 > 他（act_of）。
   8. 問いは、「どこ」が在れば場所の問い。問いの物 = 「どこ」でない名詞の句（物の札が付いた句を先に取る）。
 手がかり（板に渡す文字列）: 句 = 付いた助詞、掛かる先の語と品詞、掛かり方、打ち消し、問いの形、掛かる先の先、並んだ句の助詞、語の役の板の読み、句の頭の語と漢字、次の文の形。
+  語は、読み（平仮名）で渡す（v0.4、道 10。_w）: 動詞・形容詞・助動詞は見出し語の読み、ほかの語は表の形の読み。漢字で書いた語と、かなで書いた語を、同じ手がかりにする為
+  （「覗いたら」と「のぞいたら」）。解析の口が読みの欄を持たない時は、今まで通り見出し語。語の役の板を引く時と、手で置いた一覧と比べる時は、見出し語のまま。
   述語 = 語と品詞、済んだ形（た）、打ち消し、付いた助動詞や助詞、掛かる先、主の人（話し手・相手・ほかの人）、札の付いた句を取るか、「〜のは X だ」の形、語の役の板の席の読み、
          掛かる先を根までたどった語（「入れたのは確かだと思う」の 思う）、自分に掛かる節（「見たけど、無い」の 見た。その語、済んだ形か、つなぐ助詞、席の読み）。
   行の全体（句にも述語にも足す。line_cues）= 出だしの短い切れ端（「あ、」「すみません、」）、短い文（「ごめん」）、文の数、初めの文が問いで後ろに文が続く形、行のどこかに打ち消しが在るか。
@@ -27,10 +31,11 @@
 句の鍵: 中身の語（片仮名は平仮名に寄せる）の集まり。場所どうし・物どうしは、片方の中身がもう片方に全部含まれれば同じと読む（「棚」と「玄関の棚」。same）。
   物の名の縮めた言い方（核が、物の札の付いた句と問いの物にだけ使う）: 語の少ない方の語が、どれも、多い方のどれかの語の頭か尾に在る（「札」と「下足札の束」。akin）。
   表の形の頭か尾が同じ（語の切り方を誤った「ゴムべらなら」。akin_text）。
+  場所の名（核が、中身の語で当たらなかった時にだけ使う。v0.4）: 表の形の片方が、もう片方の中に在る（語の切り方が行ごとに違った「掃除用具入れ」。inside_text）。
 手で置いた値: 句に入れる掛かり方（の・複合・数・1 語の形容）、打ち消しの語 3 つと形容詞 2 つ、補いの動詞の一覧（HELPERS）、中身を持たない名詞の一覧（FORMAL）、
   話し手・相手を指す語の一覧（ME・YOU）、手がかりの作り方、問いの語（WHERE）、2 回目の読みを 1 回だけにする事、
   解析の直しの 6 つ（動詞の見出し語の終わりの字 U_ROW、文をつなぐ助詞 JOINS を含む）、行の全体の手がかりの長さ（出だしは 3 語まで、短い文は 2 語まで、文の数は 3 で頭打ち）、
-  6 の読み直しの 3 つ、縮めた言い方の決まり（akin、akin_text の「短い方は 2 字以上」）。札を決めるしきい値は無い。
+  6 の読み直しの 3 つ、縮めた言い方の決まり（akin、akin_text、inside_text の「短い方は 2 字以上」）、読みで渡す語の決め方（_w、_ws）、期待の読み直し。札を決めるしきい値は無い。
 乱数なし。
 """
 from __future__ import annotations
@@ -41,7 +46,7 @@ import os
 import kotoyui_role_board as RB
 import kotoyui_tally as TL
 
-VERSION = "報告の読み v0.3"
+VERSION = "報告の読み v0.4"
 QUOTE_L, QUOTE_R = "「", "」"
 NOMINAL = ("NOUN", "PROPN", "PRON")
 CONTENT = ("NOUN", "PROPN", "NUM")
@@ -283,6 +288,14 @@ def akin_text(a, b):
     return len(a) >= 2 and a != b and (b.startswith(a) or b.endswith(a))
 
 
+def inside_text(a, b):
+    """場所の名どうし（表の形）が、片方がもう片方の中に在る間柄か（「トイレの掃除用具入れ」と、語の切り方が変わって出た「掃除用」）。短い方は 2 字以上。"""
+    a, b = fold(a), fold(b)
+    if len(a) > len(b):
+        a, b = b, a
+    return len(a) >= 2 and a in b
+
+
 # ---- 手がかり ----
 
 def line_cues(sents):
@@ -299,10 +312,10 @@ def line_cues(sents):
             head.append(t)
         cut = len(head) < len(first) and first[len(head)][5] in ("、", ",", "，")
         if cut and 0 < len(head) <= 3 and len(head) < len(words[0]):
-            f.append("op=" + "".join(t[5] for t in head))
+            f.append("op=" + "".join(_ws(t) for t in head))
     for ws in words:
         if 0 < len(ws) <= 2 and len(sents) > 1:
-            f.append("ss=" + "".join(t[5] for t in ws))
+            f.append("ss=" + "".join(_ws(t) for t in ws))
     f.append("ns=%d" % min(3, len(sents)))
     if len(sents) > 1 and asking(sents[0]):
         f.append("q1=1")
@@ -317,6 +330,20 @@ def line_neg(sents):
         if any(negated(toks, kids, t[0]) for t in toks):
             return True
     return False
+
+
+def _w(t):
+    """板に渡す語の形。解析の口が読みの欄を持てば、読み（動詞・形容詞・助動詞は見出し語の読み、ほかは表の形の読み）。無ければ見出し語。
+    漢字で書いた語と、かなで書いた語を、同じ手がかりにする為（道 10。「覗いたら」と「のぞいたら」、「鞄」と「かばん」）。
+    語の役の板を引く時と、手で置いた一覧（打ち消し、補いの動詞 など）と比べる時は、見出し語のまま使う。"""
+    if len(t) < 8:
+        return t[1]
+    return (t[7] if t[2] in ("VERB", "ADJ", "AUX") else t[6]) or t[1]
+
+
+def _ws(t):
+    """表の形（板に渡す）。読みの欄が在れば、表の形の読み（「済みません」と「すみません」）。"""
+    return (t[6] if len(t) > 6 else None) or t[5]
 
 
 def _role_top(dist):
@@ -343,10 +370,11 @@ def phrase_feats(toks, ph, all_ph, role_board=None):
     root = next((t for t in toks if not t[3] or t[3] == t[0]), toks[0])
     rneg = negated(toks, kids, root[0])
     ask = asking(toks)
-    gl, gp = (g[1], g[2]) if g is not None else ("ROOT", "ROOT")
+    gl, gp = (_w(g), g[2]) if g is not None else ("ROOT", "ROOT")
+    graw = g[1] if g is not None else "ROOT"                          # 語の役の板は、見出し語で引く
     f = ["p=" + p, "dep=" + h[4], "g=" + gl, "gpos=" + gp, "p|g=" + p + "|" + gl, "p|gpos=" + p + "|" + gp,
          "neg=%d" % neg, "p|neg=%s|%d" % (p, neg), "g|neg=%s|%d" % (gl, neg), "ask=%d" % ask, "neg|ask=%d|%d" % (neg, ask),
-         "p|neg|ask=%s|%d|%d" % (p, neg, ask), "pos=" + h[2], "n=" + h[1], "pred=%d" % is_pred, "rneg=%d" % rneg,
+         "p|neg|ask=%s|%d|%d" % (p, neg, ask), "pos=" + h[2], "n=" + _w(h), "pred=%d" % is_pred, "rneg=%d" % rneg,
          "p|rneg=%s|%d" % (p, rneg), "p|g|neg=%s|%s|%d" % (p, gl, neg)]
     f += ["c=" + c for c in cases]
     f.append("nl=" + h[1][-1])
@@ -354,7 +382,7 @@ def phrase_feats(toks, ph, all_ph, role_board=None):
     if cop:
         f.append("cop=" + cop[0][1])
     if gg is not None:
-        f += ["gg=" + gg[1], "gdep=" + g[4], "p|gg=" + p + "|" + gg[1]]
+        f += ["gg=" + _w(gg), "gdep=" + g[4], "p|gg=" + p + "|" + _w(gg)]
     if g is not None:
         f += ["ga=" + k[1] for k in kids[g[0]] if k[4] in ("aux", "fixed", "mark") or (k[4] == "cop")]
         for k in kids[g[0]]:
@@ -374,11 +402,11 @@ def phrase_feats(toks, ph, all_ph, role_board=None):
             f.append("arg=" + ("".join(RB.case_of(toks, xh[0])) or "φ"))
     if role_board is not None:
         nr = RB.noun_role(role_board, h[1]) if h[2] != "PRON" else None
-        seat = (RB.COP, "") if is_pred else (RB.seat_case(cases), gl)
+        seat = (RB.COP, "") if is_pred else (RB.seat_case(cases), graw)
         sr = RB.seat_role(role_board, seat)
         f += ["nr=" + _role_top(nr), "sr=" + _role_top(sr), "nr|p=" + _role_top(nr) + "|" + p, "nr|sr=" + _role_top(nr) + "|" + _role_top(sr)]
         if g is not None and not is_pred:                          # 掛かる先の語が、「に」「で」の席に何を取る語か
-            f += ["g%s=%s" % (c, _role_top(RB.seat_role(role_board, (c, gl)))) for c in ("に", "で")]
+            f += ["g%s=%s" % (c, _role_top(RB.seat_role(role_board, (c, graw)))) for c in ("に", "で")]
     return f
 
 
@@ -448,7 +476,8 @@ def pred_feats(toks, i, mark, role_board=None, cues=()):
     head = toks[last[3] - 1] if last[3] and last[3] != last[0] and last[3] not in group else None
     if head is None and t[3] and t[3] != t[0] and t[3] not in group:
         head = toks[t[3] - 1]
-    gl = head[1] if head is not None else "ROOT"
+    gl = _w(head) if head is not None else "ROOT"
+    lw = _w(t)
     gdep = (last[4] if head is not None and last[3] == head[0] else t[4]) if head is not None else "ROOT"
     gper = _person(head, role_board) if head is not None else None
     aux = [toks[j - 1][1] for j in chain]
@@ -467,10 +496,10 @@ def pred_feats(toks, i, mark, role_board=None, cues=()):
             if k[0] in group:
                 continue
             if k[4] == "advmod" or (k[4] in ("obl", "nmod") and k[2] in ("NOUN", "ADV") and not RB.case_of(toks, k[0])):
-                advs.append(k[1])
+                advs.append(_w(k))
             if k[2] in NOMINAL and k[4] in ("nsubj", "obl", "obj", "nmod", "dislocated", "advcl"):
                 pc = "".join(RB.case_of(toks, k[0])) or "φ"
-                args.append((pc, k[1]))
+                args.append((pc, _w(k)))
                 per = _person(k, role_board)
                 if per and (k[4] == "nsubj" or "が" in pc or "は" in pc or pc == "φ" or "の" in pc):
                     who.append(per)
@@ -486,23 +515,23 @@ def pred_feats(toks, i, mark, role_board=None, cues=()):
             if role_board is not None and k[2] == "NOUN":
                 nr = RB.noun_role(role_board, k[1])
                 advs.append("役:" + _role_top(nr))
-            advs.append("掛:" + k[1])
+            advs.append("掛:" + _w(k))
     cls = "場" if any(x in (PLACE, NOPLACE) for x in labs) else "–"
     sub = "".join(sorted(set(who))) or "φ"
     ask = asking(toks)
     is_root = not t[3] or t[3] == t[0] or (chain and (not last[3] or last[3] == last[0]))
-    f = ["l=" + t[1], "pos=" + t[2], "past=%d" % past, "neg=%d" % neg, "tara=%d" % tara, "ask=%d" % ask, "root=%d" % bool(is_root),
+    f = ["l=" + lw, "pos=" + t[2], "past=%d" % past, "neg=%d" % neg, "tara=%d" % tara, "ask=%d" % ask, "root=%d" % bool(is_root),
          "g=" + gl, "gdep=" + gdep, "nomi=%d" % nomi, "sub=" + sub, "cls=" + cls,
-         "l|pn=%s|%d|%d" % (t[1], past, neg), "l|g=%s|%s" % (t[1], gl), "l|sub=%s|%s" % (t[1], sub),
+         "l|pn=%s|%d|%d" % (lw, past, neg), "l|g=%s|%s" % (lw, gl), "l|sub=%s|%s" % (lw, sub),
          "pn|g=%d|%d|%s" % (past, neg, gl), "pos|pn=%s|%d|%d" % (t[2], past, neg), "pos|pn|g=%s|%d|%d|%s" % (t[2], past, neg, gl),
          "cls|pn=%s|%d|%d" % (cls, past, neg), "cls|pn|g=%s|%d|%d|%s" % (cls, past, neg, gl), "cls|pn|sub=%s|%d|%d|%s" % (cls, past, neg, sub),
          "pn|ask=%d|%d|%d" % (past, neg, ask), "nomi|g=%d|%s" % (nomi, gl), "pos|sub=%s|%s" % (t[2], sub),
-         "l|neg=%s|%d" % (t[1], neg), "l|past=%s|%d" % (t[1], past), "gdep|pn=%s|%d|%d" % (gdep, past, neg), "l|gdep=%s|%s" % (t[1], gdep)]
+         "l|neg=%s|%d" % (lw, neg), "l|past=%s|%d" % (lw, past), "gdep|pn=%s|%d|%d" % (gdep, past, neg), "l|gdep=%s|%s" % (lw, gdep)]
     f += ["gpast=%d" % gpast, "rel=%d" % rel, "pn|gpast|gdep=%d|%d|%d|%s" % (past, neg, gpast, gdep), "pn|rel=%d|%d|%d" % (past, neg, rel),
-          "cls|pn|rel=%s|%d|%d|%d" % (cls, past, neg, rel), "l|rel=%s|%d" % (t[1], rel)]
+          "cls|pn|rel=%s|%d|%d|%d" % (cls, past, neg, rel), "l|rel=%s|%d" % (lw, rel)]
     if gper:
         f += ["gper=" + gper, "nomi|gper=%d|%s" % (nomi, gper)]
-    f += ["x=" + x for x in aux] + ["l|x=%s|%s" % (t[1], x) for x in aux] + ["pn|x=%d|%d|%s" % (past, neg, x) for x in aux]
+    f += ["x=" + x for x in aux] + ["l|x=%s|%s" % (lw, x) for x in aux] + ["pn|x=%d|%d|%s" % (past, neg, x) for x in aux]
     f += ["adv=" + x for x in advs] + ["pn|adv=%d|%d|%s" % (past, neg, x) for x in advs]
     f += ["arg=%s|%s" % a for a in args] + ["argp=" + a[0] for a in args]
     f += ["lab=" + x for x in sorted(set(labs))]
@@ -515,7 +544,7 @@ def pred_feats(toks, i, mark, role_board=None, cues=()):
     f += ["k=" + c for c in _kanji(t[1])] + ["k|pn=%s|%d|%d" % (c, past, neg) for c in _kanji(t[1])]
     ups, a, seen = [], head, set(group)                           # 掛かる先を、根まで順にたどった語（「入れたのは確かだと思う」の 思う）
     while a is not None and a[0] not in seen:
-        ups.append(a[1])
+        ups.append(_w(a))
         seen.add(a[0])
         a = toks[a[3] - 1] if a[3] and a[3] != a[0] else None
     f += ["up=" + x for x in ups] + ["pn|up=%d|%d|%s" % (past, neg, x) for x in ups]
@@ -524,7 +553,7 @@ def pred_feats(toks, i, mark, role_board=None, cues=()):
         if k[4] == "advcl" and k[2] in ("VERB", "ADJ") and k[0] not in group:
             joins = [x[5] for x in kids[k[0]] if x[4] == "mark" and x[5] in JOINS + TE + ("たら", "と")]
             done = any(x[4] in ("aux", "mark") and x[5] in ("た", "だ", "たら") for x in kids[k[0]])
-            f += ["dn=" + k[1], "dn|pn=%s|%d|%d" % (k[1], past, neg), "dnp|pn=%d|%d|%d" % (done, past, neg)]
+            f += ["dn=" + _w(k), "dn|pn=%s|%d|%d" % (_w(k), past, neg), "dnp|pn=%d|%d|%d" % (done, past, neg)]
             f += ["dnm=" + m for m in joins] + ["dnm|pn=%s|%d|%d" % (m, past, neg) for m in joins]
             if role_board is not None:
                 dsig = "".join(c + _role_top(RB.seat_role(role_board, (c, k[1]))) for c in ("に", "で", "を", "が"))
@@ -543,7 +572,7 @@ def next_feats(toks):
     root = next((t for t in toks if not t[3] or t[3] == t[0]), toks[0])
     neg = negated(toks, kids, root[0])
     own = any(t[2] in ("NOUN", "PROPN") and (RB.case_of(toks, t[0]) or t[0] == root[0]) for t in toks)
-    return ["nx=1|neg=%d" % neg, "nx=1|neg=%d|own=%d" % (neg, own), "nxroot=" + root[1], "nxpos=" + root[2]]
+    return ["nx=1|neg=%d" % neg, "nx=1|neg=%d|own=%d" % (neg, own), "nxroot=" + _w(root), "nxpos=" + root[2]]
 
 
 def around_feats(shapes, marks):
@@ -627,16 +656,17 @@ class Reader:
                 f += ["L:" + c for c in cues]
         return out
 
-    def read_line(self, line):
-        """1 行 → {話者, 発話, 句: [{句, 鍵, 札, 文, 頭, 品詞}], 述語: [{語, 札, 文, 頭}], 行い, 問い: [文ごとの、問いの形か]}。"""
+    def read_line(self, line, places=(), thing=None):
+        """1 行 → {話者, 発話, 句: [{句, 鍵, 札, 文, 頭, 品詞}], 述語: [{語, 札, 文, 頭}], 行い, 問い: [文ごとの、問いの形か]}。
+        places = 聞き手が今待っている場所の名（中身の語の並びの並び。核が、聞き返しの後だけ渡す）。thing = 聞き返している物の名（中身の語の並び）。"""
         who, text = split_line(line)
         shapes = self.shapes(text)
-        rows, preds = self.read_shapes(shapes)
+        rows, preds = self.read_shapes(shapes, places, thing)
         act = act_of([p["札"] for p in preds], [r["札"] for r in rows])
         return dict(話者=who, 発話=text, 句=rows, 述語=preds, 行い=act, 問い=[asking(toks) for toks, _, _ in shapes])
 
-    def read_shapes(self, shapes):
-        """行の形（shapes の戻り）→ (句の読み, 述語の読み)。読む順は、この部品の頭の説明の 3〜6。"""
+    def read_shapes(self, shapes, places=(), thing=None):
+        """行の形（shapes の戻り）→ (句の読み, 述語の読み)。読む順は、この部品の頭の説明の 3〜6。places と thing は read_line と同じ。"""
         rows = []
         for k, (toks, phs, feats) in enumerate(shapes):
             for ph, f in zip(phs, feats):
@@ -654,6 +684,9 @@ class Reader:
                     if ph["品詞"] != "PRON":
                         rows[at]["札"], rows[at]["票"] = TL.read(self.boards["句2"], f + a)
                     at += 1
+        for r in rows:                                                # 期待: 待っている場所の名に当たる句は、物 とは読まない（聞き返している物の名に当たる句は別）
+            if r["札"] == THING and any(same(r["鍵"], k) for k in places) and not (thing and same(thing, r["鍵"])):
+                r["札"], r["読み直し"] = max((OTHER, PLACE, NOPLACE), key=lambda x: r["票"].get(x, 0.0)), True
         cues = line_cues([toks for toks, _, _ in shapes])
         preds = self.read_preds(shapes, rows, cues)
         clash = False                                                 # 同じ語に、句の札と述語の札の両方が付いた: 票の差が大きい方だけを残す（教えた例では、1 つの語に付く札は 1 つ）
@@ -721,7 +754,7 @@ def load_boards(path=BOARDS):
 def make_parse():
     """この読み手の、既定の解析の口（解析の口の部品の、既定の中身）。"""
     import kotoyui_parser as KP
-    return KP.make()
+    return KP.make(KP.YOMI)
 
 
 def make(parse=None, boards=None, role_board=None):
