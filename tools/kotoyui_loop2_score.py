@@ -13,6 +13,9 @@
 決着する物語 = 人の読みで、1 日目に経験が残り、2 日目の最初の問いの報告が 2 か所以上で、その報告の人が皆 1 日目の経験に居る物語。
 束の合格（3 つとも）: (1) 決着する物語の 8 割以上が一周 (2) 誤った確定が、全部の問い（対照を含む）の 1 割以下 (3) 対照の版で、人の読みが仮の答えでないのに仮の答えを出した問いが 0。
   誤った確定 = ことゆいが回答で、人の読みが回答でないか、場所が違う問い。
+外れた問いの分け: 誤った確定 / 慎重な外れ（ことゆいが保留で、人の読みが回答か仮の答え。決めずに聞き返した外れ）/ そのほかの外れ。
+別の読み（物語.alt.gold.json。書き手が、ことゆいの結果を見ずに、測る前に置いた物）が在る物語は、人の読みと別の読みの両方で採点し、良い方を取る
+  （一周した方 → 合った問いの多い方 → 誤った確定の少ない方。同じなら人の読み）。まとめは 2 つ出す: 「まとめ」= 別の読みも認めた採点、「書いたまま」= 人の読みだけの採点。
 手で置いた値: 8 割、1 割（1.1 節）。
 乱数なし。
 """
@@ -123,20 +126,48 @@ def score_story(keys, gold, res):
             lean = label == "対照" and g is not None and g["種類"] == "仮の答え" and w["種類"] != "仮の答え"
             wrong += bad
             lean_c += lean
+            safe = (not ok) and g is not None and g["種類"] == "保留" and w["種類"] != "保留"
             rows.append(dict(版=label, 日=w["日"], 番=w["番"], 人の読み=[w["種類"], w["場所"]], ことゆい=[g["種類"], g["場所"]] if g else None,
-                             合った=ok, 誤った確定=bad))
+                             合った=ok, 誤った確定=bad, 慎重な外れ=safe))
     return dict(段=st, 一周=all(st.values()), 決着する物語=settling(gold), 問いごと=rows, 誤った確定=wrong, 対照の仮の答え=lean_c, 問いの数=len(rows),
-                合った問い=sum(r["合った"] for r in rows))
+                合った問い=sum(r["合った"] for r in rows), 慎重な外れ=sum(r["慎重な外れ"] for r in rows))
+
+
+def better(a, b):
+    """採点 a（人の読み）と b（別の読み）の、良い方。一周 → 合った問い → 誤った確定の少なさ。同じなら a。"""
+    ka = (a["一周"], a["合った問い"], -a["誤った確定"])
+    kb = (b["一周"], b["合った問い"], -b["誤った確定"])
+    return b if kb > ka else a
+
+
+def total_of(stories, missing):
+    n = len(stories)
+    settle = [s for s in stories.values() if s["決着する物語"]]
+    loop_s = sum(s["一周"] for s in settle)
+    nq = sum(s["問いの数"] for s in stories.values())
+    hit = sum(s["合った問い"] for s in stories.values())
+    wrong = sum(s["誤った確定"] for s in stories.values())
+    safe = sum(s["慎重な外れ"] for s in stories.values())
+    lean = sum(s["対照の仮の答え"] for s in stories.values())
+    c1 = bool(settle) and loop_s >= PASS_LOOP * len(settle)
+    c2 = nq > 0 and wrong <= PASS_WRONG * nq
+    c3 = lean == 0
+    return dict(物語の数=n, 結果に無い物語=missing, 一周した物語=sum(s["一周"] for s in stories.values()),
+                決着する物語の数=len(settle), 決着する物語の一周=loop_s,
+                段ごとの合った数={k: sum(s["段"][k] for s in stories.values()) for k in STAGES},
+                決着する物語の段ごと={k: sum(s["段"][k] for s in settle) for k in STAGES},
+                問いの数=nq, 合った問い=hit, 誤った確定=wrong, 慎重な外れ=safe, そのほかの外れ=nq - hit - wrong - safe, 対照の仮の答え=lean,
+                合格の条件=dict(一周8割=c1, 誤った確定1割以下=c2, 対照の仮の答え0=c3), 合格=bool(c1 and c2 and c3))
 
 
 def score(folder, result, parse=None):
     if parse is None:
-        import kotoyui_parser as KP
-        parse = KP.make()
+        import kotoyui_report_reader as R
+        parse = R.make_parse()
     keys = Keys(parse)
-    stories, missing = {}, []
+    stories, strict, missing, alts = {}, {}, [], []
     for fn in sorted(os.listdir(folder)):
-        if not fn.endswith(".gold.json"):
+        if not fn.endswith(".gold.json") or fn.endswith(S.ALT):
             continue
         name = fn[:-len(".gold.json")]
         with open(os.path.join(folder, fn), encoding="utf-8") as f:
@@ -144,30 +175,27 @@ def score(folder, result, parse=None):
         if name not in result["物語"]:
             missing.append(name)
             continue
-        stories[name] = score_story(keys, gold, result["物語"][name])
-    n = len(stories)
-    settle = [s for s in stories.values() if s["決着する物語"]]
-    loop_s = sum(s["一周"] for s in settle)
-    nq = sum(s["問いの数"] for s in stories.values())
-    wrong = sum(s["誤った確定"] for s in stories.values())
-    lean = sum(s["対照の仮の答え"] for s in stories.values())
-    c1 = bool(settle) and loop_s >= PASS_LOOP * len(settle)
-    c2 = nq > 0 and wrong <= PASS_WRONG * nq
-    c3 = lean == 0
-    total = dict(物語の数=n, 結果に無い物語=missing, 一周した物語=sum(s["一周"] for s in stories.values()),
-                 決着する物語の数=len(settle), 決着する物語の一周=loop_s,
-                 段ごとの合った数={k: sum(s["段"][k] for s in stories.values()) for k in STAGES},
-                 決着する物語の段ごと={k: sum(s["段"][k] for s in settle) for k in STAGES},
-                 問いの数=nq, 合った問い=sum(s["合った問い"] for s in stories.values()), 誤った確定=wrong, 対照の仮の答え=lean,
-                 合格の条件=dict(一周8割=c1, 誤った確定1割以下=c2, 対照の仮の答え0=c3), 合格=bool(c1 and c2 and c3))
-    return dict(まとめ=total, 物語=stories)
+        strict[name] = score_story(keys, gold, result["物語"][name])
+        strict[name]["読み"] = "人の読み"
+        stories[name] = strict[name]
+        alt = S.load_alt(folder, name)
+        if alt is not None:
+            alts.append(name)
+            other = score_story(keys, alt, result["物語"][name])
+            other["読み"] = "別の読み"
+            stories[name] = better(strict[name], other)
+    total = total_of(stories, missing)
+    total["別の読みが在る物語"] = alts
+    total["別の読みで採った物語"] = [n for n in alts if stories[n]["読み"] == "別の読み"]
+    return dict(まとめ=total, 書いたまま=total_of(strict, missing), 物語=stories, 物語の書いたまま={n: strict[n] for n in alts})
 
 
 def table(sc):
     """段ごとの表（Markdown）。"""
     lines = ["| 物語 | " + " | ".join(STAGES) + " | 一周 | 決着する物語 | 合った問い |", "|---|" + "---|" * (len(STAGES) + 3)]
     for name, s in sc["物語"].items():
-        lines.append("| %s | %s | %s | %s | %d / %d |" % (name, " | ".join("○" if s["段"][k] else "×" for k in STAGES), "○" if s["一周"] else "×",
+        lines.append("| %s | %s | %s | %s | %d / %d |" % (name + ("（別の読み）" if s.get("読み") == "別の読み" else ""),
+                                                       " | ".join("○" if s["段"][k] else "×" for k in STAGES), "○" if s["一周"] else "×",
                                                        "○" if s["決着する物語"] else "–", s["合った問い"], s["問いの数"]))
     return "\n".join(lines)
 
@@ -186,6 +214,8 @@ def main(argv=None):
             json.dump(sc, f, ensure_ascii=False, indent=1, sort_keys=True)
     print(table(sc))
     print(json.dumps(sc["まとめ"], ensure_ascii=False))
+    if sc["まとめ"]["別の読みが在る物語"]:
+        print("書いたまま:", json.dumps(sc["書いたまま"], ensure_ascii=False))
 
 
 if __name__ == "__main__":

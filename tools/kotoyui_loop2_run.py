@@ -50,7 +50,8 @@ def main(argv=None):
     import kotoyui_loop_core2 as C2
     import kotoyui_report_reader as R
     core = C2.Core(reader=R.make(boards=R.load_boards(a.boards))) if a.boards else C2.Core()
-    names = sorted(fn[:-4] for fn in os.listdir(a.folder) if fn.endswith(".txt") and (a.all or os.path.exists(os.path.join(a.folder, fn[:-4] + ".gold.json"))))
+    names = sorted(fn[:-4] for fn in os.listdir(a.folder) if fn.endswith(".txt") and not fn.startswith("MANIFEST")
+                   and (a.all or os.path.exists(os.path.join(a.folder, fn[:-4] + ".gold.json"))))
     h = hashlib.sha256()
     out, det, lines, nq, errors = {}, {}, 0, 0, 0
     for name in names:

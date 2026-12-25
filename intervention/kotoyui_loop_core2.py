@@ -1,7 +1,7 @@
-"""小さな認知循環 v0.2 の核（完成の道。docs/completion_track.md の 4 節）。BOT の入口（kotoyui_bot）の核として差し替えて使う。
+"""小さな認知循環 v0.2 の核（道 5 で直した版 v0.2.1。完成の道。docs/completion_track.md の 4 節）。BOT の入口（kotoyui_bot）の核として差し替えて使う。
 
 v0.1（i49zzzzz_small_loop）と同じ 6 つの段を、読み取りと決着の所だけ作り直して通す。v0.1 の部品と既定の核は変えない。
-  読む            = 報告の読み v0.1（kotoyui_report_reader）。行ごとに、物・在ると言った場所・無いと言った場所と、述語の札（有・無・取）を読む。
+  読む            = 報告の読み v0.2（kotoyui_report_reader）。行ごとに、物・在ると言った場所・無いと言った場所と、述語の札（有・無・取）を読む。
   覚える          = 票。人は、1 つの物に 1 票（言い直せば前の票は取り下げ）。票は、思考の波と同じ器（i49a_inner_vessel）に、
                     「物＋タブ＋場所」の鍵で聞かせる（取り下げは逆向きに聞かせる）。確かめた票は、別の鍵（＋タブ＋確かめ）でもう 1 回聞かせる。
   矛盾に気づく    = 問われた物について、票の生きている場所が 2 つ以上（何人が言ったか、どんな言い方かは見ない）。
@@ -19,6 +19,11 @@ v0.1（i49zzzzz_small_loop）と同じ 6 つの段を、読み取りと決着の
   無いと言った場所 → S のその場所の票を取り下げる。有か無の述語が同じ行に在れば、その場所のほかの人の票も取り下げる（見に行って無かった）。
   場所を言わない行 → 無の述語が在れば S の票を取り下げる。無が無くて有が在れば、S の今の票を確かめた票にする。
   聞き返しの前の行では、ほかの人の票は動かさない（取り下げと確かめは、聞き返しの後だけ）。
+  割れている場所の名が 1 つだけ出て、無 の述語が在り、無い場所の札がどの句にも無い行 → その場所は、無いと言われたと読む（句の札より先に見る）。
+札の付かなかった句の読み方（道 5 で足した。読めなかった所を、黙って捨てない為）:
+  その物の、既に出た場所の名で、行に 有 か 無 の述語が在る（問いの形の文は除く）→ その場所の話として読む（無 が在れば無いと言った、無ければ在ると言った）。
+  既に出た物の名で、その行から場所を何も読めず、話者の票もまだ無い（問いの形の文は除く）→ その人の「読めなかった報告」として覚える。物の札が付いた句と同じ扱い。
+物の名: 片方の中身がもう片方に全部含まれれば同じ物。物の札が付いた句と問いの物は、無ければ、縮めた言い方の間柄（R.akin、R.akin_text）の物も同じと読む。
 省いた言い方: 物を言わない行は、聞き返し中の物（無ければ、直前に話していた物）の話として読む。
 手で置いた値: 上の決まり、聞き返しの文、返事の言い回し（「たぶん」「分かりません」）、票の幅（思考の波の MARGIN をそのまま使う）。新しいしきい値は無い。
 乱数なし。
@@ -31,7 +36,7 @@ import i49a_inner_vessel as V
 import i49zzzzz_think_wave as T
 import kotoyui_report_reader as R
 
-VERSION = "小さな認知循環 v0.2"
+VERSION = "小さな認知循環 v0.2.1"
 ANSWER, LEAN, HOLD = "回答", "仮の答え", "保留"
 MAYBE, DUNNO = "たぶん ", "分かりません"
 SPLIT_WHY, NONE_WHY, NOT_WHERE, UNREAD_WHY = "報告が割れた", "報告が無い", "場所の問いでない", "場所を読めなかった"
@@ -82,8 +87,13 @@ class _Day:
         return {p["名"]: (amp.get((thing["名"], p["名"], False), 0.0), amp.get((thing["名"], p["名"], True), 0.0)) for p in thing["場所"]}
 
     # ---- 物と場所 ----
-    def find_thing(self, key, make=None):
+    def find_thing(self, key, make=None, loose=False, text=None):
+        """その日に出た物のうち、この言い方が指す物。同じ物 = 片方の中身がもう片方に全部含まれる。
+        loose の時（物の札が付いた句と、問いの物）は、無ければ、縮めた言い方の間柄（R.akin。「札」と「下足札の束」）も同じと読む。
+        text（句の表の形）が在れば、表の形の頭か尾が同じ物（R.akin_text。語の切り方を誤った「ゴムべらなら」）も同じと読む。"""
         hit = [t for t in self.things if R.same(t["鍵"], key)]
+        if not hit and loose:
+            hit = [t for t in self.things if R.akin(t["鍵"], key) or (text is not None and R.akin_text(t["句"], text))]
         if hit:
             exact = [t for t in hit if set(t["鍵"]) == set(key)]
             return exact[0] if exact else (self.things[self.topic] if self.topic is not None and self.things[self.topic] in hit else hit[-1])
@@ -157,26 +167,42 @@ class _Day:
         nps = [r for r in rd["句"] if r["品詞"] != "PRON"]
         for r in nps:
             r["頭の鍵"] = R.fold(r["頭の語"])
+        asks = rd.get("問い") or []
+
+        def asked(r):
+            """その句の在る文が、問いの形か。"""
+            return r["文"] < len(asks) and bool(asks[r["文"]])
         pend = self.things[self.pending] if self.pending is not None else None
         base = pend if pend is not None else (self.things[self.topic] if self.topic is not None else None)
         # 1) 物の名: 物の札の句と、既に知っている物に当たる句。聞き返し中は、その物と、割れている場所の名を先に見る
         named, marks, rest = [], [], []                                   # marks = (物, 句, 在る True / 無い False, 既に出た場所 か None)
-        other = any(r["札"] == R.THING and not (pend is not None and (R.same(pend["鍵"], r["鍵"]) or self.find_place(pend, r["鍵"], r["頭の鍵"])))
+        def is_pend(r):
+            return R.same(pend["鍵"], r["鍵"]) or (r["札"] == R.THING and (R.akin(pend["鍵"], r["鍵"]) or R.akin_text(pend["句"], r["句"])))
+        other = any(r["札"] == R.THING and not (pend is not None and (is_pend(r) or self.find_place(pend, r["鍵"], r["頭の鍵"])))
                     for r in nps)                                         # 聞き返し中の物でない、別の物の話が入っている行
+        split = []                                                        # この行に出た、割れている場所の名（句, 場所）
+        if pend is not None and not other:
+            for r in nps:
+                if not is_pend(r):
+                    p = self.find_place(pend, r["鍵"], r["頭の鍵"])
+                    if p is not None:
+                        split.append((r, p))
+        # 割れている場所が 1 つだけ出て、無 の述語が在り、無い場所の札がどの句にも無い行: その場所は、無いと言われたと読む（札より先）
+        deny = gone and len({id(p) for _, p in split}) == 1 and not any(r["札"] == R.NOPLACE for r in nps)
         for r in nps:
             if pend is not None and not other:
-                if R.same(pend["鍵"], r["鍵"]):
+                if is_pend(r):
                     named.append((r, pend, False))
                     continue
-                p = self.find_place(pend, r["鍵"], r["頭の鍵"])
+                p = next((p for x, p in split if x is r), None)
                 if p is not None:                                         # 割れている場所の名。札が付いていなければ、述語から読む
-                    yes = True if r["札"] == R.PLACE else False if r["札"] == R.NOPLACE else (False if gone else True if saw else None)
+                    yes = False if deny else True if r["札"] == R.PLACE else False if r["札"] == R.NOPLACE else (False if gone else True if saw else None)
                     if yes is not None:
                         marks.append((pend, r, yes, p))
                     continue
-            known = self.find_thing(r["鍵"])
+            known = self.find_thing(r["鍵"], loose=(r["札"] == R.THING), text=r["句"])
             if r["札"] == R.THING or (known is not None and r["札"] == R.OTHER):
-                named.append((r, known or self.find_thing(r["鍵"], make=r["句"]), r["札"] == R.THING))
+                named.append((r, known or self.find_thing(r["鍵"], make=r["句"], loose=True, text=r["句"]), r["札"] == R.THING))
             else:
                 rest.append(r)
 
@@ -195,6 +221,12 @@ class _Day:
                     marks.append((t, r, r["札"] == R.PLACE, self.find_place(t, r["鍵"], r["頭の鍵"])))
                 elif r["札"] == R.PLACE and who:
                     self.orphans.append((who, r, self.line_no))
+            elif (saw or gone) and not asked(r):
+                # 札の付かなかった句が、その物の既に出た場所の名で、行に 有 か 無 の述語が在る: その場所の話として読む（「はかり、レジ横の台で見たぞ」）
+                t = thing_of(r)
+                p = self.find_place(t, r["鍵"], r["頭の鍵"]) if t is not None else None
+                if p is not None:
+                    marks.append((t, r, not gone, p))
         marks.sort(key=lambda m: (m[1]["文"], m[1]["頭"]))
         targets = []
         for t, _, _, _ in marks:
@@ -275,9 +307,11 @@ class _Day:
             if ch and after:
                 t["変わった"] = True
             changed |= ch
-        # 4) 物の札が付いたのに場所を読めなかった行: その人の「読めなかった報告」として覚える（黙って片方を答えない為）
+        # 4) 物の名が出たのに場所を読めなかった行: その人の「読めなかった報告」として覚える（黙って片方を答えない為）。
+        #    物の札が付いた句と、既に出た物の名（問いの形の文の中の物は除く。「空気入れ？」）。
         for r, t, labelled in named:
-            if labelled and not take and not gone and who and not t["決着"] and not any(m[0] is t for m in marks) and not self.live(t, who):
+            claim = labelled or not asked(r)
+            if claim and not take and not gone and who and not t["決着"] and not any(m[0] is t for m in marks) and not self.live(t, who):
                 if self.cast(t, who, self.unknown_place(t, who), False, t["聞き返した"]):
                     changed = True
                     did.append(("読めなかった報告", t["句"], UNREAD))
@@ -308,10 +342,10 @@ class _Day:
         if not q["場所の問い"] or q["物"] is None:
             row["理由"] = NOT_WHERE
             return row
-        t = self.find_thing(q["物"]["鍵"])
+        t = self.find_thing(q["物"]["鍵"], loose=True, text=q["物"]["句"])
         row["物"] = q["物"]["句"]
         if t is None and self.orphans:                                    # 物の名を読めなかった報告が在る: 問われた物の話として読む
-            t = self.find_thing(q["物"]["鍵"], make=q["物"]["句"])
+            t = self.find_thing(q["物"]["鍵"], make=q["物"]["句"], loose=True, text=q["物"]["句"])
         if t is not None and self.orphans:
             self.adopt(t)
             row["行ごと"] = list(self.log)

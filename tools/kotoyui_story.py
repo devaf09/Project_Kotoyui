@@ -15,6 +15,7 @@
    "対照の問い": [...同じ形...], "対照の経験": [...]}
   種類 = 回答 / 仮の答え / 保留。場所は、回答と仮の答えの時だけ書く。報告 = その問いの時点で生きている報告（場所ごとの、言っている人）。
   番 = その日の中での、問いの順番（1 始まり）。
+別の読み（物語.alt.gold.json。在る時だけ）: 同じ決まりで読んでも、別の読みが成り立つ物語の、もう 1 つの読み。形は人の読みと同じ（全部の問いと経験を、その読みで書く）。
 """
 from __future__ import annotations
 
@@ -146,7 +147,7 @@ def load_dir(folder):
     """フォルダの中の 物語.txt と 物語.gold.json の組。→ [(名, 台本, 読み か None)]（名の順）。"""
     out = []
     for fn in sorted(os.listdir(folder)):
-        if not fn.endswith(".txt"):
+        if not fn.endswith(".txt") or fn.startswith("MANIFEST"):   # 指紋の一覧は、台本でない
             continue
         name = fn[:-4]
         with open(os.path.join(folder, fn), encoding="utf-8") as f:
@@ -160,10 +161,27 @@ def load_dir(folder):
     return out
 
 
+ALT = ".alt.gold.json"
+
+
+def load_alt(folder, name, bad=None):
+    """別の読み（名.alt.gold.json）。無ければ None。JSON として読めなければ None で、bad に書く。"""
+    ap = os.path.join(folder, name + ALT)
+    if not os.path.exists(ap):
+        return None
+    try:
+        with open(ap, encoding="utf-8") as f:
+            return json.load(f)
+    except ValueError as e:
+        if bad is not None:
+            bad.append(f"別の読みが JSON として読めない: {e}")
+        return None
+
+
 def cmd_check(a):
     n_bad, n = 0, 0
     for fn in sorted(os.listdir(a.folder)):
-        if not fn.endswith(".txt"):
+        if not fn.endswith(".txt") or fn.startswith("MANIFEST"):   # 指紋の一覧は、台本でない
             continue
         n += 1
         name = fn[:-4]
@@ -191,13 +209,16 @@ def cmd_check(a):
             bad.append("日が 1 つしか無い（/翌日 で 2 日以上にする）")
         if not questions(story):
             bad.append("問いが無い")
+        alt = load_alt(a.folder, name, bad)
+        if alt is not None:
+            bad += ["別の読み: " + b for b in check_gold(story, alt)]
         if bad:
             n_bad += 1
             print(f"× {name}:")
             for b in bad:
                 print("   -", b)
         else:
-            print(f"○ {name}: 日 {len(story['日'])}、問い {len(questions(story))}、話者 {len(speakers(story))}")
+            print(f"○ {name}: 日 {len(story['日'])}、問い {len(questions(story))}、話者 {len(speakers(story))}" + ("、別の読み有り" if alt is not None else ""))
     print(f"物語 {n}、直す物 {n_bad}")
     return 1 if n_bad else 0
 

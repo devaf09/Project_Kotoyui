@@ -50,6 +50,38 @@ def test_reader_phrases_and_fill_place():
     assert R.fill_place(items) is None                             # 場所が在れば、何もしない
 
 
+def test_reader_repairs_short_names_and_negation():
+    # 名詞の見出し語は、表の形で読む（「はかり」が はかる に成っても、同じ鍵）。形容詞の「ない」は「無い」と同じ語
+    out = R.repair([(1, "はかる", "NOUN", 3, "nsubj", "はかり"), (2, "は", "ADP", 1, "case", "は"), (3, "ない", "ADJ", 0, "ROOT", "ない")])
+    assert out[0][1] == "はかり" and out[2][1] == "無い"
+    # 文の頭の、読点の前の語が副詞と付いていて、片仮名か漢字を含めば、名詞
+    out = R.repair([(1, "ビニール傘", "ADV", 3, "advmod", "ビニール傘"), (2, "、", "PUNCT", 1, "punct", "、"), (3, "有る", "VERB", 0, "ROOT", "ある")])
+    assert out[0][2] == "NOUN"
+    # 「見たけど無いよ」: つなぐ助詞の後ろの「無い」は、前の動詞を従える、別の述語
+    toks = [(1, "戸棚", "NOUN", 3, "nsubj", "戸棚"), (2, "は", "ADP", 1, "case", "は"), (3, "見る", "VERB", 0, "ROOT", "見"), (4, "た", "AUX", 3, "aux", "た"),
+            (5, "けど", "SCONJ", 3, "mark", "けど"), (6, "無い", "AUX", 3, "aux", "無い"), (7, "よ", "PART", 3, "mark", "よ")]
+    out = R.repair(toks)
+    assert (out[5][2], out[5][4], out[2][3], out[2][4], out[6][3]) == ("ADJ", "ROOT", 6, "advcl", 6)
+    assert R.predicates(out) == [3, 6]
+    assert R.line_neg([out]) and not R.line_neg([R.repair(toks[:4])])
+    feats = R.pred_feats(out, 6, {})
+    assert "dn=見る" in feats and "dnm=けど" in feats                 # 自分に掛かる節（見たけど）が、述語の手がかりに入る
+    assert "neg=1" in R.line_cues([out]) and "neg=0" in R.line_cues([R.repair(toks[:4])])
+    # 物の名の、縮めた言い方
+    assert R.akin(["札"], ["下足札", "束"]) and R.akin(["ふぉーく", "鍵"], ["ふぉーくりふと", "鍵"]) and not R.akin(["鍵"], ["傘"])
+    assert R.akin_text("ゴムべら", "ゴムべらなら") and not R.akin_text("傘", "傘立て") and not R.akin_text("鍵束", "鍵束")
+
+
+def test_reader_noplace_needs_negation():
+    # 無い場所 の札は、行に打ち消しも 無 の述語も無ければ、場所 と読み直す
+    boards = dict(句=TL.teach([(["pos=NOUN"], "無い場所")], R.NP_LABELS), 述語=TL.teach([(["pos=VERB"], "他")], R.PRED_LABELS))
+    plain = [(1, "棚", "NOUN", 3, "obl", "棚"), (2, "、", "PUNCT", 1, "punct", "、"), (3, "見る", "VERB", 0, "ROOT", "見"), (4, "た", "AUX", 3, "aux", "た")]
+    neg = plain + [(5, "けど", "SCONJ", 3, "mark", "けど"), (6, "無い", "AUX", 3, "aux", "無い")]
+    for toks, want in ((plain, "場所"), (neg, "無い場所")):
+        rd = R.Reader(lambda text, sents=False, toks=toks: list(toks), boards).read_line("母「…」")
+        assert [(r["句"], r["札"]) for r in rd["句"]] == [("棚", want)] and rd["問い"] == [False]
+
+
 # ---- 核の判断（代わりの読み手） ----
 
 def _np(text, label, at):
@@ -58,16 +90,16 @@ def _np(text, label, at):
 
 
 class FakeReader:
-    """行 = 「話者|物|在る場所,…|無い場所,…|述語の札,…」。問い = 「物はどこ」。"""
+    """行 = 「話者|物|在る場所,…|無い場所,…|述語の札,…|？」。頭に ~ を付けた句は、札が付かなかった句（他）。終わりの欄が ？ なら、問いの形の文。問い = 「物はどこ」。"""
 
     def read_line(self, line):
-        who, thing, plus, minus, preds = (line.split("|") + ["", "", "", ""])[:5]
+        who, thing, plus, minus, preds, ask = (line.split("|") + ["", "", "", "", ""])[:6]
         rows, at = [], 0
         for text, label in [(thing, "物")] + [(x, "場所") for x in plus.split(",")] + [(x, "無い場所") for x in minus.split(",")]:
             if text:
                 at += 1
-                rows.append(_np(text, label, at))
-        return dict(話者=who or None, 発話=line, 句=rows, 述語=[dict(語=p, 札=p) for p in preds.split(",") if p], 行い="他")
+                rows.append(_np(text[1:], "他", at) if text.startswith("~") else _np(text, label, at))
+        return dict(話者=who or None, 発話=line, 句=rows, 述語=[dict(語=p, 札=p) for p in preds.split(",") if p], 行い="他", 問い=[ask == "？"])
 
     def read_question(self, text):
         thing = text.replace("はどこ", "")
@@ -131,6 +163,19 @@ def test_core_unread_report_and_orphan_place():
     assert out[0][0]["種類"] == "保留" and out[0][0]["根拠"] == {"机の引き出し": ["兄"], "玄関の棚": ["母"]}   # 物の名が出る前の場所は、次に出た物に付く
     _, out = _run([["母||玄関の棚", "？鍵はどこ"]])
     assert out[0][0]["回答"] == "玄関の棚"
+
+
+def test_core_short_thing_name_unlabelled_mentions_and_deny():
+    _, out = _run([["母|下足札の束|番台の引き出し", "兄|札|ボイラー室の机", "？下足札の束はどこ"]])
+    assert out[0][0]["種類"] == "保留" and out[0][0]["根拠"] == {"番台の引き出し": ["母"], "ボイラー室の机": ["兄"]}   # 「札」は「下足札の束」の縮めた言い方
+    _, out = _run([["母|鍵|玄関の棚", "兄|~鍵", "？鍵はどこ"]])
+    assert out[0][0]["種類"] == "保留" and C2.UNREAD in out[0][0]["根拠"]                           # 札が付かなくても、既に出た物の名が出て場所を読めなければ、読めなかった報告
+    _, out = _run([["母|鍵|玄関の棚", "兄|~鍵||||？", "？鍵はどこ"]])
+    assert out[0][0]["回答"] == "玄関の棚"                                                         # 問いの形の文の中の物の名は、報告に数えない
+    _, out = _run([["母|鍵|玄関の棚", "兄|鍵|机の引き出し", "父|~鍵|~玄関の棚||有", "？鍵はどこ"]])
+    assert out[0][0]["根拠"] == {"玄関の棚": ["母", "父"], "机の引き出し": ["兄"]}                   # 札の付かなかった句が、既に出た場所の名で、有 の述語が在る行
+    _, out = _run([["母|鍵|玄関の棚", "兄|鍵|机の引き出し", "？鍵はどこ", "兄||机の引き出し||有,無", "？鍵はどこ"]])
+    assert out[0][1]["回答"] == "玄関の棚"                                                         # 場所の札でも、無 の述語が在って割れている場所が 1 つだけ出た行は、無いと言われたと読む
 
 
 def test_core_no_report_and_not_where():
@@ -204,3 +249,26 @@ def test_score_full_loop_and_misses():
     assert [bad["段"][k] for k in SC.STAGES] == [True, True, True, False, False, False]
     lean = SC.score_story(keys, GOLD, _result(("回答", "棚"), ("仮の答え", "車の中"), [dict(日=1, 物="鍵", 当たり=["母"], 外れ=["兄"])], c21="仮の答え"))
     assert lean["対照の仮の答え"] == 1 and not lean["段"][SC.STAGES[5]]   # 対照の版で、経験が無いのに仮の答え
+
+
+def test_score_alternative_reading_and_cautious_miss(tmp_path):
+    # 別の読み（alt.gold.json）が在る物語は、両方で採点して良い方を取る。書いたままの採点も並べる。保留した外れは「慎重な外れ」
+    alt = dict(GOLD, 問い=[GOLD["問い"][0], dict(GOLD["問い"][1], 種類="保留", 場所=None), dict(GOLD["問い"][2], 種類="保留", 場所=None)], 経験=[])
+    story = S.parse_story(STORY)
+    assert S.check_gold(story, alt) == []
+    import json
+    (tmp_path / "s01.txt").write_text(STORY, encoding="utf-8")
+    (tmp_path / "MANIFEST.txt").write_text("指紋の一覧\n", encoding="utf-8")
+    (tmp_path / "s01.gold.json").write_text(json.dumps(GOLD, ensure_ascii=False), encoding="utf-8")
+    assert S.load_alt(str(tmp_path), "s01") is None
+    (tmp_path / ("s01" + S.ALT)).write_text(json.dumps(alt, ensure_ascii=False), encoding="utf-8")
+    assert [name for name, _, _ in S.load_dir(str(tmp_path))] == ["s01"]                            # 指紋の一覧と別の読みは、台本に数えない
+    held = _result(("保留", None), ("保留", None), [])
+    sc = SC.score(str(tmp_path), {"物語": {"s01": held}}, _fake_parse)
+    assert sc["まとめ"]["別の読みが在る物語"] == ["s01"] and sc["まとめ"]["別の読みで採った物語"] == ["s01"]
+    assert sc["物語"]["s01"]["一周"] and sc["まとめ"]["合った問い"] == 6
+    strict = sc["書いたまま"]
+    assert (strict["合った問い"], strict["慎重な外れ"], strict["誤った確定"], strict["そのほかの外れ"]) == (4, 2, 0, 0) and not sc["物語の書いたまま"]["s01"]["一周"]
+    good = _result(("回答", "棚"), ("仮の答え", "車の中"), [dict(日=1, 物="鍵", 当たり=["母"], 外れ=["兄"])])
+    sc = SC.score(str(tmp_path), {"物語": {"s01": good}}, _fake_parse)
+    assert sc["まとめ"]["別の読みで採った物語"] == [] and sc["物語"]["s01"]["読み"] == "人の読み" and sc["まとめ"]["決着する物語の一周"] == 1

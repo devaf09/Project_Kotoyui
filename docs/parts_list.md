@@ -169,9 +169,9 @@
 |---|---|
 | `kotoyui_board_state.py` | 語板の本体（Model とその派生）の、学んだ状態の保存と読み込み v0.2（責任者 12/14「語板の学習済み状態の保存が無い（毎回生成）」、377 節）。 |
 | `kotoyui_bot.py` | ことゆいの小さな BOT の入口 v0.1（責任者 12/12「簡単な BOT 用インターフェースを作って試験してみたい」）。 |
-| `kotoyui_loop_core2.py` | 小さな認知循環 v0.2 の核（完成の道。docs/completion_track.md の 4 節）。BOT の入口（kotoyui_bot）の核として差し替えて使う。 |
+| `kotoyui_loop_core2.py` | 小さな認知循環 v0.2 の核（道 5 で直した版 v0.2.1。完成の道。docs/completion_track.md の 4 節）。BOT の入口（kotoyui_bot）の核として差し替えて使う。 |
 | `kotoyui_parser.py` | 解析の口 v0.1（責任者 12/13「先に GiNZA の互換、成長して追い越す部品を作ってほしい」「1 と 2 はどんどん進めていい」）。 |
-| `kotoyui_report_reader.py` | 報告の読み v0.1（完成の道。docs/completion_track.md の 4 節）。小さな認知循環 v0.2 の「読む」の部品。 |
+| `kotoyui_report_reader.py` | 報告の読み v0.2（完成の道。docs/completion_track.md の 4 節）。小さな認知循環 v0.2 の「読む」の部品。 |
 | `kotoyui_role_board.py` | 語の役の板 v0.1（完成の道。docs/completion_track.md の 3 節）。 |
 | `kotoyui_tally.py` | 票の板 v0.1（完成の道。docs/completion_track.md の 4 節）。 |
 | `kotoyui_time_core.py` | 時刻の核 v0.1（開発用。BOT の核の差し替え。既定の循環は変えない）。掲示板 #774 の案。 |
@@ -547,7 +547,7 @@
 | `kotoyui_loop2_drill.py` | 教えた例のうち、形の揃った例（drill_*.txt）を書き出す（完成の道。docs/completion_track.md の 4 節）。 |
 | `kotoyui_loop2_run.py` | 物語のフォルダを、小さな認知循環 v0.2 の核に通す（完成の道。docs/completion_track.md の 2 節）。 |
 | `kotoyui_loop2_score.py` | 循環の結果を、人の読みと段ごとに比べる（完成の道。採点の決まりは docs/completion_track.md の 1.1 と 2.3）。 |
-| `kotoyui_loop2_teach.py` | 報告の読み v0.1 の板（句の板・行いの板）を、教えた例から作る（完成の道。docs/completion_track.md の 4 節）。 |
+| `kotoyui_loop2_teach.py` | 報告の読み v0.2 の板（句の板・行いの板）を、教えた例から作る（完成の道。docs/completion_track.md の 4 節）。 |
 | `kotoyui_move_order_run.py` | 同じ物の 3 回の移動を、行の順を入れ替えて渡した時の読み出し（研究担当 #972・#976 の G、379 節）。観測の道具。 |
 | `kotoyui_negation_forms_run.py` | 否定の言い方を広げて、入口から表へ v0.2 の否定の決まりの効く範囲を見る（研究担当 #1092、測る側の claude、開発用）。部品は変えない。 |
 | `kotoyui_negation_run.py` | 主な述語に直接付く否定で、完了の誤った記録を防げるか（研究担当 #1089、測る側の claude、開発用）。 |

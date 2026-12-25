@@ -1,24 +1,34 @@
-"""報告の読み v0.1（完成の道。docs/completion_track.md の 4 節）。小さな認知循環 v0.2 の「読む」の部品。
+"""報告の読み v0.2（完成の道。docs/completion_track.md の 4 節）。小さな認知循環 v0.2 の「読む」の部品。
 
 ねらい: 会話の 1 行から、「誰が、何が、どこに在ると言ったか（在ると言ったか、無いと言ったか）」と、
   「その行の述語が、自分で見た・した事か、無いと言う事か、自分の話を引っ込める事か」を読む。決まりを書き並べず、教えた例から学んだ板（票の板）で読む。
 読む順:
   1. 行を「話者」と「発話」に分ける（話者「発話」の形。形が違えば話者なし）。発話を文に分け（。！？）、文ごとに解析の口に掛ける。
+     解析の口の読み違いのうち、形から分かる物は直す（repair の 5 つ）。
   2. 名詞の句を切り出す。句 = 名詞と、それに「の」で掛かる名詞・数・複合の前の語・1 語の形容の語。代名詞は句の中身に入れない。
   3. 句ごとに手がかりを作り、句の板で札を読む: 場所（在ると言った場所）/ 無い場所（無いと言った場所）/ 物（場所を言われている物）/ 他。
   4. 2 回目の読み: 周りの句の札（掛かる先の句・同じ語に掛かる句・行のほかの句に物や場所が在るか）を手がかりに足して、句 2 の板で読み直す。札が動かなくなるまで（上限 AROUND_TIMES 回）。
   5. 述語の候補（動詞・形容詞・述語に成っている名詞。「て」の後ろの補いの動詞は前の語にまとめる）ごとに手がかりを作り、述語の板で札を読む:
      有（話し手が自分で見た・した、済んだ事）/ 無（無いと言う）/ 取（自分の話を引っ込める語）/ 他。
-  6. 読み直し: 物の札が付いたのに、場所の札が 1 つも無い行では、他 と読んだ句のうち、場所の票が一番高い句を場所と読む（fill_place）。
+  6. 読み直し（3 つ。どれも、教えた例の形と合わない読みを、形から直す）:
+     同じ語に、句の札と述語の札の両方が付いた時は、票の差が大きい方だけを残す。
+     物の札が付いたのに、場所の札が 1 つも無い行では、他 と読んだ句のうち、場所の票が一番高い句を場所と読む（fill_place）。
+     無い場所 の札が付いたのに、行に打ち消しの言い方が 1 つも無く、無 の述語も無い時は、場所 と読み直す（無いと言うには、打ち消しが要る）。
   7. 行い（行ごとのまとめ。確かめに使う）: 取 > 有 > 無 > 他（act_of）。
   8. 問いは、「どこ」が在れば場所の問い。問いの物 = 「どこ」でない名詞の句（物の札が付いた句を先に取る）。
 手がかり（板に渡す文字列）: 句 = 付いた助詞、掛かる先の語と品詞、掛かり方、打ち消し、問いの形、掛かる先の先、並んだ句の助詞、語の役の板の読み、句の頭の語と漢字、次の文の形。
-  述語 = 語と品詞、済んだ形（た）、打ち消し、付いた助動詞や助詞、掛かる先、主の人（話し手・相手・ほかの人）、札の付いた句を取るか、「〜のは X だ」の形、語の役の板の席の読み。
-  打ち消し = その語に助動詞「ない・ぬ・ん」が付く、または語が形容詞「無い・ない」。板に渡す手がかりの 1 つで、これだけで札は決めない。
+  述語 = 語と品詞、済んだ形（た）、打ち消し、付いた助動詞や助詞、掛かる先、主の人（話し手・相手・ほかの人）、札の付いた句を取るか、「〜のは X だ」の形、語の役の板の席の読み、
+         掛かる先を根までたどった語（「入れたのは確かだと思う」の 思う）、自分に掛かる節（「見たけど、無い」の 見た。その語、済んだ形か、つなぐ助詞、席の読み）。
+  行の全体（句にも述語にも足す。line_cues）= 出だしの短い切れ端（「あ、」「すみません、」）、短い文（「ごめん」）、文の数、初めの文が問いで後ろに文が続く形、行のどこかに打ち消しが在るか。
+  打ち消し = その語に助動詞「ない・ぬ・ん」が付く、または語が形容詞「無い・ない」。板に渡す手がかりの 1 つで、これだけで札は決めない（6 の読み直しの 3 つ目だけは、打ち消しが無い事を見る）。
 教えた例の形（tools/kotoyui_loop2_teach.py が読む）: 「行い<TAB>話者「…{物}…[場所]…(無い場所)…〈有〉…《無》…【取】…」」。印の無い句と述語は 他。
-句の鍵: 中身の語（片仮名は平仮名に寄せる）の集まり。場所どうし・物どうしは、片方の中身がもう片方に全部含まれれば同じと読む（「棚」と「玄関の棚」）。
+句の鍵: 中身の語（片仮名は平仮名に寄せる）の集まり。場所どうし・物どうしは、片方の中身がもう片方に全部含まれれば同じと読む（「棚」と「玄関の棚」。same）。
+  物の名の縮めた言い方（核が、物の札の付いた句と問いの物にだけ使う）: 語の少ない方の語が、どれも、多い方のどれかの語の頭か尾に在る（「札」と「下足札の束」。akin）。
+  表の形の頭か尾が同じ（語の切り方を誤った「ゴムべらなら」。akin_text）。
 手で置いた値: 句に入れる掛かり方（の・複合・数・1 語の形容）、打ち消しの語 3 つと形容詞 2 つ、補いの動詞の一覧（HELPERS）、中身を持たない名詞の一覧（FORMAL）、
-  話し手・相手を指す語の一覧（ME・YOU）、手がかりの作り方、問いの語（WHERE）、2 回目の読みの回数の上限（AROUND_TIMES）。札を決めるしきい値は無い。
+  話し手・相手を指す語の一覧（ME・YOU）、手がかりの作り方、問いの語（WHERE）、2 回目の読みの回数の上限（AROUND_TIMES）、
+  解析の直しの 5 つ（動詞の見出し語の終わりの字 U_ROW、文をつなぐ助詞 JOINS を含む）、行の全体の手がかりの長さ（出だしは 3 語まで、短い文は 2 語まで、文の数は 3 で頭打ち）、
+  6 の読み直しの 3 つ、縮めた言い方の決まり（akin、akin_text の「短い方は 2 字以上」）。札を決めるしきい値は無い。
 乱数なし。
 """
 from __future__ import annotations
@@ -29,7 +39,7 @@ import os
 import kotoyui_role_board as RB
 import kotoyui_tally as TL
 
-VERSION = "報告の読み v0.1"
+VERSION = "報告の読み v0.2"
 QUOTE_L, QUOTE_R = "「", "」"
 NOMINAL = ("NOUN", "PROPN", "PRON")
 CONTENT = ("NOUN", "PROPN", "NUM")
@@ -40,6 +50,8 @@ ME = ("私", "僕", "俺", "わたし", "ぼく", "おれ", "わし", "あたし
 YOU = ("あなた", "君", "お前", "あんた", "きみ", "おまえ", "そっち", "そちら", "貴方", "おたく")
 SURU = ("する", "できる", "いたす", "致す", "なさる", "くださる", "下さる", "願う")
 ENDS = "。！？!?"
+U_ROW = "うくぐすつづぬふぶぷむゆる"                                  # 動詞の見出し語の終わりの字
+JOINS = ("けど", "けれど", "けれども", "が", "のに", "ので", "から", "し", "ものの")   # 文をつなぐ助詞（この後ろの「無い」は、別の述語）
 NP_LABELS = ("他", "物", "場所", "無い場所")
 PRED_LABELS = ("他", "有", "無", "取")
 ACT_LABELS = ("他", "有った", "無かった", "取り下げ")
@@ -111,16 +123,52 @@ def _hira(c):
     return "ぁ" <= c <= "ゖ"
 
 
+def _kk(s):
+    """漢字か片仮名を含むか。"""
+    return any("\u4e00" <= c <= "\u9fff" or "ァ" <= c <= "ヶ" for c in s)
+
+
 def repair(toks):
-    """解析の直し: 動詞・形容詞と付いた語のうち、見出し語が平仮名で終わらず、「する」の類も付いていない物は、名詞として読む
-    （「戸棚って」「充電器なくした」の名詞が、動詞に取られる事が在った）。"""
-    out = []
-    for t in toks:
+    """解析の直し（解析の口の読み違いのうち、形から分かる物だけ）。
+    1. 動詞・形容詞と付いた語のうち、見出し語が平仮名で終わらず、「する」の類も付いていない物は、名詞として読む（「戸棚って」「充電器なくした」）。
+       動詞と付いた語のうち、見出し語が表の形と同じで、う段で終わらない物も、名詞として読む（「伝票ばさみ、」の「ばさみ」）。
+    2. 文の頭の、読点の前の語が、副詞・感動詞と付いていて、漢字か片仮名を含む時は、名詞として読む（「ビニール傘、ベランダに干してある」「受付、今確かめてきた」）。
+    3. 「X の Y」で、X が Y でない語に掛かっている時は、Y に掛け直す（「今二階の押し入れ開けたよ」の「二階」）。Y が中身を持たない名詞の時は直さない。
+    4. 「見たけど無いよ」の様に、つなぐ助詞（けど・が・のに など）の後ろの「無い・ない」が、前の動詞の助動詞に取られた時は、前の動詞を従える述語として読み直す。
+       「無い・ない」が助動詞と付いたまま、文の根や節の頭に立っている時も、形容詞（述語）として読む。形容詞の「ない」は、「無い」と同じ語として読む。
+    5. 名詞の見出し語が表の形と違う時は、表の形で読む（「はかり」が はかる、「引き出し」が 引き出す に成る事が在り、同じ物や場所の名が、行ごとに別の鍵に成った）。"""
+    out = [list(t) for t in toks]
+    for t in out:
         if t[2] in ("VERB", "ADJ") and t[1] and not _hira(t[1][-1]) and t[1] == t[5]:
-            if not any(k[3] == t[0] and k[4] in ("aux", "fixed") and k[1] in SURU for k in toks):
-                t = (t[0], t[1], "NOUN", t[3], t[4], t[5])
-        out.append(tuple(t))
-    return out
+            if not any(k[3] == t[0] and k[4] in ("aux", "fixed") and k[1] in SURU for k in out):
+                t[2] = "NOUN"
+        elif t[2] == "VERB" and t[1] and t[1] == t[5] and t[1][-1] not in U_ROW:
+            t[2] = "NOUN"
+    if len(out) > 1 and out[0][2] in ("ADV", "INTJ") and out[1][5] in ("、", ",", "，") and _kk(out[0][1]):
+        out[0][2] = "NOUN"
+    for i, t in enumerate(out):
+        if t[2] in ("NOUN", "PROPN", "NUM") and i + 2 < len(out):
+            no, y = out[i + 1], out[i + 2]
+            if no[5] == "の" and no[2] == "ADP" and no[3] == t[0] and y[2] in ("NOUN", "PROPN") and y[1] not in FORMAL and t[3] != y[0] and y[3] != t[0]:
+                t[3], t[4] = y[0], "nmod"
+    for t in out:
+        if t[1] in NEG_ADJ and t[4] == "aux" and t[2] in ("AUX", "ADJ") and t[3] and t[3] < t[0]:
+            h = out[t[3] - 1]
+            if any(c[3] == h[0] and c[4] == "mark" and c[5] in JOINS and h[0] < c[0] < t[0] for c in out):
+                root = not h[3] or h[3] == h[0]
+                t[2], t[3], t[4] = "ADJ", (0 if root else h[3]), ("ROOT" if root else h[4])
+                h[3], h[4] = t[0], "advcl"
+                for x in out:
+                    if x[3] == h[0] and x[0] > t[0]:
+                        x[3] = t[0]
+        elif t[1] in NEG_ADJ and t[2] == "AUX" and t[4] not in ("aux", "fixed", "cop"):
+            t[2] = "ADJ"
+    for t in out:
+        if t[2] == "ADJ" and t[1] in NEG_ADJ:
+            t[1] = NEG_ADJ[0]
+        elif t[2] in ("NOUN", "PROPN") and t[1] != t[5] and t[5]:
+            t[1] = t[5]
+    return [tuple(t) for t in out]
 
 
 # ---- 文の中の形 ----
@@ -163,7 +211,8 @@ def _inside(toks, kids, t):
     if t[4] == "nmod" and head is not None and head[2] in NOMINAL + ("NUM",) and head[1] not in FORMAL:
         if any(k[4] == "case" and k[5] == "の" for k in kids[t[0]]):
             return True
-        return head[0] == t[0] + 1 and not kids[t[0]]                # 助詞なしで、すぐ後ろの名詞に掛かる語（「茶｜箪笥」）
+    if head is not None and head[2] in ("NOUN", "PROPN") and head[1] not in FORMAL and t[2] in ("NOUN", "PROPN", "NUM"):
+        return head[0] == t[0] + 1 and not kids[t[0]]                # 助詞なしで、すぐ後ろの名詞に掛かる語（「茶｜箪笥」「伝票｜ばさみ」）
     return False
 
 
@@ -203,7 +252,63 @@ def same(a, b):
     return bool(a) and bool(b) and (a <= b or b <= a)
 
 
+def akin(a, b):
+    """物の名どうしが、縮めた言い方の間柄か: 語の少ない方の中身の語が、どれも、多い方のどれかの語の頭か尾に在る
+    （「札」と「下足札の束」、「フォークの鍵」と「フォークリフトの鍵」、「竿のケース」と「釣り竿のケース」）。"""
+    a, b = sorted(set(a)), sorted(set(b))
+    if not a or not b:
+        return False
+
+    def inside(small, big):
+        return all(any(y.startswith(x) or y.endswith(x) for y in big) for x in small)
+    if len(a) == len(b):
+        return inside(a, b) or inside(b, a)
+    return inside(a, b) if len(a) < len(b) else inside(b, a)
+
+
+def akin_text(a, b):
+    """物の名どうし（表の形）が、片方がもう片方の頭か尾に在る間柄か（「ゴムべら」と、語の切り方を誤った「ゴムべらなら」）。短い方は 2 字以上。"""
+    a, b = fold(a), fold(b)
+    if len(a) > len(b):
+        a, b = b, a
+    return len(a) >= 2 and a != b and (b.startswith(a) or b.endswith(a))
+
+
 # ---- 手がかり ----
+
+def line_cues(sents):
+    """行の全体の手がかり（句にも述語にも足す）。sents = 文ごとの語の並び。
+    出だしの短い切れ端（「あ、」「すみません、」「いや、」。読点までが 3 語以下）、短い文（2 語以下。「ごめん」「勘違いだ」）、文の数、
+    初めの文が問いで後ろに文が続く形（相手の言った事を問い返す形）、行のどこかに打ち消しが在るか。"""
+    f = []
+    words = [[t for t in toks if t[2] != "PUNCT"] for toks in sents]
+    if sents:
+        first, head = sents[0], []
+        for t in first:
+            if t[2] == "PUNCT":
+                break
+            head.append(t)
+        cut = len(head) < len(first) and first[len(head)][5] in ("、", ",", "，")
+        if cut and 0 < len(head) <= 3 and len(head) < len(words[0]):
+            f.append("op=" + "".join(t[5] for t in head))
+    for ws in words:
+        if 0 < len(ws) <= 2 and len(sents) > 1:
+            f.append("ss=" + "".join(t[5] for t in ws))
+    f.append("ns=%d" % min(3, len(sents)))
+    if len(sents) > 1 and asking(sents[0]):
+        f.append("q1=1")
+    f.append("neg=%d" % line_neg(sents))
+    return f
+
+
+def line_neg(sents):
+    """行のどこかに、打ち消しの言い方が在るか（助動詞「ない・ぬ・ん」が付いた語、形容詞「無い・ない」）。sents = 文ごとの語の並び。"""
+    for toks in sents:
+        kids = _kids(toks)
+        if any(negated(toks, kids, t[0]) for t in toks):
+            return True
+    return False
+
 
 def _role_top(dist):
     return max(RB.ROLES, key=lambda r: dist[r]) if dist else "?"
@@ -318,8 +423,8 @@ def predicates(toks):
     return out
 
 
-def pred_feats(toks, i, mark, role_board=None):
-    """述語 1 つの手がかり。mark = {句の頭の番号: 句の札}（同じ文の中）。"""
+def pred_feats(toks, i, mark, role_board=None, cues=()):
+    """述語 1 つの手がかり。mark = {句の頭の番号: 句の札}（同じ文の中）。cues = 行の全体の手がかり（line_cues）。"""
     kids = _kids(toks)
     t = toks[i - 1]
     chain = _chain(toks, kids, i) if t[2] in ("VERB", "ADJ") else []
@@ -399,6 +504,22 @@ def pred_feats(toks, i, mark, role_board=None):
             f += ["cleft=1", "cleft|per=" + cp, "cleft|per|pos=%s|%s" % (cp, t[2]), "cleft|per|pn=%s|%d|%d" % (cp, past, neg)]
     f.append("nl=" + t[1][-1])
     f += ["k=" + c for c in _kanji(t[1])] + ["k|pn=%s|%d|%d" % (c, past, neg) for c in _kanji(t[1])]
+    ups, a, seen = [], head, set(group)                           # 掛かる先を、根まで順にたどった語（「入れたのは確かだと思う」の 思う）
+    while a is not None and a[0] not in seen:
+        ups.append(a[1])
+        seen.add(a[0])
+        a = toks[a[3] - 1] if a[3] and a[3] != a[0] else None
+    f += ["up=" + x for x in ups] + ["pn|up=%d|%d|%s" % (past, neg, x) for x in ups]
+    f += ["L:" + c for c in cues] + ["pn|L:%d|%d|%s" % (past, neg, c) for c in cues if not c.startswith("ns=")]
+    for k in kids[i]:                                             # 自分に掛かる節（「見たけど、無い」の 見た）: その述語の語、済んだ形か、つなぐ助詞、席の読み
+        if k[4] == "advcl" and k[2] in ("VERB", "ADJ") and k[0] not in group:
+            joins = [x[5] for x in kids[k[0]] if x[4] == "mark" and x[5] in JOINS + TE + ("たら", "と")]
+            done = any(x[4] in ("aux", "mark") and x[5] in ("た", "だ", "たら") for x in kids[k[0]])
+            f += ["dn=" + k[1], "dn|pn=%s|%d|%d" % (k[1], past, neg), "dnp|pn=%d|%d|%d" % (done, past, neg)]
+            f += ["dnm=" + m for m in joins] + ["dnm|pn=%s|%d|%d" % (m, past, neg) for m in joins]
+            if role_board is not None:
+                dsig = "".join(c + _role_top(RB.seat_role(role_board, (c, k[1]))) for c in ("に", "で", "を", "が"))
+                f += ["dnsig=" + dsig, "dnsig|pn=%s|%d|%d" % (dsig, past, neg)]
     if role_board is not None and t[2] in ("VERB", "ADJ"):          # この述語が、どの助詞の席に何を取る語か
         sig = [c + _role_top(RB.seat_role(role_board, (c, t[1]))) for c in ("に", "で", "を", "が")]
         f += ["s=" + x for x in sig] + ["s|pn=%s|%d|%d" % (x, past, neg) for x in sig] + ["sig=" + "".join(sig), "sig|pn=%s|%d|%d" % ("".join(sig), past, neg)]
@@ -491,13 +612,23 @@ class Reader:
                 p = next(x for x in f if x.startswith("p="))[2:]
                 f += add
                 f += ["p|%s|%s" % (p, x) for x in add[:2]]
+        cues = line_cues([toks for toks, _, _ in out])             # 行の全体の手がかり
+        for toks, phs, feats in out:
+            for f in feats:
+                f += ["L:" + c for c in cues]
         return out
 
     def read_line(self, line):
-        """1 行 → {話者, 発話, 句: [{句, 鍵, 札, 文, 頭, 品詞}], 述語: [{語, 札, 文, 頭}], 行い}。"""
+        """1 行 → {話者, 発話, 句: [{句, 鍵, 札, 文, 頭, 品詞}], 述語: [{語, 札, 文, 頭}], 行い, 問い: [文ごとの、問いの形か]}。"""
         who, text = split_line(line)
-        rows, preds = [], []
         shapes = self.shapes(text)
+        rows, preds = self.read_shapes(shapes)
+        act = act_of([p["札"] for p in preds], [r["札"] for r in rows])
+        return dict(話者=who, 発話=text, 句=rows, 述語=preds, 行い=act, 問い=[asking(toks) for toks, _, _ in shapes])
+
+    def read_shapes(self, shapes):
+        """行の形（shapes の戻り）→ (句の読み, 述語の読み)。読む順は、この部品の頭の説明の 3〜6。"""
+        rows = []
         for k, (toks, phs, feats) in enumerate(shapes):
             for ph, f in zip(phs, feats):
                 lab, votes = self.label(ph, f)
@@ -519,7 +650,19 @@ class Reader:
                         at += 1
                 if not moved:
                     break
-        preds = self.read_preds(shapes, rows)
+        cues = line_cues([toks for toks, _, _ in shapes])
+        preds = self.read_preds(shapes, rows, cues)
+        clash = False                                                 # 同じ語に、句の札と述語の札の両方が付いた: 票の差が大きい方だけを残す（教えた例では、1 つの語に付く札は 1 つ）
+        at = {(p["文"], p["頭"]): p for p in preds if p["札"] != OTHER}
+        for r in rows:
+            p = at.get((r["文"], r["頭"]))
+            if p is not None and r["札"] != OTHER and r["票"]:
+                if p["票"][p["札"]] - p["票"][OTHER] >= r["票"][r["札"]] - r["票"][OTHER]:
+                    r["札"], r["読み直し"], clash = OTHER, True, True
+                else:
+                    p["札"] = OTHER
+        if clash:
+            preds = self.read_preds(shapes, rows, cues)
         if any(r["札"] == THING for r in rows) and not any(r["札"] in (PLACE, NOPLACE) for r in rows):
             hot = {(p["文"], p["頭"]) for p in preds if p["札"] != OTHER}
             for r in rows:
@@ -527,17 +670,22 @@ class Reader:
             again = fill_place(rows)
             if again is not None:
                 rows[again]["読み直し"] = True
-                preds = self.read_preds(shapes, rows)
-        act = act_of([p["札"] for p in preds], [r["札"] for r in rows])
-        return dict(話者=who, 発話=text, 句=rows, 述語=preds, 行い=act)
+                preds = self.read_preds(shapes, rows, cues)
+        # 無い場所 の札は、行に打ち消しが 1 つも無く、無 の述語も無ければ、場所 と読み直す（無いと言うには、打ち消しの言い方が要る）
+        if any(r["札"] == NOPLACE for r in rows) and not any(p["札"] == NONE_THERE for p in preds) and not line_neg([toks for toks, _, _ in shapes]):
+            for r in rows:
+                if r["札"] == NOPLACE:
+                    r["札"], r["読み直し"] = PLACE, True
+            preds = self.read_preds(shapes, rows, cues)
+        return rows, preds
 
-    def read_preds(self, shapes, rows):
-        """述語の札（句の札を手がかりに使う）。"""
+    def read_preds(self, shapes, rows, cues=()):
+        """述語の札（句の札と、行の全体の手がかりを使う）。"""
         preds = []
         for k, (toks, phs, feats) in enumerate(shapes):
             mark = {r["頭"]: r["札"] for r in rows if r["文"] == k}
             for i in predicates(toks):
-                lab, votes = TL.read(self.boards["述語"], pred_feats(toks, i, mark, self.role_board))
+                lab, votes = TL.read(self.boards["述語"], pred_feats(toks, i, mark, self.role_board, cues))
                 preds.append(dict(語=toks[i - 1][5], 見出し語=toks[i - 1][1], 札=lab, 票=votes, 文=k, 頭=i))
         return preds
 
@@ -566,11 +714,16 @@ def load_boards(path=BOARDS):
         return json.load(f)
 
 
+def make_parse():
+    """この読み手の、既定の解析の口（解析の口の部品の、既定の中身）。"""
+    import kotoyui_parser as KP
+    return KP.make()
+
+
 def make(parse=None, boards=None, role_board=None):
     """既定の読み手。parse が無ければ解析の口（GiNZA）。boards が無ければ assets/loop2/boards.json。"""
     if parse is None:
-        import kotoyui_parser as KP
-        parse = KP.make()
+        parse = make_parse()
     if boards is None:
         boards = load_boards()
     if role_board is None and os.path.exists(ROLE_BOARD):

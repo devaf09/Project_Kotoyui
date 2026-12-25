@@ -1,4 +1,4 @@
-"""報告の読み v0.1 の板（句の板・行いの板）を、教えた例から作る（完成の道。docs/completion_track.md の 4 節）。
+"""報告の読み v0.2 の板（句の板・行いの板）を、教えた例から作る（完成の道。docs/completion_track.md の 4 節）。
 
   python tools/kotoyui_loop2_teach.py build [--teach examples/loop2/teach] [--out assets/loop2/boards.json]
   python tools/kotoyui_loop2_teach.py check [--teach examples/loop2/teach] [--folds 10] [--show]
@@ -100,7 +100,8 @@ def around_rows(sh, marks=None):
 def pred_rows_of(reader, sh, marks=None):
     """行の形 → 述語の例 [(手がかり, 札)]。marks = 句の札（無ければ教えた札）。"""
     marks = marks or sh["印"]
-    return [(R.pred_feats(sh["文"][k], i, marks[k], reader.role_board), lab) for k, i, lab in sh["述語"]]
+    cues = R.line_cues(sh["文"])
+    return [(R.pred_feats(sh["文"][k], i, marks[k], reader.role_board, cues), lab) for k, i, lab in sh["述語"]]
 
 
 def examples(reader, rows):
@@ -119,9 +120,8 @@ def examples(reader, rows):
 
 
 def make_reader(a):
-    import kotoyui_parser as KP
     rb = RB.load(a.role_board) if a.role_board and os.path.exists(a.role_board) else None
-    return R.Reader(KP.make(), None, rb)
+    return R.Reader(R.make_parse(), None, rb)
 
 
 def cmd_build(a):
@@ -158,43 +158,24 @@ class Tally:
         self.conf[kind][(want, got)] = self.conf[kind].get((want, got), 0) + 1
 
     def judge(self, reader, nb, pb, row, sh, nb2=None):
-        """1 行を、板 nb（句）・nb2（句の 2 回目）・pb（述語）で読んで、教えた札と比べる。"""
-        got_marks = [{} for _ in sh["文"]]
-        items = []
-        for (ph, f, lab), sk in zip(sh["句"], sh["句の文"]):
-            got, votes = (R.OTHER, {}) if ph["品詞"] == "PRON" else TL.read(nb, f)
-            items.append(dict(札=got, 票=votes, 品詞=ph["品詞"]))
+        """1 行を、板 nb（句）・nb2（句の 2 回目）・pb（述語）で読んで、教えた札と比べる。読み方は、読み手（Reader.read_shapes）そのもの。"""
+        boards = dict(句=nb, 述語=pb)
         if nb2 is not None:
-            for _ in range(R.AROUND_TIMES):                           # 読み手と同じ: 周りの札を足して読み直す（動かなくなるまで）
-                first = [{} for _ in sh["文"]]
-                for (ph, f, lab), sk, it in zip(sh["句"], sh["句の文"], items):
-                    first[sk][ph["頭"]] = it["札"]
-                moved = False
-                for (f2, lab, ph), it in zip(around_rows(sh, first), items):
-                    if ph["品詞"] != "PRON":
-                        new_lab, votes = TL.read(nb2, f2)
-                        moved |= new_lab != it["札"]
-                        it["札"], it["票"] = new_lab, votes
-                if not moved:
-                    break
-        for (ph, f, lab), sk, it in zip(sh["句"], sh["句の文"], items):
-            got_marks[sk][ph["頭"]] = it["札"]
-        if any(x["札"] == R.THING for x in items) and not any(x["札"] in (R.PLACE, R.NOPLACE) for x in items):   # 読み手と同じ読み直し
-            hot = {(sk, ti) for (f, _), (sk, ti, _) in zip(pred_rows_of(reader, sh, got_marks), sh["述語"]) if TL.read(pb, f)[0] != R.OTHER}
-            for (ph, f, lab), sk, it in zip(sh["句"], sh["句の文"], items):
-                it["述語の札"] = (sk, ph["頭"]) in hot
-            R.fill_place(items)
-        for (ph, f, lab), sk, it in zip(sh["句"], sh["句の文"], items):
-            got = it["札"]
+            boards["句2"] = nb2
+        rows, preds = R.Reader(reader.parse, boards, reader.role_board).read_shapes(sh["形"])
+        got_marks = [{} for _ in sh["文"]]
+        for (ph, f, lab), sk, r in zip(sh["句"], sh["句の文"], rows):
+            got = r["札"]
             got_marks[sk][ph["頭"]] = got
             if ph["品詞"] == "PRON":
                 continue
             self.count("句", lab, got)
             if got != lab:
                 self.misses.append(f"句 {row[0]} {row[1]}: 「{ph['句']}」 教えた {lab} / 読んだ {got} ｜ {sh['発話']}")
+        at = {(p["文"], p["頭"]): p["札"] for p in preds}
         got_preds = []
-        for (f, lab), (sk, ti, _) in zip(pred_rows_of(reader, sh, got_marks), sh["述語"]):
-            got, _ = TL.read(pb, f)
+        for sk, ti, lab in sh["述語"]:
+            got = at[(sk, ti)]
             got_preds.append(got)
             self.count("述語", lab, got)
             if got != lab:
