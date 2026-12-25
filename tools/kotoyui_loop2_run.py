@@ -1,8 +1,8 @@
 """物語のフォルダを、小さな認知循環 v0.2 の核に通す（完成の道。docs/completion_track.md の 2 節）。
 
   python tools/kotoyui_loop2_run.py <フォルダ> --out 結果.json [--detail 詳しい記録.json] [--boards 板.json]
-フォルダの中の 物語.txt（tools/kotoyui_story.py の形）を名前の順に読み、物語ごとに、本番の版と対照の版（返事の行を抜いた版）を、
-それぞれ新しい持ち越しから通す。人の読み（.gold.json）は読まない（採点は tools/kotoyui_loop2_score.py）。
+フォルダの中の 物語.txt（tools/kotoyui_story.py の形。人の読み 物語.gold.json が並んでいる物だけ）を名前の順に読み、物語ごとに、本番の版と対照の版（返事の行を抜いた版）を、
+それぞれ新しい持ち越しから通す。人の読みの中身は読まない（採点は tools/kotoyui_loop2_score.py）。途中で止まった物語は、エラーとして残し、束の残りを測る。
 結果: {版, 元: {物語の数, 行の数, 問いの数, 入力の指紋}, 物語: {名前: {本番: {問い: [{日, 番, 種類, 場所, 報告, 聞き返し}], 経験: [{日, 物, 当たり, 外れ}]}, 対照: {…}}}}。
 入力の指紋 = 物語.txt を名前の順につないだ物の sha256（人の読みは入れない）。
 乱数なし。
@@ -45,25 +45,30 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--detail")
     ap.add_argument("--boards", help="読みの板（既定は assets/loop2/boards.json）")
+    ap.add_argument("--all", action="store_true", help="人の読み（.gold.json）の無い台本も流す")
     a = ap.parse_args(argv)
     import kotoyui_loop_core2 as C2
     import kotoyui_report_reader as R
     core = C2.Core(reader=R.make(boards=R.load_boards(a.boards))) if a.boards else C2.Core()
-    names = sorted(fn[:-4] for fn in os.listdir(a.folder) if fn.endswith(".txt") and not fn.startswith("MANIFEST"))
+    names = sorted(fn[:-4] for fn in os.listdir(a.folder) if fn.endswith(".txt") and (a.all or os.path.exists(os.path.join(a.folder, fn[:-4] + ".gold.json"))))
     h = hashlib.sha256()
-    out, det, lines, nq = {}, {}, 0, 0
+    out, det, lines, nq, errors = {}, {}, 0, 0, 0
     for name in names:
         with open(os.path.join(a.folder, name + ".txt"), "rb") as f:
             raw = f.read()
         h.update(raw)
-        story = S.parse_story(raw.decode("utf-8"))
         out[name], det[name] = {}, {}
         for label, control in (("本番", False), ("対照", True)):
-            res, detail = run_story(core, story, control)
+            try:                                                    # 途中で止まっても、束の残りは測る（止まった物語は、答えなしとして採点される）
+                story = S.parse_story(raw.decode("utf-8"))
+                res, detail = run_story(core, story, control)
+                lines += sum(1 for d in S.to_days(story, control=control) for st in d if "行" in st)
+            except Exception as e:                                  # noqa: BLE001
+                res, detail = dict(問い=[], 経験=[], エラー="%s: %s" % (type(e).__name__, e)), []
+                errors += 1
             out[name][label], det[name][label] = res, detail
-            lines += sum(1 for d in S.to_days(story, control=control) for st in d if "行" in st)
             nq += len(res["問い"])
-    result = dict(版=C2.VERSION, 元=dict(物語の数=len(names), 行の数=lines, 問いの数=nq, 入力の指紋=h.hexdigest()), 物語=out)
+    result = dict(版=C2.VERSION, 元=dict(物語の数=len(names), 行の数=lines, 問いの数=nq, エラー=errors, 入力の指紋=h.hexdigest()), 物語=out)
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(result, f, ensure_ascii=False, indent=1, sort_keys=True)
     if a.detail:

@@ -232,7 +232,8 @@ class _Day:
                     if yp is None:
                         own = [v["場所"] for v in self.live(t, who) if not v["場所"].get("不明")]
                         part = [p for p in own if p["頭"] in key and head != p["頭"]]          # 自分の言った場所の、一部を言い足した
-                        yp = part[0] if part else self.make_place(t, plus[0][0]["句"], key, plus[0][0]["頭の鍵"])
+                        text = "の".join(dict.fromkeys(r["句"] for r, _ in plus))             # 1 行に 2 つ言えば、つないで 1 つの場所（「車庫」「棚の二段目」→「車庫の棚の二段目」）
+                        yp = part[0] if part else self.make_place(t, text, key, head)
             ch = False
             if take and after:
                 had = [v["場所"] for v in self.live(t, who)]
