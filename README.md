@@ -44,6 +44,8 @@
 |初期の会話プログラムの仕組み|[概要](docs/overview.md)・[実験の案内](docs/experiments_guide.md)・[実験ノート](NOTES.md)|
 |環境とデータの準備|[試し方](docs/quickstart.md)・[データの形式](docs/data_format.md)|
 
+[所在報告を題材にした最小認知循環の到達点と限界](docs/completion_track_summary.md) に、別ブランチでの検証条件と結果をまとめました。
+
 ## 手元で試す
 
 リポジトリ直下で、仮想環境を有効にして実行します。最初の例とテストはCPUで動き、会話データの取得は不要です。
