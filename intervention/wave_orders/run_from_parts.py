@@ -4,7 +4,7 @@
     python run_from_parts.py order91/req.py
     python run_from_parts.py order91/req.py --out /tmp/order91_rerun
 
-- 道具や保存済みの結果には触りません。出力（result.json など）は、--out のフォルダ（無ければ新しい一時フォルダ）に出ます。order のフォルダそのものを --out に指定すると、止まります。
+- 道具や保存済みの結果には触りません。出力（result.json など）は、--out のフォルダ（無ければ新しい一時フォルダ）に出ます。--out を省くのがお勧めです。--out の先に既にファイルが在る時と、order のフォルダそのものを指定した時は、走らせる前に止まります。
 - 道具の先頭に在る作業の置き場の絶対パスは、書き換えません。先に parts/ の部品を読み込んでおくので、道具の import は parts/ の物を使います。
 - 最後に、実際に読み込んだ部品のファイルを表示します。
 """
@@ -22,6 +22,7 @@ def main():
     a = ap.parse_args()
     tool = os.path.abspath(a.tool); out = os.path.abspath(a.out) if a.out else tempfile.mkdtemp(prefix="wave_order_rerun_")
     if os.path.realpath(out) == os.path.realpath(os.path.dirname(tool)): sys.exit("保存済みの結果を上書きしないように、--out には道具のフォルダ以外を指定してください。")
+    if os.path.isdir(out) and os.listdir(out): sys.exit("出力先に既にファイルが在ります。上書きしないように、空のフォルダか、まだ無いフォルダを指定してください（--out を省くと、新しい一時フォルダに出ます）。")
     os.makedirs(out, exist_ok=True)
     for d, _ in ORDER: sys.path.insert(0, os.path.join(PARTS, d))
     loaded = {m: importlib.import_module(m) for _, m in ORDER}
