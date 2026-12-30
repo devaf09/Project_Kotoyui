@@ -40,6 +40,7 @@
 |---|---|
 |研究の全体像と未解決の課題|[ことゆい研究ガイド](docs/research_guide/README.md)|
 |どんな条件で試し、どこで失敗したか|[内面と記憶の実験記録（I49）](docs/i49_inner_vessel.md)|
+|人工の記号を使った波の記憶の部品試験|[波の記憶の実験一覧](intervention/wave_orders/README.md)|
 |実験を動かすには|[介入の研究](intervention/README.md)・[部品の説明と図](intervention/docs/)・[語板の設計](docs/boards/)|
 |初期の会話プログラムの仕組み|[概要](docs/overview.md)・[実験の案内](docs/experiments_guide.md)・[実験ノート](NOTES.md)|
 |環境とデータの準備|[試し方](docs/quickstart.md)・[データの形式](docs/data_format.md)|
