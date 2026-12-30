@@ -68,7 +68,7 @@ python intervention/i49c_think_loop.py --demo "$out/i49c.npz"
 python intervention/past/i49d_two_loops.py --demo "$out/i49d.npz"
 ~~~
 
-上から順に、内面の器、思考のループ、考えと気持ちを分けたループです。小さな世界で違和感と介入を調べる例もあります。
+上から順に、内面の器、思考のループ、考えと気持ちを分けたループです。小さな世界で違和感と介入を調べる例もあります（手元の CPU で約 7 分かかりました。所要時間は環境で変わります）。
 
 ~~~bash
 CUDA_VISIBLE_DEVICES= python intervention/past/i01_small_world.py --seed 0
@@ -76,7 +76,7 @@ CUDA_VISIBLE_DEVICES= python intervention/past/i01_small_world.py --seed 0
 
 ### 初期の会話プログラムを試す
 
-こちらは会話データから返事を選ぶプログラムです。下のライセンスと利用条件を確認してから実行してください。初回は表と語板を作ります。
+こちらは会話データから返事を選ぶプログラム（kotoyui.py 0.4.0）です。下のライセンスと利用条件を確認してから実行してください。初回は表と語板を作ります。
 
 ~~~bash
 bash tools/fetch_dialogue.sh
